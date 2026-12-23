@@ -39,6 +39,7 @@ THE TREE
   .github/                workflows, rulesets, pre-commit: the checks before a commit
   VERSION                 the release's version; tools/release/bump.mjs raises it everywhere
   README.md, CLAUDE.md    for people, for agents
+  FRAMES.md               a plan, not the spec: how layout is to be redesigned (frames, flows, absolutes)
   install.sh, install.ps1 one-line installers of the xtmd binary
 
 THE SHORTEST WAY THROUGH THE CODE
