@@ -21,6 +21,8 @@ ENV XTMD_ZIG="/opt/zig/bin/python -m ziglang"
 WORKDIR /src
 # the live crate embeds ../../core, and the syntax crate includes core/entities.xtmdpack
 COPY core ./core
+# what the rules say, which the language server embeds
+COPY checks/rules.json ./checks/rules.json
 COPY compiler ./compiler
 # the other members of compiler/'s workspace, so cargo can load it
 COPY runtime ./runtime
