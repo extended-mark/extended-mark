@@ -43,9 +43,10 @@
   overflow-wrap: break-word;
 }
 
-.xtmd-root *,
-.xtmd-root *::before,
-.xtmd-root *::after {
+/* weaker than any class, so that a host's component keeps its own library's */
+:where(.xtmd-root) *,
+:where(.xtmd-root) *::before,
+:where(.xtmd-root) *::after {
   box-sizing: border-box;
 }
 
@@ -77,6 +78,15 @@
 }
 
 :is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + :is(h1, h2, h3) {
+  margin-block-start: 1.25em;
+}
+
+/* a host's component stands in an element that lays out nothing: the room before it is before what it draws */
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body, .xtmd-overlay-body) > :where(:not(style)) + xtmd-widget > :first-child {
+  margin-block-start: var(--xtmd-flow);
+}
+
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + xtmd-widget > :is(h1, h2, h3):first-child {
   margin-block-start: 1.25em;
 }
 

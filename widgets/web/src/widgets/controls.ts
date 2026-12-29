@@ -172,7 +172,7 @@ export const field: ViewWidget = (d, ctx) => {
 
 // ---- slider
 
-interface Ends {
+export interface Ends {
   low: Num;
   high: Num;
   step: Num;

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Patcher, children, h, toHtml, toJson, widgets, Tokens } from "../dist/index.js";
+import { Patcher, children, h, slotsOf, toHtml, toJson, widgets, Tokens } from "../dist/index.js";
 
 test("toHtml escapes text and attributes, writes properties and style, and leaves a void element open", () => {
   const v = h("p", "label", { title: 'a "b"' }, ["<i> & </i>", { tag: "input", attrs: {}, props: { value: "x<", disabled: true, checked: false }, children: [] }]);
@@ -133,4 +133,14 @@ test("a widget replaced by its full name is drawn by the host's, with ours aroun
   const { dr } = drawing({ registry: mine });
   const html = toHtml(children(dr, [node("q", "core/quote", { body: { nodes: [node("l", "core/label", { value: { text: "hi" } })] } })])[0]);
   assert.match(html, /^<blockquote[^>]*><mark[^>]*>hi<\/mark><\/blockquote>$/);
+});
+
+test("a host's component places what a widget holds, and what a list in it holds by place", () => {
+  const words = (value) => ({ nodes: [{ id: value, widget: "core/words", inputs: { value: { text: value } } }] });
+  const table = { id: "t", widget: "core/table", inputs: { head: { list: [words("a"), words("b")] }, rows: { list: [{ list: [words("c"), words("d")] }] }, align: { list: [] } } };
+  const [v] = children({ registry: widgets, components: { "core/table": "theirs" }, uid: "x-" }, [table]);
+  assert.equal(v.component.of, "theirs");
+  assert.deepEqual(slotsOf(table), ["head.0", "head.1", "rows.0.0", "rows.0.1"]);
+  assert.deepEqual(slotsOf(table).map((n) => v.component.children(n)), [["a"], ["b"], ["c"], ["d"]]);
+  assert.deepEqual([v.component.children("rows"), v.component.children("rows.4.0"), v.component.children("none")], [[], [], []]);
 });

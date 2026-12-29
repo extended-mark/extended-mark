@@ -11,6 +11,7 @@ export { toHtml, toJson, escapeHtml, walk } from "./html.js";
 export { Patcher, type Host, type Reads } from "./patch.js";
 export { domHost, domReads, focusOf } from "./dom.js";
 export { act, type Action } from "./act.js";
+export { endsOf, snap } from "./widgets/controls.js";
 export { Tokens, tokenVar, type Theme, type TokenSource } from "./tokens.js";
 export { layoutPlanes, measured, type Measure } from "./planes.js";
 export { Held, type HeldPage, type HeldProps } from "./held.js";
