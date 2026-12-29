@@ -105,6 +105,9 @@ jobs:
     if: needs.gate.outputs.tested != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # what is released is linked with it; it is minutes, and changes nothing a test sees
+      CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@v7
       - id: kept
@@ -122,7 +125,7 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         with:
           workspaces: compiler
-          key: release
+          key: xtmd
       - name: Build
         if: steps.kept.outputs.cache-hit != 'true'
         working-directory: compiler
@@ -173,9 +176,14 @@ jobs:
           retention-days: 3
 
   rust:
-    name: Rust's tests
+    name: Rust's tests (${{ matrix.share }})
     needs: gate
     if: needs.gate.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # each builds them all, and runs its share (tools/ci/rust-tests.mjs)
+        share: [1/2, 2/2]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -194,7 +202,7 @@ jobs:
           workspaces: compiler
           key: tests-1
       - name: Tests
-        run: node tools/ci/rust-tests.mjs --least 300
+        run: node tools/ci/rust-tests.mjs --shard ${{ matrix.share }} --least 100
 
   npm:
     # on several machines at once: each builds what its packages use, and tests its own part of them
@@ -256,7 +264,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
       - name: The packages these use
-        run: node tools/release/build-ts.mjs --only renderers/dom --needed
+        run: node tools/release/build-ts.mjs --only renderers/dom,apps/playground --needed
       - name: The notes for agents, the docs and the tools
         run: |
           node --test tools/ci/test/*.test.mjs tools/release/test/build-ts.test.mjs tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
@@ -277,9 +285,52 @@ jobs:
         working-directory: ide/vscode
         run: npm install --no-audit --no-fund && npm test
 
+  android-libraries:
+    # beside the compiler, not after it; kept while their files, the crates, stay the same
+    name: Android's libraries, for the JVM
+    needs: gate
+    if: needs.gate.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: |
+            runtime/kotlin/native
+            live/compose/native
+          key: android-libraries-${{ needs.gate.outputs.compiler-files }}
+      - name: Only their files
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: node tools/ci/parts.mjs leave compiler
+      - name: Rust
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          workspaces: compiler
+          key: android-libraries
+      - name: Built, with the Kotlin bindings
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          runtime/kotlin/rust/build.sh host
+          live/compose/rust/build.sh host
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checks-android-libraries
+          path: |
+            runtime/kotlin/native
+            live/compose/native
+          if-no-files-found: error
+          retention-days: 3
+
   android:
     name: Android's Kotlin
-    needs: [gate, xtmd]
+    needs: [gate, xtmd, android-libraries]
     if: needs.gate.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -294,12 +345,6 @@ jobs:
       - name: The Android SDK the project builds with
         # the runner has one, and these parts of it may be missing
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > "$RUNNER_TEMP/sdk.log" || { tail -n 20 "$RUNNER_TEMP/sdk.log"; exit 1; }
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: compiler
-          key: android
       - name: Gradle's downloads, and Robolectric's Android, kept between runs
         uses: actions/cache@v6
         with:
@@ -311,16 +356,22 @@ jobs:
           restore-keys: |
             android-
             gradle-
+      - name: What Gradle built, kept too
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-built-${{ needs.gate.outputs.android-files }}
+          restore-keys: android-built-
       - uses: actions/download-artifact@v8
         with:
           name: checks-xtmd
           path: compiler/target/release
       - name: The compiler, which the tests build their pages with
         run: chmod +x compiler/target/release/xtmd
-      - name: The libraries for the JVM, and the Kotlin bindings
-        run: |
-          runtime/kotlin/rust/build.sh host
-          live/compose/rust/build.sh host
+      - uses: actions/download-artifact@v8
+        with:
+          name: checks-android-libraries
+          path: .
       - name: Built
         # Gradle fetches its plugins from Google, Maven Central and the Gradle Plugin Portal; when one stops
         # answering it is tried again a minute later, up to three times. Kotlin that doesn't compile isn't.
@@ -444,7 +495,7 @@ jobs:
     # the check main's ruleset requires, by this name
     name: Types, tests and conformance
     if: always()
-    needs: [gate, xtmd, wasm, rust, npm, site, repository, android, release]
+    needs: [gate, xtmd, wasm, rust, npm, site, repository, android-libraries, android, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:

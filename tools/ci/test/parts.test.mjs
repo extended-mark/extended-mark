@@ -16,7 +16,7 @@ const of = (file) => parts.filter((p) => depends(p, file));
 test("a change reaches the parts it can break, and no other", () => {
   assert.deepEqual(of("apps/playground/src/site/home.tsx"), ["site"]);
   assert.deepEqual(of("docs/guides/start.xtmd"), ["rust", "site"]);
-  assert.deepEqual(of("apps/playground/examples/loan.xtmd"), ["rust", "site"], "Rust's tests compile every page of the apps");
+  assert.deepEqual(of("apps/playground/examples/loan.xtmd"), ["rust", "npm", "site"], "tests of both go through every page of the apps");
   assert.deepEqual(of("compiler/xtmd/src/lib.rs"), parts);
   assert.deepEqual(of("core/layout.xtmdpack"), parts);
   assert.deepEqual(of("compiler/xtmd/tests/cli.rs"), ["rust"]);
@@ -59,6 +59,7 @@ test("a hash is a part's files', and `leave` leaves nothing else", () => {
     assert.ok(existsSync(join(dir, "README.md")));
     leave("true");
     assert.deepEqual(["core/a.xtmdpack", "docs/a.md", "README.md", "apps/playground/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
+    assert.ok(!existsSync(join(dir, "apps")), "nor a folder with nothing in it");
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -66,7 +67,7 @@ test("a hash is a part's files', and `leave` leaves nothing else", () => {
 
 test("in ci.yml a part's job deletes what it doesn't depend on, and is skipped only for its own files", () => {
   const ci = readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8");
-  const jobs = Object.fromEntries([...ci.slice(ci.indexOf("\njobs:\n")).matchAll(/^  (\w+):\n([\s\S]*?)(?=^  \w+:\n|(?![\s\S]))/gm)].map((m) => [m[1], m[2]]));
+  const jobs = Object.fromEntries([...ci.slice(ci.indexOf("\njobs:\n")).matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:\n|(?![\s\S]))/gm)].map((m) => [m[1], m[2]]));
   for (const part of parts.filter((p) => p !== "compiler")) {
     assert.ok(jobs[part].includes(`if: needs.gate.outputs.${part} == 'true'`), `${part} runs when it has to`);
     assert.match(jobs[part], new RegExp(`parts\\.mjs leave ${part}\\n|part: ${part}\\n`), `${part} has only its files`);

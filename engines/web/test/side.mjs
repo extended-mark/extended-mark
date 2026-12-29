@@ -2,12 +2,13 @@
 // the engine built it. The same change goes to both, and what is on the page, its data and what it tells are
 // compared after each.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium } from "playwright-core";
 import { build } from "../dist/index.js";
@@ -34,6 +35,43 @@ export function irOf(file, packs = []) {
     return undefined;
   }
   return JSON.parse(readFileSync(out, "utf8")).ir;
+}
+
+/** The same, while other work goes on. */
+async function irLater(file, packs) {
+  const out = join(dir, `${n++}.ir.json`);
+  try {
+    await promisify(execFile)(xtmd(), ["compile", file, ...packs.flatMap((p) => ["--pack", p]), "--out", out]);
+  } catch {
+    return undefined;
+  }
+  return JSON.parse(readFileSync(out, "utf8")).ir;
+}
+
+/** Each of them through `run`, as many at once as there are processors. */
+export async function each(all, run) {
+  const left = [...all.entries()];
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    while (left.length) {
+      const [k, x] = left.shift();
+      await run(x, k);
+    }
+  }));
+}
+
+/** Every document under the folders, with its IR: one that needs none of the packs has none, one with errors is left out, and of
+ * those that are the same page the first. */
+export async function pages(folders, packs) {
+  const files = folders.flatMap((d) => documents(join(repo, d)));
+  const irs = [];
+  await each(files, async (f, k) => (irs[k] = (await irLater(f, packs)) ?? (await irLater(f, []))));
+  const was = new Set();
+  return files.flatMap((f, k) => {
+    const same = JSON.stringify(irs[k]);
+    if (!irs[k] || was.has(same)) return [];
+    was.add(same);
+    return [{ id: f.slice(repo.length + 1), ir: irs[k] }];
+  });
 }
 
 export function source(text, packs) {

@@ -4,10 +4,9 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { documents, irOf, repo, source, start } from "./side.mjs";
+import { documents, each, irOf, pages, repo, source, start } from "./side.mjs";
 
 const packs = ["checks/packs/badge", "examples/graphs"].map((p) => join(repo, p));
 const folders = ["checks", "examples", "apps", "runtime/typescript/test/cases", "renderers/testing", "engines/web/test/pages", "renderers/compose/sample/pages"];
@@ -43,24 +42,18 @@ async function same(ir, id, { seeds = 2, steps = 15, given, options } = {}) {
 }
 
 test("every document of ours ends as the runtime has it, whatever is done to it", async () => {
-  const was = new Set();
-  let [pages, moving] = [0, 0];
+  let [ran, moving] = [0, 0];
   const bad = [];
-  for (const f of folders.flatMap((d) => documents(join(repo, d)))) {
-    const ir = irOf(f, packs) ?? irOf(f);
-    if (!ir) continue;
-    const h = createHash("md5").update(JSON.stringify(ir)).digest("hex");
-    if (was.has(h)) continue;
-    was.add(h);
+  await each(await pages(folders, packs), async ({ id, ir }) => {
     try {
-      if (await same(ir, f.slice(repo.length + 1))) moving++;
-      pages++;
+      if (await same(ir, id)) moving++;
+      ran++;
     } catch (e) {
       bad.push(e.message);
     }
-  }
+  });
   assert.deepEqual(bad, []);
-  assert.ok(pages >= 70 && moving >= 45, `${pages} pages, ${moving} with a script`);
+  assert.ok(ran >= 70 && moving >= 45, `${ran} pages, ${moving} with a script`);
 });
 
 test("what the host starts a page with is checked and drawn as the runtime does, over the HTML written before it", async () => {

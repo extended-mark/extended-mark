@@ -6,12 +6,13 @@
 //   node tools/ci/parts.mjs leave <part>    deletes every other file git has from the checkout
 //
 // The list can't be wrong in silence. A part's job first runs `leave`, so a test that needs a file its part doesn't name
-// doesn't find it, and fails. In a clone of your own `leave` asks for --yes.
+// doesn't find it, and fails. A test that walks the repository for pages would only find fewer: the parts with such tests
+// depend on every page there is (PAGES). In a clone of your own `leave` asks for --yes.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readdirSync, rmSync, rmdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** CI itself: a change to how the parts are tested tests them all again. */
@@ -19,6 +20,9 @@ const CI = [".github/workflows/ci.yml", ".github/actions/", "tools/ci/"];
 
 /** The crates of compiler/'s workspace, which cargo loads together, and what they embed. */
 const CRATES = ["compiler/", "!compiler/npm/", "core/", "checks/rules.json", "runtime/rust/", "runtime/planes/", "runtime/kotlin/rust/", "widgets/egui/", "renderers/egui/", "live/egui/", "live/compose/rust/"];
+
+/** Every document and pack, wherever it is: tests of Rust's and of the engines go through all of them. */
+const PAGES = ["**.xtmd", "**.xtmdpack"];
 
 /** What every npm package is installed and built with, and the pages their tests share. */
 const NPM = ["VERSION", "compiler/npm/", "engines/", "runtime/typescript/", "widgets/web/", "widgets/mui/", "renderers/", "!renderers/compose/", "!renderers/egui/", "live/", "!live/compose/", "!live/egui/", "tools/release/"];
@@ -30,11 +34,11 @@ const NPM = ["VERSION", "compiler/npm/", "engines/", "runtime/typescript/", "wid
 export const PARTS = {
   // xtmd, and xtmd.wasm: what the other parts' pages are built with
   compiler: [...CRATES, "!compiler/xtmd/tests/", ...CI],
-  // its tests read every page of the examples and the apps, the spec, and the cases both runtimes run
-  rust: [...CRATES, "checks/", "schemas/", "docs/", "examples/", "apps/**.xtmd", "apps/**.xtmdpack", "runtime/typescript/test/cases/", "renderers/testing/", "renderers/compose/sample/pages/", "tools/frames/texts.json", ...CI],
-  npm: [...CRATES, "!compiler/xtmd/tests/", ...NPM, "apps/example-host/", "checks/", "core/", "schemas/", "examples/", "tools/frames/", ...CI],
+  // its tests read the spec, the cases both runtimes run, and what the example host draws
+  rust: [...CRATES, ...PAGES, "checks/", "schemas/", "docs/", "examples/", "apps/example-host/", "runtime/typescript/src/generated/", "runtime/typescript/test/cases/", "renderers/testing/", "tools/frames/texts.json", ...CI],
+  npm: [...CRATES, "!compiler/xtmd/tests/", ...NPM, ...PAGES, "!docs/", "apps/example-host/", "checks/", "core/", "schemas/", "examples/", "tools/frames/", ...CI],
   site: [...CRATES, "!compiler/xtmd/tests/", ...NPM, "apps/playground/", "docs/", "examples/", ...CI],
-  android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "apps/playground/test/pages/", "tools/release/android-failures.py", "VERSION", ...CI],
+  android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "apps/playground/test/pages/", "tools/frames/texts.json", "tools/release/android-failures.py", "VERSION", ...CI],
 };
 
 function fits(pattern, file) {
@@ -88,7 +92,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.exitCode = 2;
     } else {
       const others = all.filter((f) => !depends(part, f));
-      for (const f of others) rmSync(join(repo, f), { force: true });
+      for (const f of others) {
+        rmSync(join(repo, f), { force: true });
+        // and the folder it leaves empty: a test that lists it must fail too
+        for (let d = dirname(join(repo, f)); d !== repo; d = dirname(d)) {
+          try {
+            if (readdirSync(d).length) break;
+            rmdirSync(d);
+          } catch {
+            break;
+          }
+        }
+      }
       console.log(`${part}: ${all.length - others.length} files left, ${others.length} it doesn't depend on deleted`);
     }
   } else {

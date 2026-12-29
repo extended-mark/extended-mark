@@ -1,8 +1,9 @@
 // Rust's tests, as `cargo test --workspace --no-fail-fast` runs them, but with the test programs side by side: cargo
 // starts one when the one before it is done, and most hold one long test.
 //
-//   node tools/ci/rust-tests.mjs [--at-once 4] [--least 300]
+//   node tools/ci/rust-tests.mjs [--at-once 4] [--shard 1/2] [--least 300]
 //
+// --shard runs one share of the programs, shared out by how long they take, so that several machines run them all.
 // It says how long the build and the tests took, and the slowest programs. A program that fails has its output shown.
 // --least fails when fewer tests than that ran, so that a list gone empty isn't a pass.
 
@@ -22,6 +23,22 @@ export function programs(printed) {
     if (m.reason === "compiler-artifact" && m.profile.test && m.executable) out.push({ name: `${basename(dirname(m.manifest_path))}/${m.target.name}`, file: m.executable, dir: dirname(m.manifest_path) });
   }
   return out;
+}
+
+/** How long the slow programs take on CI's machine, in seconds, to share them out and to start the longest first. One that isn't
+ * here counts as short: a number that is off only makes a share longer. The run names its slowest. */
+const SECONDS = { migrate_032: 148, migrate_previous: 94, decompile: 76, cli_checks: 65, migrate_032_format: 33, cli: 28, cli_rir: 26, migrate_packs: 17, check_schema: 14, migrate_032_language: 13, check_commonmark: 10, check_md_inline: 8 };
+const cost = (p) => SECONDS[p.name.split("/")[1]] ?? 2;
+
+/** One share of the programs, the longest first: each goes to the share that has the least so far. */
+export function shard(all, k, n) {
+  const shares = Array.from({ length: n }, () => ({ sum: 0, programs: [] }));
+  for (const p of [...all].sort((a, b) => cost(b) - cost(a) || (a.name < b.name ? -1 : 1))) {
+    const least = shares.reduce((x, y) => (y.sum < x.sum ? y : x));
+    least.sum += cost(p);
+    least.programs.push(p);
+  }
+  return shares[k - 1].programs;
 }
 
 /** What a test program's output counts: every `test result:` line of it. */
@@ -67,7 +84,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 
   began = Date.now();
   // the examples in the crates' documentation are cargo's own to run
-  const jobs = [{ name: "the documentation's examples", file: "cargo", args: ["test", "--workspace", "--doc", "--no-fail-fast"], dir: compiler }, ...all];
+  const at = process.argv.indexOf("--shard");
+  const [k, n] = at < 0 ? [1, 1] : process.argv[at + 1].split("/").map(Number);
+  if (!(k >= 1 && k <= n)) throw new Error("--shard is a share of so many, as 1/2");
+  const jobs = shard(all, k, n);
+  if (k === n) jobs.push({ name: "the documentation's examples", file: "cargo", args: ["test", "--workspace", "--doc", "--no-fail-fast"], dir: compiler });
   const sum = { passed: 0, failed: 0, ignored: 0 };
   const took = [];
   const failed = [];
