@@ -4,7 +4,8 @@ apps/playground      the site, in Material UI: Home, the editor, and a page live
   server.mjs           files and examples, reports from the browser; chat.mjs the model behind /chat
   build.mjs            a script a page (src/pages/), their HTML; /, /built whole in it (src/pages/ahead.tsx)
   src/site/            the pages: shell.tsx, theme.ts, home, playground (state.tsx), live, built, embedded,
-                       chat, agent (a recorded answer), arriving; code.tsx (text in colours); every document is drawn by widgets/mui
+                       chat, agent (a recorded answer), arriving; code.tsx (text in colours);
+                       every document is drawn by widgets/mui
   src/stream.ts        what of a document still arriving can be drawn
   src/                 compiler.worker.ts (xtmd.wasm), compiler.ts, editor.ts (Monaco), language.ts,
                        failures.ts, values.ts ($state shown), highlight.ts, themes.ts, host.ts, report.ts

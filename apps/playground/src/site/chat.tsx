@@ -13,6 +13,8 @@ interface Turn {
   id: number;
   who: "me" | "it";
   text: string;
+  /** What it thought, in its own words. */
+  thinking?: string;
   state: "thinking" | "writing" | "done" | "failed";
   thought?: number;
   took?: number;
@@ -27,8 +29,20 @@ const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 function Reply({ turn, packs }: { turn: Turn; packs: PackFile[] }) {
   const [source, setSource] = useState(false);
+  const [shown, setShown] = useState(false);
+  // while it thinks there is nothing else to see; once it writes, the page is what matters
+  const thinks = turn.state === "thinking" || shown;
+  const thoughts = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (turn.state === "thinking" && thoughts.current) thoughts.current.scrollTop = thoughts.current.scrollHeight;
+  }, [turn.thinking, turn.state]);
   return (
     <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, width: "100%" }} data-testid="answer" data-state={turn.state}>
+      {thinks && turn.thinking ? (
+        <Box ref={thoughts} data-testid="thinking" tabIndex={0} sx={{ maxHeight: 180, overflow: "auto", mb: turn.text ? 2 : 0, pl: 2, borderLeft: 2, borderColor: "divider", color: "text.secondary", fontSize: "0.9375rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {turn.thinking}
+        </Box>
+      ) : null}
       <Arriving text={turn.text} done={turn.state === "done"} packs={packs} width={innerWidth < 600 ? "NARROW" : "MEDIUM"} />
       {turn.state === "failed" ? <Alert severity="error">{turn.failed}</Alert> : null}
       {turn.state === "done" && turn.errors?.length ? (
@@ -42,9 +56,16 @@ function Reply({ turn, packs }: { turn: Turn; packs: PackFile[] }) {
           {turn.state === "thinking" ? "Thinking" : turn.state === "writing" ? "Writing" : `Thought for ${s(turn.thought ?? 0)}, wrote for ${s((turn.took ?? 0) - (turn.thought ?? 0))}${turn.fixed ? ". Corrected itself once" : turn.errors?.length === 0 ? ". No errors" : ""}`}
         </Typography>
         {turn.text ? (
-          <Button size="small" sx={{ ml: "auto" }} onClick={() => setSource(!source)}>
-            {source ? "Hide the text" : "Show the text"}
-          </Button>
+          <Stack direction="row" sx={{ ml: "auto" }}>
+            {turn.thinking ? (
+              <Button size="small" onClick={() => setShown(!shown)}>
+                {shown ? "Hide the thinking" : "Show the thinking"}
+              </Button>
+            ) : null}
+            <Button size="small" onClick={() => setSource(!source)}>
+              {source ? "Hide the text" : "Show the text"}
+            </Button>
+          </Stack>
         ) : null}
       </Stack>
       {source ? <Code text={turn.text} document label="What the model wrote" sx={{ mt: 1, maxHeight: 420 }} /> : null}
@@ -83,13 +104,21 @@ function Window() {
       const res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: to }) });
       if (!res.ok || !res.body) throw new Error(`No answer: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.status}.`);
       let text = "";
+      let thinking = "";
+      let rest = "";
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        if (!text) change({ thought: performance.now() - began });
-        text += value;
-        change({ text: unwrapped(text), state: "writing" });
+        const lines = (rest + value).split("\n");
+        rest = lines.pop()!;
+        for (const line of lines) {
+          const piece = JSON.parse(line) as { thought?: string; text?: string };
+          if (piece.thought) thinking += piece.thought;
+          if (piece.text && !text) change({ thought: performance.now() - began });
+          text += piece.text ?? "";
+        }
+        change(text ? { thinking, text: unwrapped(text), state: "writing" } : { thinking });
       }
       if (!text) throw new Error("The model answered with nothing.");
       change({ took: performance.now() - began });
@@ -103,6 +132,7 @@ function Window() {
       let text = await answer(messages);
       let errors = await wrong(text);
       if (errors.length) {
+        change({ state: "thinking" });
         const again = await answer([...messages, { role: "assistant", content: text }, { role: "user", content: `The checker says:\n${errors.slice(0, 12).join("\n")}\nWrite the whole document again, corrected.` }]);
         text = again;
         errors = await wrong(text);

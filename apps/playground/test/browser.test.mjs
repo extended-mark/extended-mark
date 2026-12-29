@@ -673,7 +673,8 @@ describe("the site in Chromium", { skip }, () => {
       const asked = [];
       await t.route("**/api/chat", (r) => {
         asked.push(JSON.parse(r.request().postData()).messages);
-        return r.fulfill({ contentType: "text/plain", body: asked.length === 1 ? "```xtmd\nimport blocks;\n@@@\n# Glasses\n\n@nowhere;\n```" : "import blocks;\n$state { n: number = 0; }\n@@@\n# Glasses\n\n@press(label = \"Add\", click = fn() { $state.n = $state.n + 1; });\n\n\\{$state.n} today\n" });
+        const said = asked.length === 1 ? "```xtmd\nimport blocks;\n@@@\n# Glasses\n\n@nowhere;\n```" : "import blocks;\n$state { n: number = 0; }\n@@@\n# Glasses\n\n@press(label = \"Add\", click = fn() { $state.n = $state.n + 1; });\n\n\\{$state.n} today\n";
+        return r.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ thought: "Glasses, " })}\n${JSON.stringify({ thought: "so a number." })}\n${JSON.stringify({ text: said })}\n` });
       });
       await t.goto(`${server.url}/chat`);
       await t.getByRole("textbox", { name: "Your message" }).fill("Count my glasses");
@@ -682,6 +683,9 @@ describe("the site in Chromium", { skip }, () => {
       await answer.getByRole("button", { name: "Add" }).click();
       await answer.getByText("1 today").waitFor();
       assert.match(await t.getByTestId("how").innerText(), /Corrected itself once/);
+      assert.equal(await t.getByTestId("thinking").count(), 0, "folded away once the page is there");
+      await answer.getByRole("button", { name: "Show the thinking" }).click();
+      assert.equal(await t.getByTestId("thinking").innerText(), "Glasses, so a number.");
       assert.match(asked[1].at(-1).content, /nowhere/);
       assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     } finally {

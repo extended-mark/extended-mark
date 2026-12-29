@@ -1,5 +1,5 @@
 // The model behind /chat. It answers in Extended Mark, taught by the blocks pack's guide, and its words are passed on as
-// they come. Its key stays here: a page gets the answer's text and nothing else. With no key there is no chat.
+// they come. Its key stays here: a page gets what the model thinks and writes, and nothing else. With no key there is no chat.
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ export function chatWith({ key, url = "https://ai.study-pad.dev/v1", model = "st
     on: Boolean(key),
     /** The pack its answers are written with, as the compiler is given it. */
     pack: async () => [{ path: "blocks/blocks.xtmdpack", text: await readFile(join(blocks, "blocks.xtmdpack"), "utf8") }],
-    /** Answers `messages`; `res` gets the text as it is written. */
+    /** Answers `messages`, as it comes: a line of JSON for each piece, `{thought}` while it thinks and then `{text}`. */
     async answer(req, res) {
       const refuse = (status, error) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ error }));
       if (!key) return refuse(503, "no model is set up here");
@@ -46,7 +46,7 @@ export function chatWith({ key, url = "https://ai.study-pad.dev/v1", model = "st
           log.error("the model refused", { status: from.status });
           return refuse(502, from.status === 401 || from.status === 403 ? "the model's key no longer works" : `the model answered ${from.status}`);
         }
-        res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
+        res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
         res.flushHeaders();
         const words = new TextDecoder();
         let rest = "";
@@ -56,8 +56,9 @@ export function chatWith({ key, url = "https://ai.study-pad.dev/v1", model = "st
           rest = lines.pop();
           for (const l of lines) {
             if (!l.startsWith("data:") || l.includes("[DONE]")) continue;
-            const text = JSON.parse(l.slice(5)).choices?.[0]?.delta?.content;
-            if (text) res.write(text);
+            const { reasoning, content } = JSON.parse(l.slice(5)).choices?.[0]?.delta ?? {};
+            if (reasoning) res.write(`${JSON.stringify({ thought: reasoning })}\n`);
+            if (content) res.write(`${JSON.stringify({ text: content })}\n`);
           }
         }
         res.end();

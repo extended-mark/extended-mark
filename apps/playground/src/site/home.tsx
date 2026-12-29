@@ -154,7 +154,7 @@ function Dinner({ ir }: { ir: Ir }) {
         </Paper>
 
         <Box sx={{ px: { xs: 2, sm: 0 }, pb: 10 }}>
-          <Section title="An agent writes it, and you watch the page appear" words="xtmd is short, and the compiler tells the agent what is wrong. One fast model was asked for 70 pages with a two-page guide: 60 were right at once, and 69 once it had seen its errors. A page is drawn from its first lines on, while the rest is still being written.">
+          <Section title="An agent writes it, and you watch the page appear" words="xtmd is short, and the compiler tells the agent what is wrong. One fast model was asked for 70 pages with a two-page guide: 60 had no errors at once, and 68 once it had been shown its errors. A page is drawn from its first lines on, while the rest is still being written.">
             <Agent />
           </Section>
 

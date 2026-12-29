@@ -58,3 +58,16 @@ test("the tokens are the mean of the pages that have them", () => {
   const s = sum([{ ...page, tokens: 10 }, { ...page, tokens: 20 }, { ...page, tokens: null }]);
   assert.deepEqual([s.tokensEach, s.spacedByHand], [15, 6]);
 });
+
+test("a streamed answer's text is read whole, wherever its chunks are cut", async () => {
+  const { unfenced, words } = await import("../stream.mjs");
+  assert.equal(unfenced("```xtmd\n# A\n```"), "# A\n");
+  assert.equal(unfenced("# A\n```\nb\n```\n"), "# A\n```\nb\n```\n");
+  const line = (delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+  const all = `${line({ reasoning: "hm" })}${line({ content: "# A" })}${line({ content: "\n" })}data: [DONE]\n\n`;
+  for (let cut = 0; cut <= all.length; cut++) {
+    const one = words("", all.slice(0, cut));
+    const two = words(one.rest, all.slice(cut));
+    assert.equal(one.text + two.text, "# A\n", `cut at ${cut}`);
+  }
+});

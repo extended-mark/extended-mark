@@ -68,7 +68,7 @@ For tests and takes, `window.playground` reads the editor without touching it: `
 |---|---|
 | `GET /api/examples` | `{examples: [{id, title, description, packs, source}], packs, packFiles}`, from `examples/index.json`; `packFiles` holds each pack's files as the compiler is given them: `{graphs: [{path: "graphs/graphs.xtmdpack", text}]}`. |
 | `POST /api/report` `{kind, message, bytes?, agent?}` | `202`: a failure in the reader's browser (`compiler-load`, `compiler-crash`, `embedded-…`), logged and told to the team. A body over 16 KB is refused (413). |
-| `POST /api/chat` `{messages}` | The model's answer as plain text, as it is written; `503` with no key, `502` when the model fails. |
+| `POST /api/chat` `{messages}` | The model's answer as it comes, a line of JSON a piece: `{thought}` while it thinks, then `{text}`; `503` with no key, `502` when the model fails. |
 | `GET /api/chat/pack` | The files of the pack its answers are written with. |
 | `GET /healthz` | `200 {ok: true}`, or `503` when `dist/` has no `home.html`, `playground.js`, `compiler.worker.js` or `xtmd.wasm`. |
 

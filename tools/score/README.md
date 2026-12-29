@@ -34,3 +34,13 @@ a change helps with more than the requests it was made with.
 What it can't see: whether a page is good to look at, or works a number out where it was asked to and doesn't just say it.
 Look at the pictures, and at the pages. One run of 30 is a small sample: a page or
 two more or less is chance.
+
+## A model that streams
+
+`stream.mjs` asks a model straight, as a chat does: one streamed answer with the guide, no tools and no checker, and its
+errors sent back twice at most. `study-pad-1` on low effort, on 29 December 2026, over the 30 requests twice and the ten
+held ones once: 60 of 70 answers compiled at once, 68 after their errors were sent back once, 69 after twice. Six came in a code fence,
+which is taken off first, as `/chat` does: left on, a page is only a block of code, which compiles and shows nothing. Of the
+unfinished pages closed as `/chat` closes them (`apps/playground/src/stream.ts`), 885 of 1,091 compiled, a page a median of
+15 times before it was whole; one that doesn't leaves the page before it. `results/0.4.0-study-pad-1-streamed*.json` have
+what the 60 pages do.
