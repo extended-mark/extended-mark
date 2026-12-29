@@ -305,8 +305,12 @@ div.xtmd-math {
   line-height: 1.25;
   cursor: pointer;
   text-align: center;
+  max-width: 100%;
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
+
+/* a word longer than the room breaks inside the edge, as it does in a paragraph */
+.xtmd-press > :not(.xtmd-press-indicator, .xtmd-icon) { min-width: 0; }
 
 .xtmd-press:hover:not(:disabled) {
   background: color-mix(in srgb, var(--xtmd-color-ink) 6%, var(--xtmd-color-surface));
