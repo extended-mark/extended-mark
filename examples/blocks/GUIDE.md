@@ -155,6 +155,7 @@ fn watered(): number {
 
 - `press_kind`: `BUTTON` (what you get). `CHECK` for a box to tick in a list, `SWITCH` for a setting, `TAB` for one of several
   views. `OPTION` for a button that stays chosen: an answer, a size, a seat. The last four take `selected`. `press` has no icon.
+- A row that is a switch or a box to tick is the `press` alone, straight in `items`, not in an `entry` that says its name again.
 - A press's `label` says what it is about, for those who only hear it: `label = "Sounds"`, never "On" or "Off".
 - To tick or change a list's items, walk it with `@mut for` as above. To only show it: `@for (p in $state.plants) {`.
 - `- [ ]` in Markdown can't be ticked by the reader. Use `CHECK`.
