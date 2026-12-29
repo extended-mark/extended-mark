@@ -7,7 +7,8 @@ is: widgets/web/src/least.ts, widgets/egui/src/least.rs, widgets/compose .../wid
 A pack's supplier adds its own widget's `least` to the web's LEAST; elsewhere it counts as 5.
 
 Who arranges: on the web the browser (widgets/web/src/widgets/layout.ts writes CSS). egui
-(widgets/egui/src/frame.rs) and Android (FrameSums.kt) have the sums. checks/frames/layout.json holds all three together; Chromium is right:
+(widgets/egui/src/frame.rs) and Android (FrameSums.kt) have the sums.
+checks/frames/layout.json holds all three together; Chromium is right:
 `node renderers/dom/test/frame-layout.test.mjs --write` writes what it did.
 
 The compiler takes the widest any platform draws: a large text is 22 on Android and 20 on the web, a switch

@@ -16,7 +16,7 @@ const dist = join(here, "dist");
 const xtmd = process.env.XTMD_BINARY || join(here, "../../../compiler/target/release/xtmd");
 
 /** The pages in the order they are shown; one that isn't named comes last. */
-const ORDER = ["stats", "checklist", "shop", "dense", "airy"];
+const ORDER = ["frames", "stats", "checklist", "shop", "dense", "airy"];
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });

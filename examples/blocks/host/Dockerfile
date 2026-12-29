@@ -2,13 +2,18 @@
 #
 #   docker build -f examples/blocks/host/Dockerfile -t blocks .
 #
-# The pack changes nothing in the compiler, so xtmd is the release VERSION names, not one built here.
+# frames.xtmd uses core's own frame, which no release has yet, so xtmd is built here.
+
+FROM rust:1-bookworm AS compiler
+WORKDIR /src
+COPY . .
+RUN cargo build --release --manifest-path compiler/Cargo.toml -p xtmd
 
 FROM node:22-bookworm AS built
 ENV npm_config_fund=false npm_config_audit=false npm_config_update_notifier=false
 WORKDIR /src
-COPY VERSION install.sh ./
-RUN XTMD_VERSION="$(cat VERSION)" XTMD_INSTALL_DIR=/usr/local/bin sh install.sh && xtmd --version
+COPY --from=compiler /src/compiler/target/release/xtmd /usr/local/bin/xtmd
+RUN xtmd --version
 COPY runtime/typescript ./runtime/typescript
 COPY widgets/web ./widgets/web
 COPY renderers/dom ./renderers/dom

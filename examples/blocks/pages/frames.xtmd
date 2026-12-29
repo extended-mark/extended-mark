@@ -1,0 +1,93 @@
+$state {
+    seat: text = "";
+    name: text = "";
+    street: text = "";
+    town: text = "";
+    gift: bool = false;
+    sent: bool = false;
+}
+
+record show {
+    title: text;
+    when: text;
+}
+
+let shows: list<show> = [
+    show { title = "The Long Winter", when = "Tonight, 20:00" },
+    show { title = "Two Trains", when = "Friday, 18:30" },
+    show { title = "A Map of the Harbour, with a talk by its makers", when = "Sunday, 11:00" },
+];
+
+//@about A line that says something is settled.
+frame check_line(said: text) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+            @icon(name = glyph.CHECK, tone = color.OK);
+            @label(value = said);
+        }
+    }
+}
+
+//@about A title over what is said of it, and a button at the end of the line.
+frame line_item(title: text, note: text, action: text) {
+    event chosen();
+
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, room = room.TO(1), align = align.CENTER) {
+            @frame {
+                @label(value = title, weight = weight.BOLD);
+                @label(value = note, tone = color.MUTED);
+            }
+            @press(label = action, click = fn() { invoke chosen(); });
+        }
+    }
+}
+@@@
+# Frames
+
+An evening at the small theatre. Nothing on this page says how much room goes where.
+
+## What is on
+
+@frame {
+    @for (s in shows) {
+        @line_item(title = s.title, note = s.when, action = "Choose", chosen = fn() { $state.sent = false; });
+    }
+}
+
+## Pick a seat
+
+@frame(columns = 4) {
+    @for (s in ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"]) {
+        @press(label = s, kind = press_kind.OPTION, selected = $state.seat == s, click = fn() { $state.seat = s; });
+    }
+}
+
+## Where the tickets go
+
+@frame {
+    @frame(direction = direction.ACROSS, narrow = narrow.STACK) {
+        @field(value = $state.name, label = "Name");
+        @field(value = $state.street, label = "Street");
+        @field(value = $state.town, label = "Town");
+    }
+    @press(label = "It is a present, so leave the price off the tickets", kind = press_kind.CHECK, selected = $state.gift, click = fn() { $state.gift = !$state.gift; });
+    @frame(direction = direction.ACROSS) {
+        @press(label = "Book", tone = color.ACCENT, disabled = $state.seat == "" || $state.name == "", click = fn() { $state.sent = true; });
+        @press(label = "Start again", kind = press_kind.PLAIN, click = fn() { $state.seat = ""; $state.sent = false; });
+    }
+    @if ($state.sent) {
+        @check_line(said = "Seat \{$state.seat} is booked for \{$state.name}. The tickets are on their way.");
+    }
+}
+
+## What doesn't compile
+
+Four tiles held on one line would be too narrow to read on a phone, so this isn't a page at all:
+
+```
+@frame(direction = direction.ACROSS, shares = [1, 1, 1, 1]) { ... }
+
+error[frames.too-narrow]: this frame needs 504, and on a page 320 wide
+it gets 288: leave out `shares`, so that they wrap
+```
