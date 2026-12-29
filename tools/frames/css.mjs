@@ -33,7 +33,8 @@ export function html(n, { fill, times = 3, hold = true }, style = "") {
     kid = () => "min-width:0;";
   } else if (!across) {
     css.push("display:flex", "flex-direction:column", `align-items:${(n.align ?? "start") === "start" ? "stretch" : AT[n.align]}`);
-    kid = () => "min-width:0;max-width:100%;";
+    // one in the middle or at the end is as wide as it likes to be, which can be less than is of use
+    kid = (k) => ((n.align ?? "start") === "start" ? "min-width:0;max-width:100%;" : `max-width:100%;${least(k, true)}`);
   } else {
     css.push("display:flex", `align-items:${AT[n.align ?? "start"]}`, `justify-content:${n.room === "between" ? "space-between" : "flex-start"}`);
     const grow = (i) => (Array.isArray(n.room) && n.room.includes(i) ? 1 : 0);

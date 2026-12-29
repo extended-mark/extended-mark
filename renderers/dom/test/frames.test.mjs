@@ -28,6 +28,11 @@ test("no random frame gets past the check and breaks, and at most 1 good one in 
   assert.ok(s.wrong.length <= s.good / 20, said(s.wrong));
 });
 
+test("what the reader sets at 200 % holds too, on a page twice as wide", async () => {
+  const s = sum(await compare(browser, [...written.map(([name, , frame]) => ({ name, frame })), { name: "a slider in the middle", frame: { dir: "down", align: "center", kids: [{ kind: "slider" }] } }], { text: 32, widths: [640, 1280] }));
+  assert.equal(said(s.past), "");
+});
+
 test("the measuring sees what is broken: an overflow, a squeezed column, a picture too small", async () => {
   const { root, fill } = await leaves(browser);
   const page = await paper(browser, root);
