@@ -27,8 +27,16 @@ export function programs(printed) {
 
 /** How long the slow programs take on CI's machine, in seconds, to share them out and to start the longest first. One that isn't
  * here counts as short: a number that is off only makes a share longer. The run names its slowest. */
-const SECONDS = { migrate_032: 152, migrate_previous: 91, decompile: 86, cli_checks: 80, migrate_032_format: 49, cli_rir: 29, migrate_packs: 26, cli: 26, check_schema: 17, check_commonmark: 17, migrate_032_language: 16, lsp_server: 13, check_reads: 9, check_md_inline: 8 };
+const SECONDS = { "migrate_032 (first_half)": 110, "migrate_032 (the rest)": 110, migrate_previous: 91, decompile: 86, cli_checks: 80, migrate_032_format: 49, cli_rir: 29, migrate_packs: 26, cli: 26, check_schema: 17, check_commonmark: 17, migrate_032_language: 16, lsp_server: 13, check_reads: 9, check_md_inline: 8 };
 const cost = (p) => SECONDS[p.name.split("/")[1]] ?? 2;
+
+/** A program so long that the tests with this in their name, and the others, are two jobs. */
+const SPLIT = { migrate_032: "first_half" };
+export const split = (all) =>
+  all.flatMap((p) => {
+    const some = SPLIT[p.name.split("/")[1]];
+    return some ? [{ ...p, name: `${p.name} (${some})`, args: [some] }, { ...p, name: `${p.name} (the rest)`, args: ["--skip", some] }] : [p];
+  });
 
 /** One share of the programs, the longest first: each goes to the share that has the least so far. */
 export function shard(all, k, n) {
@@ -87,7 +95,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const at = process.argv.indexOf("--shard");
   const [k, n] = at < 0 ? [1, 1] : process.argv[at + 1].split("/").map(Number);
   if (!(k >= 1 && k <= n)) throw new Error("--shard is a share of so many, as 1/2");
-  const jobs = shard(all, k, n);
+  const jobs = shard(split(all), k, n);
   if (k === n) jobs.push({ name: "the documentation's examples", file: "cargo", args: ["test", "--workspace", "--doc", "--no-fail-fast"], dir: compiler });
   const sum = { passed: 0, failed: 0, ignored: 0 };
   const took = [];
