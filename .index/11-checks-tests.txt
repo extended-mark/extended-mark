@@ -32,5 +32,5 @@ Who runs what
   runtime, widgets, renderers, engines, live    */test: node --test, some in Chromium
                                                 */tests: cargo
   renderers/compose                             Gradle, testDebugUnitTest, every module
-  ide/vscode/test     apps/*/test     tools/release/test, tools/llm/test
+  ide/vscode/test     apps/*/test     tools/release/test, tools/{llm,score}/test
 How to run them: .knowledge/testing/.

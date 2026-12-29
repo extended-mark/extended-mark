@@ -171,7 +171,7 @@ jobs:
       - name: The notes for agents, held to the repository
         if: matrix.tests == ''
         run: |
-          node --test tools/llm/test/*.test.mjs
+          node --test tools/llm/test/*.test.mjs tools/score/test/*.test.mjs
           node tools/llm/check.mjs
       - name: The pre-commit checks, and the table of what each release removes
         if: matrix.tests == ''

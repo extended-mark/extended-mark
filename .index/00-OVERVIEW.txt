@@ -33,7 +33,7 @@ THE TREE
   checks/                 compiler cases, the rule table, CommonMark, shared pages
   docs/                   specs (the language), guides (host, runtime, engine)
   notes/                  release notes, a file a version
-  tools/                  release, llm (checks these notes), cli-usability
+  tools/                  release, llm (checks these notes), cli-usability, score
   brand/                  logo and icons
   devbench/               video takes, recorded for demos
   .github/                workflows, rulesets, pre-commit: the checks before a commit
