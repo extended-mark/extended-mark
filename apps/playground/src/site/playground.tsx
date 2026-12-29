@@ -22,6 +22,7 @@ import { Band, Bar, Site } from "./shell.js";
 import { State } from "./state.js";
 import { colours } from "./code.js";
 import { MONO } from "./theme.js";
+import { link } from "../link.js";
 
 interface Example {
   id: string;
@@ -282,7 +283,7 @@ function Workspace() {
     void ask();
     void (async () => {
       try {
-        const res = await fetch("/api/examples");
+        const res = await fetch(link("/api/examples"));
         if (!res.ok) throw new Error(`the server answered ${res.status}`);
         const body = (await res.json()) as { examples: Example[]; packFiles: Record<string, PackFile[]> };
         packs.current = body.packFiles;

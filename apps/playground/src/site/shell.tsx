@@ -13,6 +13,7 @@ import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import RocketLaunchOutlinedIcon from "@mui/icons-material/RocketLaunchOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { BAND, EASE, theme } from "./theme.js";
+import { link } from "../link.js";
 
 /** A page of each way to use a document. */
 const DEMOS = [
@@ -46,7 +47,7 @@ export function Mark({ size = 36 }: { size?: number }) {
 
 function Item({ page: { to, words, about, Icon }, path }: { page: typeof TRY; path: string }) {
   return (
-    <ListItemButton component="a" href={to} selected={to === path} aria-current={to === path ? "page" : undefined} sx={{ borderRadius: 1, alignItems: "flex-start", gap: 1.5, py: 1.25 }}>
+    <ListItemButton component="a" href={link(to)} selected={to === path} aria-current={to === path ? "page" : undefined} sx={{ borderRadius: 1, alignItems: "flex-start", gap: 1.5, py: 1.25 }}>
       <Icon color="primary" sx={{ mt: 0.25 }} />
       <ListItemText primary={words} secondary={about} sx={{ m: 0 }} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
     </ListItemButton>
@@ -58,7 +59,7 @@ export function Bar({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Box component="header" sx={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: 2, px: { xs: 2, md: 4 }, height: { xs: 64, md: 76 }, flex: "none" }}>
-      <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, justifySelf: "start", color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", whiteSpace: "nowrap" }}>
+      <Stack component="a" href={link("/")} direction="row" sx={{ alignItems: "center", gap: 1.25, justifySelf: "start", color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", whiteSpace: "nowrap" }}>
         <Mark />
         <Box component="span" sx={{ display: { xs: "inline", md: "none", lg: "inline" } }}>
           Extended Mark
@@ -67,11 +68,11 @@ export function Bar({ path }: { path: string }) {
       {/* by the stylesheet, so that a page written ahead is right at any width before its script runs */}
       <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, alignItems: "center" }}>
         {PAGES.map(({ to, words }) => (
-          <Button key={to} href={to} color="inherit" aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: 2, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" } }}>
+          <Button key={to} href={link(to)} color="inherit" aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: 2, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" } }}>
             {words}
           </Button>
         ))}
-        <Button href={TRY.to} startIcon={<EditOutlinedIcon />} aria-current={TRY.to === path ? "page" : undefined} sx={{ ml: 1.5, px: 2.5, height: 44, fontSize: "1rem", bgcolor: "#fff", color: "primary.main", "&:hover": { bgcolor: "#ffe9e1" } }}>
+        <Button href={link(TRY.to)} startIcon={<EditOutlinedIcon />} aria-current={TRY.to === path ? "page" : undefined} sx={{ ml: 1.5, px: 2.5, height: 44, fontSize: "1rem", bgcolor: "#fff", color: "primary.main", "&:hover": { bgcolor: "#ffe9e1" } }}>
           {TRY.words}
         </Button>
       </Stack>
@@ -116,7 +117,7 @@ export function Footer() {
       <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
         {all.map(({ to, words }) => (
           <li key={to}>
-            <Link href={to} color="textSecondary" underline="hover" sx={{ display: "inline-block", py: 0.75 }}>
+            <Link href={link(to)} color="textSecondary" underline="hover" sx={{ display: "inline-block", py: 0.75 }}>
               {words}
             </Link>
           </li>
@@ -160,7 +161,7 @@ export function Page({ path, title, about, children }: { path: string; title: st
           </Box>
           <Stack component="nav" aria-label="Demos" direction="row" sx={{ mt: 3, gap: 1, flexWrap: "wrap" }}>
             {DEMOS.map(({ to, words, Icon }) => (
-              <Button key={to} href={to} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={{ px: 2, height: 44, border: "1px solid #ffffff66", "&:hover": { bgcolor: "var(--band-tint)" }, "&[aria-current]": { bgcolor: "#fff", color: "primary.main" } }}>
+              <Button key={to} href={link(to)} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={{ px: 2, height: 44, border: "1px solid #ffffff66", "&:hover": { bgcolor: "var(--band-tint)" }, "&[aria-current]": { bgcolor: "#fff", color: "primary.main" } }}>
                 {words}
               </Button>
             ))}

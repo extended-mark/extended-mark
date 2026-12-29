@@ -2,6 +2,7 @@
 
 import type { Built, PackFile } from "@extended-mark/wasm";
 import type { Answer, Request } from "./compiler.worker.js";
+import { link } from "./link.js";
 
 const waiting = new Map<number, (a: Answer) => void>();
 let worker: Worker | undefined;
@@ -9,7 +10,7 @@ let asked = 0;
 
 function running(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL("/compiler.worker.js", location.href), { type: "module" });
+  worker = new Worker(new URL(link("/compiler.worker.js"), location.href), { type: "module" });
   worker.onmessage = (e: MessageEvent<Answer>) => {
     waiting.get(e.data.id)?.(e.data);
     waiting.delete(e.data.id);
@@ -27,7 +28,7 @@ export function ask(build?: { path: string; text: string; packs: PackFile[] }): 
   const id = ++asked;
   return new Promise((done) => {
     waiting.set(id, done);
-    running().postMessage({ id, wasm: new URL("/xtmd.wasm", location.href).href, build } satisfies Request);
+    running().postMessage({ id, wasm: new URL(link("/xtmd.wasm"), location.href).href, build } satisfies Request);
   });
 }
 

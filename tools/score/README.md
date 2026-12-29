@@ -58,7 +58,5 @@ npm install --ignore-scripts @earendil-works/pi-coding-agent   # in a folder out
 KEY=… PI=<that folder>/node_modules/.bin/pi node tools/score/agent.mjs https://host/v1 <model> /tmp/run
 ```
 
-`study-pad-1` on low effort, on 29 December 2026, over the 30 requests twice and the ten held ones once: 62 of 70 pages had no
-errors at the first check, all 70 in the end, and 69 are all right (`results/0.4.0-study-pad-1-pi*.json`). Three agents never
-ran the checker. Two of the first errors were the prompt's own: it gave lists a `max`, which they don't have, and has been
-corrected since. Home shows each page at every check, up to the first without errors (`apps/playground/src/recorded/answers.json`).
+The runs of 29 December 2026 are in `results/0.4.0-study-pad-1-pi*.json`. Home shows 60 of their pages, each right at the first
+check (`apps/playground/src/recorded/answers.json`).

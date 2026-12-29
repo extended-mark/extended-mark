@@ -60,7 +60,7 @@ const PAGES = {
   embedded: { title: "In an app · Extended Mark", about: "An Extended Mark page as part of a React app, which holds its state and hears what it calls." },
 };
 
-export async function buildBundle({ minify = true, sourcemap = !minify, outdir = join(here, "dist") } = {}) {
+export async function buildBundle({ minify = true, sourcemap = !minify, outdir = join(here, "dist"), base = "", server = true } = {}) {
   // the compiler the page runs: compiler/wasm/build.sh makes it
   let wasm;
   try {
@@ -98,7 +98,8 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
       logLevel: "warning",
       loader: { ".xtmd": "text", ".xtmdpack": "text", ".ttf": "file", ".woff2": "file" },
       assetNames: "[name]-[hash]",
-      define: { "process.env.NODE_ENV": '"production"' },
+      // the folder of the address the site stands in, and whether our server is behind it (pages.mjs)
+      define: { "process.env.NODE_ENV": '"production"', SITE_BASE: JSON.stringify(base), SITE_SERVER: String(server) },
       alias: { "#coffee": join(work, "coffee.js") },
       plugins: [one, shadcn, asText],
     };
@@ -122,7 +123,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
         banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
       }),
     ]);
-    await writePages(outdir, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir, (path, text) => compiler.build(path, text));
+    await writePages(outdir, base, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir, (path, text) => compiler.build(path, text));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -158,7 +159,7 @@ function broken(compile) {
   });
 }
 
-async function writePages(outdir, metafile, ahead, ir, compile) {
+async function writePages(outdir, base, metafile, ahead, ir, compile) {
   const icon = `data:image/svg+xml,${encodeURIComponent(readFileSync(join(here, "src/site/icon.svg"), "utf8"))}`;
   const css = readdirSync(outdir).filter((f) => f.endsWith(".css"));
   const page = (name, { html = "", styles = "", given } = {}) => {
@@ -173,8 +174,8 @@ async function writePages(outdir, metafile, ahead, ir, compile) {
 <title>${title}</title>
 <meta name="description" content="${about}">
 <link rel="icon" href="${icon}">
-<link rel="stylesheet" href="/fonts.css">
-${css.includes(`${name}.css`) ? `<link rel="stylesheet" href="/${name}.css">\n` : ""}${more.map((f) => `<link rel="modulepreload" href="/${f}">\n`).join("")}<script type="module" src="/${own}"></script>
+<link rel="stylesheet" href="${base}/fonts.css">
+${css.includes(`${name}.css`) ? `<link rel="stylesheet" href="${base}/${name}.css">\n` : ""}${more.map((f) => `<link rel="modulepreload" href="${base}/${f}">\n`).join("")}<script type="module" src="${base}/${own}"></script>
 ${styles}
 </head>
 <body>

@@ -12,6 +12,7 @@ import text from "../../pages/home.xtmd";
 import party from "../../pages/party.xtmd";
 import { Band, Bar, Footer, Site } from "./shell.js";
 import { Agent } from "./agent.js";
+import { link } from "../link.js";
 import { Answers } from "./answers.js";
 import { Sheet } from "./boxes.js";
 import { File, Terminal } from "./code.js";
@@ -400,7 +401,7 @@ function Landing({ ir, party, broken }: Given) {
               Write your first page
             </Typography>
             <Typography sx={{ mt: 2.5, maxWidth: "48ch", fontSize: "1.125rem", fontWeight: 500 }}>Change an example and watch it follow. It runs in your browser, so there is nothing to install.</Typography>
-            <Button href="/playground" size="large" endIcon={<EastIcon />} sx={{ mt: 4, px: 3.5, height: 56, fontSize: "1.0625rem", color: "primary.main", bgcolor: "#fff", "&:hover": { bgcolor: "#ffe9e1" } }}>
+            <Button href={link("/playground")} size="large" endIcon={<EastIcon />} sx={{ mt: 4, px: 3.5, height: 56, fontSize: "1.0625rem", color: "primary.main", bgcolor: "#fff", "&:hover": { bgcolor: "#ffe9e1" } }}>
               Open the playground
             </Button>
           </Rise>

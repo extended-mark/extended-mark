@@ -11,6 +11,7 @@ import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
 import { Sheet } from "./boxes.js";
 import { Paused, Rise } from "./motion.js";
 import { EASE } from "./theme.js";
+import { link } from "../link.js";
 
 type Stage = { words: string; Icon: (p: SvgIconProps) => ReactNode };
 const TEXT: Stage = { words: "Text", Icon: DescriptionOutlinedIcon };
@@ -70,7 +71,7 @@ export function Ways() {
         <Rise key={w.to}>
           <Sheet
             component="a"
-            href={w.to}
+            href={link(w.to)}
             aria-label={w.name}
             sx={{
               display: "grid",

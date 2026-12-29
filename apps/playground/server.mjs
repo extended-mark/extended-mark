@@ -242,6 +242,12 @@ async function listExamples(dir) {
   );
 }
 
+/** What GET /api/examples answers. */
+export async function examplesAndPacks(dir = join(here, "examples")) {
+  const files = Object.fromEntries(await Promise.all(Object.entries(PACKS).map(async ([name, at]) => [name, await packFiles(name, at)])));
+  return { examples: await listExamples(dir), packs: Object.keys(PACKS), packFiles: files };
+}
+
 /** Makes the bundle when it isn't there: dev convenience; `npm run build` makes it ahead of time. */
 async function ensureBundle(log, distDir) {
   if (existsSync(join(distDir, "playground.js"))) return;
@@ -319,9 +325,7 @@ export async function startServer(options = {}) {
         return;
       }
       if (path === "/api/examples") {
-        const examples = await listExamples(examplesDir);
-        const files = Object.fromEntries(await Promise.all(Object.entries(PACKS).map(async ([name, dir]) => [name, await packFiles(name, dir)])));
-        await send(req, res, 200, { examples, packs: Object.keys(PACKS), packFiles: files });
+        await send(req, res, 200, await examplesAndPacks(examplesDir));
         return;
       }
       const example = path === "/" && new URL(req.url, "http://x").searchParams.get("example");

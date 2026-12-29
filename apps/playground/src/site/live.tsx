@@ -12,6 +12,7 @@ import triangle from "../../pages/triangle.xtmd";
 import dinner from "../../pages/home.xtmd";
 import { Page } from "./shell.js";
 import { MONO } from "./theme.js";
+import { link } from "../link.js";
 
 const TEXTS = {
   dinner: { name: "A birthday dinner", text: dinner },
@@ -57,7 +58,7 @@ function Halves() {
         <Material>
           <XtmdLiveDoc
             source={given}
-            wasm="/xtmd.wasm"
+            wasm={link("/xtmd.wasm")}
             components={material}
             page={{ theme: "LIGHT" }}
             onPage={() => setSaid({ state: "ok", words: "Compiled in your browser" })}

@@ -40,6 +40,7 @@ npm install
 npm run build        # bundles src/ into dist/, with xtmd.wasm (the server also does it at startup when dist/ is missing)
                      # node build.mjs --dev: readable, with source maps
 npm start            # http://localhost:8080
+node pages.mjs out --base /extended-mark   # the site as plain files, as GitHub Pages has it
 npm run dev          # the same, built again at each change, and open pages reload (dev.mjs)
 ```
 
@@ -88,6 +89,7 @@ npm test            # the types, then node --test test/*.test.mjs
 npm run typecheck   # tsc over src/
 ```
 
+- `test/pages.test.mjs`: the site as files in a folder, with no server: every page opened, no file missing, no link out of the folder.
 - `test/server.test.mjs`: the server (healthz, the examples with the packs' files, the page, the bundle's files with their types, `xtmd.wasm` as `application/wasm`, gzip and ETags and nothing outside `dist/`, `/api/compile` gone), the browser's reports with a fake notify endpoint (an alert once per kind, bad reports refused, the token never logged), healthz failing without `xtmd.wasm`, `server.mjs` run as a program; and every example compiled and run with the `xtmd.wasm` the page uses, errors with their lines and columns, and a pack given as its files.
 - `test/stream.test.mjs`: a real answer, compiled at every piece of it.
 - `test/browser.test.mjs`: the site in Chromium through `playwright-core`, typing as a person does. Home: the library changed under a page that keeps what was filled in, and the page at another width. The playground: colours, redrawing, `$state` kept and refused, problems and their marks, a list edited as JSON, the graphs pack, a phone's tabs, the divider, Tab and Ctrl+S, prose, a compile that sends nothing to the server, and a compiler that can't be loaded. Then `/live`, `/built` (with no script too) and `/embedded`, and every page at a phone's width. Chromium is `XTMD_CHROMIUM` or `/usr/bin/chromium`; no browser is downloaded. Skipped when the packages are not built, or there is no Chromium or `xtmd.wasm`.

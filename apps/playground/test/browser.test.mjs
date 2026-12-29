@@ -717,48 +717,41 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     });
   });
 
-  test("Home: a dot opens its answer: every turn it took, and the page compiled again", async () => {
+  test("Home: a dot opens its answer: what was written, and the page compiled again", async () => {
     const all = JSON.parse(readFileSync(join(here, "../src/recorded/answers.json"), "utf8"));
-    // the numbers beside the dots are the record's own
-    assert.deepEqual(all.map((a) => a.turns.length), [...Array(62).fill(1), ...Array(7).fill(2), 5]);
-    for (const a of all) assert.deepEqual(a.turns.map((t) => t.errors.length === 0), a.turns.map((_, k) => k === a.turns.length - 1), a.ask);
+    assert.equal(all.length, 60);
     // nothing of who was asked, where, or with what
     assert.doesNotMatch(JSON.stringify(all), /bearer|api[_-]?key|study-pad|chat\/completions|"role"/i);
-    assert.deepEqual([...new Set(all.flatMap((a) => [...Object.keys(a), ...a.turns.flatMap((t) => Object.keys(t))]))].sort(), ["ask", "errors", "text", "turns"]);
+    for (const a of all) assert.deepEqual(Object.keys(a), ["ask", "text"]);
     await opened("/", async (t) => {
-      const dots = t.getByRole("group", { name: "The 70 answers" }).getByRole("button");
-      assert.equal(await dots.count(), 70);
+      const dots = t.getByRole("group", { name: "The 60 answers" }).getByRole("button");
+      assert.equal(await dots.count(), 60);
       // they grow into place once a reader comes to them
-      await t.getByRole("group", { name: "The 70 answers" }).scrollIntoViewIfNeeded();
+      await t.getByRole("group", { name: "The 60 answers" }).scrollIntoViewIfNeeded();
       // it is said and shown that they open, until one was
-      const hint = t.getByRole("group", { name: "The 70 answers", includeHidden: true });
+      const hint = t.getByRole("group", { name: "The 60 answers", includeHidden: true });
       await t.getByText("Click a dot to open its test").waitFor();
       // once the page has seen that they are in view
-      const moving = t.locator('[aria-label="The 70 answers"][data-hint=moving]');
+      const moving = t.locator('[aria-label="The 60 answers"][data-hint=moving]');
       await moving.waitFor();
       await dots.first().click();
       await moving.waitFor({ state: "detached" });
       const answer = t.getByTestId("answer");
       await answer.getByRole("heading", { name: "One shot" }).waitFor();
       assert.ok(await answer.getByText(all[0].ask).isVisible());
-      const turns = answer.locator("[data-turn]");
-      // a dot for each turn, after the title
-      assert.deepEqual(await turns.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label"))), ["Turn 1: no errors"]);
-      const [title, dot] = await Promise.all([answer.getByRole("heading", { name: "One shot" }).boundingBox(), turns.first().boundingBox()]);
-      assert.ok(dot.x >= title.x + title.width && dot.y < title.y + title.height);
       await answer.getByTestId("answer-page").locator("[data-xtmd-root]").waitFor();
       // the compiler's word comes last, under everything
-      const said = answer.getByRole("region", { name: "What the compiler said of turn 1" });
+      const said = answer.getByRole("region", { name: "What the compiler says" });
       await said.getByText("page.xtmd: clean").waitFor();
       // the arrow keys go from answer to answer, but leave a field its own
-      const place = (n) => answer.getByText(`${n} of 70`).waitFor();
+      const place = (n) => answer.getByText(`${n} of 60`).waitFor();
       await t.keyboard.press("ArrowRight");
       await place(2);
       await t.keyboard.press("ArrowLeft");
       await place(1);
       await t.keyboard.press("ArrowLeft");
       await place(1);
-      const field = all.findIndex((a) => a.turns.length === 1 && /@field\(/.test(a.turns[0].text));
+      const field = all.findIndex((a) => /@field\(/.test(a.text));
       for (let k = 0; k < field; k++) await t.keyboard.press("ArrowRight");
       await place(field + 1);
       await answer.getByTestId("answer-page").getByRole("textbox").first().focus();
@@ -770,7 +763,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       // the popup takes 95% of the screen; what was written scrolls in it, and the terminal stays where it is
       const popup = await t.getByRole("dialog").boundingBox();
       assert.ok(Math.abs(popup.width - 1280 * 0.95) < 2 && Math.abs(popup.height - 900 * 0.95) < 2, JSON.stringify(popup));
-      const long = all.findIndex((a) => a.turns[0].text.split("\n").length > 60);
+      const long = all.findIndex((a) => a.text.split("\n").length > 60);
       for (let k = 0; k < long; k++) await answer.getByRole("button", { name: "The next answer" }).click();
       await said.getByText("page.xtmd: clean").waitFor();
       const before = await said.boundingBox();
@@ -779,7 +772,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       const after = await said.boundingBox();
       assert.deepEqual(after, before);
       assert.ok(after.y + after.height <= popup.y + popup.height, "the terminal is in sight");
-      // by the keyboard, and one that needed its errors
+      // by the keyboard
       await t.keyboard.press("Escape");
       await answer.waitFor({ state: "detached" });
       await dots.nth(0).focus();
@@ -788,17 +781,14 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await answer.waitFor({ state: "detached" });
       await t.keyboard.press("ArrowRight");
       assert.equal(await dots.nth(1).evaluate((e) => e === document.activeElement), true);
-      await dots.nth(62).click();
-      await answer.getByRole("heading", { name: "Two turns" }).waitFor();
-      assert.equal(await turns.count(), 2);
-      await answer.getByRole("region", { name: "What the compiler said of turn 2" }).getByText("page.xtmd: clean").waitFor();
-      await answer.getByRole("button", { name: /^Turn 1:/ }).click();
-      await answer.getByRole("region", { name: "What the compiler said of turn 1" }).getByText(all[62].turns[0].errors[0].code).first().waitFor();
-      await answer.getByText("No page: it doesn’t compile.").waitFor();
-      for (let k = 63; k < 70; k++) await answer.getByRole("button", { name: "The next answer" }).click();
-      await answer.getByRole("heading", { name: "Five turns" }).waitFor();
-      assert.equal(await turns.count(), 5);
-      await answer.getByTestId("answer-page").locator("[data-xtmd-root]").waitFor();
+      // every one of them compiles, with this compiler too
+      await dots.nth(0).click();
+      for (let k = 1; k <= 60; k++) {
+        await place(k);
+        await said.getByText("page.xtmd: clean").waitFor();
+        await answer.getByTestId("answer-page").locator("[data-xtmd-root]").waitFor();
+        if (k < 60) await answer.getByRole("button", { name: "The next answer" }).click();
+      }
     });
   });
 
