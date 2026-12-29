@@ -8,17 +8,27 @@ import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import WidgetsOutlinedIcon from "@mui/icons-material/WidgetsOutlined";
 import GitHubIcon from "@mui/icons-material/GitHub";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
+import RocketLaunchOutlinedIcon from "@mui/icons-material/RocketLaunchOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { BAND, EASE, theme } from "./theme.js";
 
-/** What there is to do here, in a newcomer's words. */
-const PAGES = [
-  { to: "/playground", words: "Playground", about: "Write a page and watch it appear", Icon: EditOutlinedIcon },
-  { to: "/live", words: "While you type", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },
-  { to: "/built", words: "As a ready page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
-  { to: "/embedded", words: "Inside your app", about: "A page as one part of a React app", Icon: WidgetsOutlinedIcon },
+/** A page of each way to use a document. */
+const DEMOS = [
+  { to: "/live", words: "Live editing", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },
+  { to: "/built", words: "Ready-made page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
+  { to: "/embedded", words: "Inside a React app", about: "A page as one part of an app", Icon: WidgetsOutlinedIcon },
 ];
 const SOURCE = "https://github.com/extended-mark/extended-mark";
+/** What somebody who has never been here looks for. */
+const PAGES = [
+  { to: "/#start", words: "Get started", about: "Five steps, from installing it to your first page", Icon: RocketLaunchOutlinedIcon },
+  { to: "/#demos", words: "Demos", about: "It at work: typed live, ready made, and inside an app", Icon: PlayCircleOutlinedIcon },
+  { to: `${SOURCE}/tree/main/docs/specs`, words: "Docs", about: "The whole language, page by page", Icon: MenuBookOutlinedIcon },
+  { to: SOURCE, words: "GitHub", about: "The source, and where to report a problem", Icon: GitHubIcon },
+];
+const TRY = { to: "/playground", words: "Playground", about: "Write a page and watch it appear", Icon: EditOutlinedIcon };
 
 /** The product's icon, brand/icon.svg, on paper so that it stands on the band: its call sign, frame, M and arrow. */
 export function Mark({ size = 36 }: { size?: number }) {
@@ -34,16 +44,7 @@ export function Mark({ size = 36 }: { size?: number }) {
   );
 }
 
-/** Material UI's three shapes, in its blue where that can be seen. */
-export const MaterialSign = ({ plain = false }: { plain?: boolean }) => (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill={plain ? "currentColor" : "#1976d2"}>
-    <circle cx="6.5" cy="7" r="4.5" />
-    <rect x="13" y="2.5" width="9" height="9" rx="1.5" opacity=".6" />
-    <path d="M12 13.5l5 8.5H7z" opacity=".85" />
-  </svg>
-);
-
-function Item({ page: { to, words, about, Icon }, path }: { page: (typeof PAGES)[number]; path: string }) {
+function Item({ page: { to, words, about, Icon }, path }: { page: typeof TRY; path: string }) {
   return (
     <ListItemButton component="a" href={to} selected={to === path} aria-current={to === path ? "page" : undefined} sx={{ borderRadius: 1, alignItems: "flex-start", gap: 1.5, py: 1.25 }}>
       <Icon color="primary" sx={{ mt: 0.25 }} />
@@ -56,7 +57,7 @@ function Item({ page: { to, words, about, Icon }, path }: { page: (typeof PAGES)
 export function Bar({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Box component="header" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr auto", md: "1fr auto 1fr" }, alignItems: "center", gap: 2, px: { xs: 2, md: 4 }, height: { xs: 64, md: 76 }, flex: "none" }}>
+    <Box component="header" sx={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: 2, px: { xs: 2, md: 4 }, height: { xs: 64, md: 76 }, flex: "none" }}>
       <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, justifySelf: "start", color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", whiteSpace: "nowrap" }}>
         <Mark />
         <Box component="span" sx={{ display: { xs: "inline", md: "none", lg: "inline" } }}>
@@ -64,32 +65,22 @@ export function Bar({ path }: { path: string }) {
         </Box>
       </Stack>
       {/* by the stylesheet, so that a page written ahead is right at any width before its script runs */}
-      <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, p: 0.5, borderRadius: 28, bgcolor: "#00000026" }}>
-        {PAGES.map(({ to, words, Icon }) => {
-          const here = to === path;
-          return (
-            <Button
-              key={to}
-              href={to}
-              color="inherit"
-              startIcon={<Icon />}
-              aria-current={here ? "page" : undefined}
-              sx={{ px: 2, height: 44, borderRadius: 24, whiteSpace: "nowrap", bgcolor: here ? "#00000040" : undefined, transition: `background-color 250ms ${EASE}`, "&:hover": { bgcolor: here ? "#00000040" : "var(--band-tint)" } }}
-            >
-              {words}
-            </Button>
-          );
-        })}
+      <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, alignItems: "center" }}>
+        {PAGES.map(({ to, words }) => (
+          <Button key={to} href={to} color="inherit" aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: 2, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" } }}>
+            {words}
+          </Button>
+        ))}
+        <Button href={TRY.to} startIcon={<EditOutlinedIcon />} aria-current={TRY.to === path ? "page" : undefined} sx={{ ml: 1.5, px: 2.5, height: 44, fontSize: "1rem", bgcolor: "#fff", color: "primary.main", "&:hover": { bgcolor: "#ffe9e1" } }}>
+          {TRY.words}
+        </Button>
       </Stack>
-      <Button href={SOURCE} color="inherit" startIcon={<GitHubIcon />} sx={{ justifySelf: "end", display: { xs: "none", md: "inline-flex" }, height: 44, px: 2, borderRadius: 24, "&:hover": { bgcolor: "var(--band-tint)" } }}>
-        GitHub
-      </Button>
       <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" }, justifySelf: "end" }}>
         <MenuIcon />
       </IconButton>
       <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)}>
         <List component="nav" aria-label="Pages" sx={{ p: 1 }}>
-          {PAGES.map((p) => (
+          {[TRY, ...PAGES].map((p) => (
             <Item key={p.to} page={p} path={path} />
           ))}
         </List>
@@ -147,7 +138,7 @@ export function Footer() {
             Markdown with typed widgets, checked before anybody reads it.
           </Box>
         </Box>
-        {list("See it work", PAGES)}
+        {list("See it work", [TRY, ...DEMOS])}
         {list("Take it along", ELSEWHERE)}
       </Box>
     </Box>
@@ -167,6 +158,13 @@ export function Page({ path, title, about, children }: { path: string; title: st
           <Box component="p" sx={{ typography: "body1", m: 0, mt: 1.5, maxWidth: "60ch", fontWeight: 500 }}>
             {about}
           </Box>
+          <Stack component="nav" aria-label="Demos" direction="row" sx={{ mt: 3, gap: 1, flexWrap: "wrap" }}>
+            {DEMOS.map(({ to, words, Icon }) => (
+              <Button key={to} href={to} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={{ px: 2, height: 44, border: "1px solid #ffffff66", "&:hover": { bgcolor: "var(--band-tint)" }, "&[aria-current]": { bgcolor: "#fff", color: "primary.main" } }}>
+                {words}
+              </Button>
+            ))}
+          </Stack>
         </Box>
       </Band>
       <Box component="main" sx={{ px: { xs: 1.5, sm: 2, md: 4 }, mt: { xs: -6, md: -7 }, pb: 8, maxWidth: 1240, mx: "auto" }}>

@@ -1,18 +1,21 @@
 // Extended Mark's documents drawn with shadcn/ui: what an app that has shadcn/ui writes once. The components in ui/ are
-// shadcn's own; each function here gives one of them what a widget of core's says. It covers what Home's document uses,
-// and a widget it leaves out is drawn by Extended Mark.
+// shadcn's own; each function here gives one of them what a widget of core's says. It covers what the
+// site's documents use, and a widget it leaves out is drawn by Extended Mark.
 
 import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Info, Plus, X, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, Clock, Info, Mail, Plus, Search, ShoppingCart, Star, Trash2, User, X, type LucideIcon } from "lucide-react";
 import type { ReactWidgetProps } from "@extended-mark/react";
-import { endsOf, exact, flag, inner, kase, nodes, num, snap, str, tokenVar } from "@extended-mark/widgets";
+import { endsOf, exact, flag, inner, kase, list, nodes, num, snap, str, tokenVar } from "@extended-mark/widgets";
 import "#shadcn.css";
 import { cn } from "./cn.js";
 import { Button } from "./ui/button.js";
+import { Checkbox } from "./ui/checkbox.js";
 import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
 import { Slider } from "./ui/slider.js";
 import { Switch } from "./ui/switch.js";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table.js";
+import { Textarea } from "./ui/textarea.js";
 
 /** A token's custom property on the page. */
 function tokenOf(v: Parameters<typeof inner>[0]): string | undefined {
@@ -22,10 +25,16 @@ function tokenOf(v: Parameters<typeof inner>[0]): string | undefined {
   return `var(${tokenVar(t.token.slice(0, dot), t.token.slice(dot + 1))})`;
 }
 
-/** Options move along their list with the arrow keys. */
-function along(e: KeyboardEvent<HTMLElement>) {
+/** What one of several is, and the group it moves along with the arrow keys. */
+const ROLES: Record<string, { role: string; group: string; chosen: "aria-selected" | "aria-checked" }> = {
+  OPTION: { role: "option", group: "listbox", chosen: "aria-selected" },
+  TAB: { role: "tab", group: "tablist", chosen: "aria-selected" },
+  RADIO: { role: "radio", group: "radiogroup", chosen: "aria-checked" },
+};
+
+function along(e: KeyboardEvent<HTMLElement>, { role, group }: { role: string; group: string }) {
   const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-  const all = step ? [...(e.currentTarget.closest("[role=listbox]")?.querySelectorAll<HTMLElement>("[role=option]:not(:disabled)") ?? [])] : [];
+  const all = step ? [...(e.currentTarget.closest(`[role=${group}]`)?.querySelectorAll<HTMLElement>(`[role=${role}]:not(:disabled)`) ?? [])] : [];
   if (!all.length) return;
   e.preventDefault();
   all[(all.indexOf(e.currentTarget) + step + all.length) % all.length]?.focus();
@@ -41,16 +50,18 @@ function Press({ node, event, slot }: ReactWidgetProps) {
   const inside = nodes(p.content).length > 0;
   const shown: ReactNode = inside ? slot("content") : name;
   const click = () => event("click");
-  if (kind === "SWITCH") {
+  if (kind === "SWITCH" || kind === "CHECK") {
+    const Toggle = kind === "SWITCH" ? Switch : Checkbox;
     return (
       <div data-part="press" className="flex min-h-9 items-center gap-2">
-        <Switch id={id} checked={selected} disabled={disabled} onCheckedChange={click} />
+        <Toggle id={id} checked={selected} disabled={disabled} onCheckedChange={click} />
         <Label htmlFor={id}>{shown}</Label>
       </div>
     );
   }
-  const option = kind === "OPTION" ? { role: "option", "aria-selected": selected, onKeyDown: along } : {};
-  const variant = kind === "OPTION" || kind === "TOGGLE" ? (selected ? "default" : "outline") : kind === "PLAIN" ? "ghost" : inner(p.tone) ? "default" : "outline";
+  const one = ROLES[kind];
+  const option = one ? { role: one.role, [one.chosen]: selected, onKeyDown: (e: KeyboardEvent<HTMLElement>) => along(e, one) } : kind === "TOGGLE" ? { "aria-pressed": selected } : {};
+  const variant = kind === "TAB" ? (selected ? "secondary" : "ghost") : one || kind === "TOGGLE" ? (selected ? "default" : "outline") : kind === "PLAIN" ? "ghost" : inner(p.tone) ? "default" : "outline";
   return (
     <Button data-part="press" type="button" variant={variant} disabled={disabled} aria-label={inside ? name : undefined} onClick={click} className={cn("max-w-full min-w-0", kind === "OPTION" && "w-full")} {...option}>
       {shown}
@@ -60,6 +71,9 @@ function Press({ node, event, slot }: ReactWidgetProps) {
 
 function Field({ node, event, write }: ReactWidgetProps) {
   const id = useId();
+  const lines = Number(str(node.inputs.lines)) || 1;
+  // the two take the same of what is given here
+  const Box = (lines > 1 ? Textarea : Input) as typeof Input;
   const shown = str(node.inputs.value);
   const [typed, setTyped] = useState(shown);
   const page = useRef(shown);
@@ -74,7 +88,7 @@ function Field({ node, event, write }: ReactWidgetProps) {
   return (
     <div data-part="field" className="grid gap-2">
       <Label htmlFor={id}>{str(node.inputs.label)}</Label>
-      <Input
+      <Box
         id={id}
         value={typed}
         placeholder={str(node.inputs.placeholder) || undefined}
@@ -88,7 +102,7 @@ function Field({ node, event, write }: ReactWidgetProps) {
           give(e.currentTarget.value);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) event("submit");
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && (lines < 2 || e.ctrlKey || e.metaKey)) event("submit");
         }}
       />
     </div>
@@ -137,7 +151,7 @@ function Words({ node: { inputs: p } }: ReactWidgetProps) {
   );
 }
 
-const GLYPHS: Record<string, LucideIcon> = { CHECK: Check, CROSS: X, INFO: Info, PLUS: Plus };
+const GLYPHS: Record<string, LucideIcon> = { CHECK: Check, CROSS: X, INFO: Info, PLUS: Plus, ALERT: CircleAlert, CLOCK: Clock, CART: ShoppingCart, MAIL: Mail, USER: User, SEARCH: Search, STAR: Star, TRASH: Trash2 };
 
 function Glyph({ node: { inputs: p } }: ReactWidgetProps) {
   const Icon = GLYPHS[kase(p.name) ?? ""] ?? Info;
@@ -156,9 +170,36 @@ function Heading({ node: { inputs: p }, slot }: ReactWidgetProps) {
 
 function Paragraph({ slot }: ReactWidgetProps) {
   return (
-    <p data-part="paragraph" className="leading-7 text-muted-foreground">
+    <p data-part="paragraph" className="leading-7">
       {slot("value")}
     </p>
+  );
+}
+
+function Rows({ node: { inputs: p }, slot }: ReactWidgetProps) {
+  return (
+    <div data-part="table" className="w-fit max-w-full">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {list(p.head).map((_, k) => (
+              <TableHead key={k} scope="col">
+                {slot(`head.${k}`)}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list(p.rows).map((row, i) => (
+            <TableRow key={i}>
+              {list(row).map((_, k) => (
+                <TableCell key={k}>{slot(`rows.${i}.${k}`)}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -170,6 +211,7 @@ export const shadcn: Record<string, ComponentType<ReactWidgetProps>> = {
   "core/icon": Glyph,
   "core/heading": Heading,
   "core/paragraph": Paragraph,
+  "core/table": Rows,
 };
 
 /** Around a page drawn with `shadcn`: its theme. */

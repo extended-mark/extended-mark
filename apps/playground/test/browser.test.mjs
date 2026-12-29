@@ -625,8 +625,10 @@ describe("the site in Chromium", { skip }, () => {
           assert.equal(await t.getByRole("heading", { level: 1, name }).first().isVisible(), true);
           await t.getByRole("button", { name: "Pages" }).click();
           const nav = t.getByRole("navigation", { name: "Pages" });
-          await nav.getByText("As a ready page").waitFor();
-          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
+          await nav.getByText("Get started").waitFor();
+assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href")))).slice(0, 3), ["/playground", "/#start", "/#demos"]);
+          for (const to of ["start", "demos"]) assert.ok(path !== "/" || (await t.locator(`section#${to}`).count()) === 1, `Home has #${to}`);
+          if (path !== "/") assert.deepEqual(await t.getByRole("navigation", { name: "Demos", includeHidden: true }).locator("a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/live", "/built", "/embedded"]);
         },
         { viewport: { width: 390, height: 844 } },
       );
@@ -647,6 +649,8 @@ describe("the site in Chromium", { skip }, () => {
       await tabs.getByRole("tab", { name: "Material UI" }).focus();
       await t.keyboard.press("ArrowRight");
       await t.waitForSelector("[data-testid=dinner][data-library=shadcn]");
+      // the new drawing fades in, briefly, and nothing else moves
+      assert.deepEqual(await t.locator(".swap").first().evaluate((e) => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration]), ["swap", "0.22s"]);
       await dinner.getByText("The Roof is yours, Mina.").waitFor();
       const [left, shadcn] = await drawn();
       assert.ok(left === 0 && shadcn >= 8, `${left} of Material UI's, ${shadcn} of shadcn/ui's`);
@@ -676,6 +680,9 @@ describe("the site in Chromium", { skip }, () => {
       // the first of it is there while the rest is still to come, and works
       await page.getByRole("heading", { name: "Why your indoor photos are blurry" }).waitFor();
       assert.equal(await agent.getAttribute("data-state"), "writing");
+      // its words come one by one, before their line has ended
+      await page.getByText(/^A room is far/).waitFor();
+      assert.doesNotMatch(await page.innerText(), /smeared across the picture/);
       const moment = agent.getByRole("slider", { name: "How much of the answer has come" });
       const last = await moment.getAttribute("max");
       await moment.fill(last);
@@ -800,7 +807,7 @@ describe("the site in Chromium", { skip }, () => {
           assert.equal(await t.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(238, 242, 247)", path);
           assert.equal(await t.locator("[data-xtmd-root]").first().getAttribute("data-xtmd-theme"), "light", path);
           assert.equal(await t.getByRole("button", { name: /colours/ }).count(), 0);
-          assert.equal(await t.locator("header a, header button").evaluateAll((all) => all.every((a) => getComputedStyle(a).color === "rgb(255, 255, 255)")), true, path);
+          assert.equal(await t.locator("header a, header button").evaluateAll((all) => all.every((a) => getComputedStyle(a).color === "rgb(255, 255, 255)" || getComputedStyle(a).backgroundColor === "rgb(255, 255, 255)")), true, path);
         },
         { colorScheme: "dark" },
       );
@@ -832,7 +839,22 @@ describe("the site in Chromium", { skip }, () => {
       await page.getByLabel("What for").fill("Firewood");
       await page.getByRole("button", { name: "Add it" }).click();
       await page.getByText("330 €").waitFor();
-      assert.ok(await t.getByTestId("drawn-by").isVisible());
+      // whether it compiled is an icon after the library's name, with its words for who can't see it
+      const [drawnBy, state] = await Promise.all([t.getByTestId("drawn-by").boundingBox(), t.getByTestId("status").boundingBox()]);
+      assert.ok(state.x >= drawnBy.x + drawnBy.width && Math.abs(state.y - drawnBy.y) < 12, "after it, on its line");
+      assert.equal(await t.getByRole("button", { name: "Compiled" }).count(), 1);
+      // the same page drawn by the other library: what was done to it stays, and its controls work
+      await t.getByTestId("drawn-by").selectOption("shadcn");
+      await page.locator("[data-slot=button]").first().waitFor();
+      assert.match(await t.getByTestId("drawn-by").evaluate((e) => e.parentElement.innerText), /^Drawn by shadcn\/ui/);
+      assert.equal(await page.locator("[data-xtmd-root] [class*=Mui]").count(), 0);
+      await page.getByRole("button", { name: "Remove Firewood" }).click();
+      await page.getByText("280 €").waitFor();
+      await t.locator("[data-example=launch]").click();
+      await page.getByRole("checkbox", { name: "Support knows" }).click();
+      await page.getByText("3 of 4 done").waitFor();
+      await t.locator("[data-example=status]").click();
+      await page.locator("[data-slot=table]").getByText("Card payments slow down").waitFor();
     } finally {
       await t.close();
       await own.close();

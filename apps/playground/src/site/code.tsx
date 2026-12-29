@@ -72,7 +72,7 @@ const KIND: Record<string, { sign: string; colour: string }> = { tsx: { sign: "T
 
 /** A file: its name, its lines with their numbers, and a way to take it along. `at` marks a line; `writing` is one that
  * is being written, which stays at its end. */
-export function File({ name, text, at, writing = false, numbers = true, sx, label }: { name: string; text: string; at?: { line: number; tone: "bad" | "good" }; writing?: boolean; numbers?: boolean; sx?: SxProps<Theme>; label?: string }) {
+export function File({ name, text, at, writing = false, numbers = true, wrap = false, sx, label }: { name: string; text: string; at?: { line: number; tone: "bad" | "good" }; writing?: boolean; numbers?: boolean; wrap?: boolean; sx?: SxProps<Theme>; label?: string }) {
   const body = useRef<HTMLDivElement>(null);
   const kind = KIND[name.split(".").pop()!];
   const lines = (name.endsWith(".xtmd") ? documentHtml(text) : codeHtml(text)).split("\n");
@@ -98,7 +98,7 @@ export function File({ name, text, at, writing = false, numbers = true, sx, labe
         </Box>
         <Copy text={text} what={name} />
       </Stack>
-      <Box ref={body} role="region" aria-label={label ?? name} tabIndex={0} sx={[TEXT, colours, { py: 1.25, flex: "1 1 auto", minHeight: 0, "& > div": { display: "flex", minWidth: "fit-content", px: 1.75, whiteSpace: "pre" } }]}>
+      <Box ref={body} role="region" aria-label={label ?? name} tabIndex={0} sx={[TEXT, colours, { py: 1.25, flex: "1 1 auto", minHeight: 0, "& > div": { px: 1.75, ...(wrap ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } : { display: "flex", minWidth: "fit-content", whiteSpace: "pre" }) } }]}>
         {lines.map((html, k) => {
           const marked = at?.line === k + 1;
           return (
@@ -109,7 +109,7 @@ export function File({ name, text, at, writing = false, numbers = true, sx, labe
                 </Box>
               ) : null}
               <span dangerouslySetInnerHTML={{ __html: html || " " }} />
-              {writing && k === lines.length - 1 ? <Box component="span" aria-hidden sx={{ width: "0.55em", height: "1.25em", bgcolor: "primary.main", alignSelf: "center", ml: "1px" }} /> : null}
+              {writing && k === lines.length - 1 ? <Box component="span" aria-hidden sx={{ width: "0.55em", height: "1.25em", bgcolor: "primary.main", display: "inline-block", verticalAlign: "text-bottom", alignSelf: "center", ml: "1px" }} /> : null}
             </Box>
           );
         })}

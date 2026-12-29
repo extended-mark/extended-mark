@@ -45,11 +45,10 @@ export const theme = createTheme({
     MuiButtonBase: { defaultProps: { disableRipple: true }, styleOverrides: { root: { "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 2 } } } },
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
     MuiCssBaseline: { styleOverrides: { body: { overflowWrap: "break-word" }, "code, pre": { fontFamily: MONO }, ".xtmd-root.xtmd-root": { "--xtmd-font-mono-family": MONO },
-        // Home's document, drawn by another library: the new drawing is uncovered from the left, and nothing else moves
-        "::view-transition-old(root), ::view-transition-new(root)": { animation: "none" },
-        "::view-transition-old(dinner)": { animation: "none" },
-        "::view-transition-new(dinner)": { animation: `uncover 700ms ${EASE}` },
-        "@keyframes uncover": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0)" } },
+        // a document drawn by another library: the new drawing fades in where the old one was
+        "@keyframes swap": { from: { opacity: 0 } },
+        ".swap": { animation: "swap 220ms ease-out" },
+        "@media (prefers-reduced-motion: reduce)": { ".swap": { animation: "none" } },
       },
     },
   },

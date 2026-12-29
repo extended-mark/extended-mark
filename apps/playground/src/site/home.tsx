@@ -1,21 +1,21 @@
 // The first page: one document, and the library that draws it changed under the reader's hands.
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Paper, Slider, Stack, Typography } from "@mui/material";
 import EastIcon from "@mui/icons-material/East";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import WestIcon from "@mui/icons-material/West";
 import { XtmdDoc, type Input, type Ir, type XtmdDocProps } from "@extended-mark/react";
-import { Material, material } from "@extended-mark/mui";
+import { Material } from "@extended-mark/mui";
 import { widthOf } from "../host.js";
 import text from "../../pages/home.xtmd";
 import party from "../../pages/party.xtmd";
-import { Band, Bar, Footer, MaterialSign, Site } from "./shell.js";
-import { Agent, Checked } from "./agent.js";
+import { Band, Bar, Footer, Site } from "./shell.js";
+import { Agent, Answers } from "./agent.js";
 import { File, Terminal, type Shown } from "./code.js";
-import { Rise, still, useSeen } from "./motion.js";
-import { Shadcn, shadcn } from "./shadcn/adapter.js";
+import { LIBRARIES, type Library } from "./libraries.js";
+import { Rise, useSeen } from "./motion.js";
+import { Shadcn } from "./shadcn/adapter.js";
 import { components as materialComponents } from "./steps/material.js";
 import materialList from "./steps/material.tsx?text";
 import { Pairs, Parts } from "./steps/shown.js";
@@ -42,27 +42,8 @@ export interface Given {
   broken: Broken[];
 }
 
-/** shadcn/ui's two strokes. */
-const ShadcnSign = () => (
-  <svg viewBox="0 0 256 256" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="24" strokeLinecap="round">
-    <path d="M208 128l-80 80M192 40L40 192" />
-  </svg>
-);
-
 type Width = ReturnType<typeof widthOf>;
 type Draw = (l: Library, width: Width) => ReactNode;
-interface Library {
-  id: string;
-  name: string;
-  Sign: (p: { plain: boolean }) => ReactNode;
-  Around: (p: { children: ReactNode }) => ReactNode;
-  components: XtmdDocProps["components"];
-}
-const LIBRARIES: Library[] = [
-  { id: "material", name: "Material UI", Sign: MaterialSign, Around: Material, components: material },
-  { id: "shadcn", name: "shadcn/ui", Sign: ShadcnSign, Around: Shadcn, components: shadcn },
-];
-
 /** One of the two libraries: the tabs over the dinner, and over the steps. */
 function Libraries({ at, onChange, name, controls, onBand = false }: { at: number; onChange: (k: number) => void; name: string; controls: string; onBand?: boolean }) {
   return (
@@ -97,9 +78,9 @@ function Libraries({ at, onChange, name, controls, onBand = false }: { at: numbe
 
 const WIDE = { maxWidth: 1240, mx: "auto", px: { xs: 2, md: 4 } } as const;
 
-function Section({ title, words, children, tint = false, centered = false }: { title: string; words?: ReactNode; children: ReactNode; tint?: boolean; centered?: boolean }) {
+function Section({ id, title, words, children, tint = false, centered = false }: { id?: string; title: string; words?: ReactNode; children: ReactNode; tint?: boolean; centered?: boolean }) {
   return (
-    <Box component="section" sx={{ py: { xs: 8, md: 12 }, bgcolor: tint ? "#fff3ee" : undefined }}>
+    <Box component="section" id={id} sx={{ py: { xs: 8, md: 12 }, bgcolor: tint ? "#fff3ee" : undefined }}>
       <Box sx={WIDE}>
         <Rise sx={{ mb: words ? { xs: 4, md: 6 } : 3, ...(centered ? { textAlign: "center", "& > *": { mx: "auto" } } : {}) }}>
           <Typography variant="h2" sx={{ maxWidth: "24ch", textWrap: "balance" }}>
@@ -361,6 +342,12 @@ function Landing({ ir, party, broken }: Given) {
   const [at, setAt] = useState(0);
   // one $state for every drawing of it: what is filled in stays, whichever library draws it
   const [state, setState] = useState<Record<string, Input>>();
+  // the first drawing is there already: only one that takes another's place fades in
+  const [turned, setTurned] = useState(false);
+  const change = (k: number) => {
+    setTurned(true);
+    setAt(k);
+  };
   const library = LIBRARIES[at];
   const doc = useCallback<Draw>(
     ({ Around, components }, width) => (
@@ -370,12 +357,6 @@ function Landing({ ir, party, broken }: Given) {
     ),
     [ir, state],
   );
-  // the other library's drawing is wiped over this one's, piece on piece: the layout doesn't move
-  const change = (k: number) => {
-    if (k === at) return;
-    if (!document.startViewTransition || still()) return setAt(k);
-    document.startViewTransition(() => flushSync(() => setAt(k)));
-  };
   return (
     <>
       <Band sx={{ position: "relative", overflow: "hidden" }}>
@@ -411,7 +392,7 @@ function Landing({ ir, party, broken }: Given) {
             data-library={library.id}
             sx={{ borderRadius: { xs: 0, sm: "0 0 14px 14px" }, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" } }}
           >
-            <Box sx={{ p: { xs: 2, sm: 4, md: 5 }, viewTransitionName: "dinner" }}>{doc(library, "NARROW")}</Box>
+            <Box sx={{ p: { xs: 2, sm: 4, md: 5 } }} key={library.id} className={turned ? "swap" : undefined}>{doc(library, "NARROW")}</Box>
             <Stack sx={{ p: { xs: 2, md: 3 }, minWidth: 0 }}>
               <File name="dinner.xtmd" text={text} label="The document’s text" sx={{ flex: "1 1 0", minHeight: { xs: 320, md: 420 } }} />
             </Stack>
@@ -420,7 +401,7 @@ function Landing({ ir, party, broken }: Given) {
 
         <Section title="An agent writes it, and you watch the page appear" words="Ask, and the answer comes back as words with controls among them, drawn from the first lines on while the rest is still being written. Stop it anywhere, and use it.">
           <Agent />
-          <Checked />
+          <Answers />
         </Section>
 
         <Section tint centered title="Layout is xtmd’s, in every library">
@@ -431,11 +412,11 @@ function Landing({ ir, party, broken }: Given) {
           <Errors broken={broken} />
         </Section>
 
-        <Section tint title="Bring your own library" words="You pass xtmd a list: which of your components draws which widget. Any library fits, and so do components of your own.">
+        <Section tint id="start" title="Bring your own library" words="You pass xtmd a list: which of your components draws which widget. Any library fits, and so do components of your own.">
           <Steps ir={party} />
         </Section>
 
-        <Section title="Three ways to put it on the web" words="The page and your list stay the same. What differs is where the work is done.">
+        <Section id="demos" title="Three ways to put it on the web" words="The page and your list stay the same. What differs is where the work is done.">
           <Ways />
         </Section>
       </Box>

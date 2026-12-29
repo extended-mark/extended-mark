@@ -2,10 +2,9 @@
 // live. It compiles here, in the browser (compiler.ts), and Material UI draws it. On a phone the text is a tab as well.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
-import { Alert, Box, Button, CircularProgress, Snackbar, Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, IconButton, Snackbar, Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { XtmdDoc } from "@extended-mark/react";
-import { Material, material } from "@extended-mark/mui";
+import { XtmdDoc, type XtmdDocHandle } from "@extended-mark/react";
 import { webFns, type DocError } from "@extended-mark/widgets";
 import { makePage, type Page, type ir } from "@extended-mark/runtime";
 import { ask, type Built, type PackFile } from "../compiler.js";
@@ -14,7 +13,12 @@ import { failedCalls } from "../failures.js";
 import { proseLines } from "../highlight.js";
 import { clockExterns, widthOf } from "../host.js";
 import { report } from "../report.js";
-import { Band, Bar, MaterialSign, Site } from "./shell.js";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import ErrorIcon from "@mui/icons-material/Error";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import WarningIcon from "@mui/icons-material/Warning";
+import { LIBRARIES } from "./libraries.js";
+import { Band, Bar, Site } from "./shell.js";
 import { State } from "./state.js";
 import { colours } from "./code.js";
 import { MONO } from "./theme.js";
@@ -131,7 +135,31 @@ function Problems({ list, stopped, onGo }: { list: Diagnostic[]; stopped?: strin
   );
 }
 
+/** Which library draws the page: a button to look at, and the system's own menu when it is pressed. */
+function DrawnBy({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { name, Sign } = LIBRARIES.find((l) => l.id === value)!;
+  return (
+    <Stack direction="row" sx={{ position: "relative", alignItems: "center", gap: 1, height: 40, my: 0.5, pl: 1.25, pr: 0.5, borderRadius: 1, whiteSpace: "nowrap", typography: "body2", fontWeight: 600, "&:hover": { bgcolor: "action.hover" }, "&:focus-within:has(:focus-visible)": { outline: "2px solid", outlineColor: "primary.main" } }}>
+      <Sign plain={false} />
+      <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+        Drawn by {name}
+      </Box>
+      <ExpandMoreIcon sx={{ fontSize: 20, color: "text.secondary" }} />
+      <Box component="select" data-testid="drawn-by" aria-label="Drawn by" value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)} sx={{ position: "absolute", inset: 0, width: "100%", opacity: 0, cursor: "pointer", font: "inherit" }}>
+        {LIBRARIES.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </Box>
+    </Stack>
+  );
+}
+
 function Workspace() {
+  const [by, setBy] = useState(LIBRARIES[0].id);
+  const doc = useRef<XtmdDocHandle | null>(null);
+  const taken = useRef<ReturnType<XtmdDocHandle["snapshot"]>>(undefined);
   const wide = useMediaQuery("(min-width: 900px)", { noSsr: true });
   const [examples, setExamples] = useState<Example[]>([]);
   const packs = useRef<Record<string, PackFile[]>>({});
@@ -298,6 +326,35 @@ function Workspace() {
     const box = halves.current!.getBoundingClientRect();
     setShare(Math.min(70, Math.max(25, ((e.clientX - box.left) / box.width) * 100)));
   };
+  // whether the text compiles, beside what is made of it
+  const bad = status.kind === "errors" || status.kind === "error";
+  const state = (
+    <IconButton
+      data-testid="status"
+      data-state={status.kind}
+      aria-live="polite"
+      title={status.title ? `${status.words}. ${status.title}` : status.words}
+      color={bad ? "error" : status.kind === "warnings" ? "warning" : status.kind === "ok" ? "success" : "default"}
+      onClick={() => setView("problems")}
+      sx={{ width: 40, height: 40, flex: "none" }}
+    >
+      {bad ? <ErrorIcon /> : status.kind === "warnings" ? <WarningIcon /> : status.kind === "ok" ? <CheckCircleIcon /> : <CircularProgress size={18} color="inherit" aria-hidden />}
+      <Box component="span" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}>
+        {status.words}
+      </Box>
+    </IconButton>
+  );
+  // another library is another tree, so the page starts anew in it: what it held is taken along
+  const drawn = useCallback((d: XtmdDocHandle | null) => {
+    doc.current = d;
+    if (d && taken.current !== undefined) d.restore(taken.current);
+    if (d) taken.current = undefined;
+  }, []);
+  const drawWith = (id: string) => {
+    taken.current = doc.current?.snapshot();
+    setBy(id);
+  };
+  const { Around, components } = LIBRARIES.find((l) => l.id === by)!;
   const panel = (v: View, children: ReactNode) => (
     <Box role="tabpanel" id={`panel-${v}`} aria-labelledby={`tab-${v}`} hidden={at !== v} sx={{ flex: 1, minHeight: 0, overflow: "auto", display: at === v ? "block" : "none" }}>
       {children}
@@ -345,17 +402,6 @@ function Workspace() {
             </option>
           ))}
         </TextField>
-        <Button
-          data-testid="status"
-          data-state={status.kind}
-          aria-live="polite"
-          title={status.title}
-          color={status.kind === "errors" || status.kind === "error" ? "error" : status.kind === "warnings" ? "warning" : status.kind === "ok" ? "success" : "inherit"}
-          onClick={() => setView("problems")}
-          sx={{ ml: "auto", flex: "none" }}
-        >
-          {status.words}
-        </Button>
       </Stack>
       <Box
         ref={halves}
@@ -422,9 +468,9 @@ function Workspace() {
               />
               <Tab value="state" id="tab-state" aria-controls="panel-state" label="State" data-testid="tab-state" />
             </Tabs>
-              <Stack direction="row" data-testid="drawn-by" sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", gap: 1, px: 2, whiteSpace: "nowrap", typography: "body2", fontWeight: 600 }}>
-                <MaterialSign />
-                Drawn by Material UI
+              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, pr: 1.5, flex: "none" }}>
+                <DrawnBy value={by} onChange={drawWith} />
+                {state}
               </Stack>
             </Stack>
             {stale && at !== "text" && at !== "problems" ? (
@@ -436,9 +482,11 @@ function Workspace() {
               "page",
               <Box ref={paper} data-testid="preview" data-stale={!!stale} sx={{ p: { xs: 2, sm: 4 }, maxWidth: 860, mx: "auto", opacity: stale ? 0.6 : 1 }}>
                 {shown ? (
-                  <Material>
-                    <XtmdDoc key={shown.run} ir={shown.ir} components={material} page={{ width, theme: "LIGHT" }} externs={externs} onPage={setPage} onError={heard} />
-                  </Material>
+                  <Box key={by} className="swap">
+                    <Around>
+                      <XtmdDoc ref={drawn} key={shown.run} ir={shown.ir} components={components} page={{ width, theme: "LIGHT" }} externs={externs} onPage={setPage} onError={heard} />
+                    </Around>
+                  </Box>
                 ) : stale ? null : (
                   <Stack sx={{ alignItems: "center", py: 8, gap: 2 }}>
                     <CircularProgress size={28} aria-label="Compiling" />

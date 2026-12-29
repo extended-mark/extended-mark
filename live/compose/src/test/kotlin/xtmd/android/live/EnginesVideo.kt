@@ -76,10 +76,10 @@ class EnginesVideo {
     @Test
     fun record() = runAndroidComposeUiTest<ComponentActivity> {
         val dir = File(out).apply { mkdirs() }
-        val text0 = File(repo, "apps/playground/examples/counter.xtmd").readText()
+        val text0 = File(repo, "apps/playground/test/pages/counter.xtmd").readText()
         val written = File(dir, "counter.ir.json")
         val xtmd = File(repo, "compiler/target/release/xtmd")
-        val p = ProcessBuilder(xtmd.path, "compile", File(repo, "apps/playground/examples/counter.xtmd").path, "--out", written.path).redirectErrorStream(true).start()
+        val p = ProcessBuilder(xtmd.path, "compile", File(repo, "apps/playground/test/pages/counter.xtmd").path, "--out", written.path).redirectErrorStream(true).start()
         val log = p.inputStream.bufferedReader().readText()
         assertEquals(log, 0, p.waitFor())
         val ir = written.readText()
