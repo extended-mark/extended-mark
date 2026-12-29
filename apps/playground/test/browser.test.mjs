@@ -720,11 +720,11 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
   test("Home: a dot opens its answer: every turn it took, and the page compiled again", async () => {
     const all = JSON.parse(readFileSync(join(here, "../src/recorded/answers.json"), "utf8"));
     // the numbers beside the dots are the record's own
-    const kind = (a) => (a.turns.at(-1).errors.length ? "never" : a.turns.length);
-    assert.deepEqual(all.map(kind), [...Array(59).fill(1), ...Array(9).fill(2), 3, "never"]);
+    assert.deepEqual(all.map((a) => a.turns.length), [...Array(62).fill(1), ...Array(7).fill(2), 5]);
+    for (const a of all) assert.deepEqual(a.turns.map((t) => t.errors.length === 0), a.turns.map((_, k) => k === a.turns.length - 1), a.ask);
     // nothing of who was asked, where, or with what
     assert.doesNotMatch(JSON.stringify(all), /bearer|api[_-]?key|study-pad|chat\/completions|"role"/i);
-    assert.deepEqual([...new Set(all.flatMap((a) => [...Object.keys(a), ...a.turns.flatMap((t) => Object.keys(t))]))].sort(), ["ask", "errors", "fenced", "ms", "text", "tokens", "turns"]);
+    assert.deepEqual([...new Set(all.flatMap((a) => [...Object.keys(a), ...a.turns.flatMap((t) => Object.keys(t))]))].sort(), ["ask", "errors", "text", "turns"]);
     await opened("/", async (t) => {
       const dots = t.getByRole("group", { name: "The 70 answers" }).getByRole("button");
       assert.equal(await dots.count(), 70);
@@ -788,16 +788,17 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await answer.waitFor({ state: "detached" });
       await t.keyboard.press("ArrowRight");
       assert.equal(await dots.nth(1).evaluate((e) => e === document.activeElement), true);
-      await dots.nth(59).click();
+      await dots.nth(62).click();
       await answer.getByRole("heading", { name: "Two turns" }).waitFor();
       assert.equal(await turns.count(), 2);
       await answer.getByRole("region", { name: "What the compiler said of turn 2" }).getByText("page.xtmd: clean").waitFor();
       await answer.getByRole("button", { name: /^Turn 1:/ }).click();
-      await answer.getByRole("region", { name: "What the compiler said of turn 1" }).getByText(all[59].turns[0].errors[0].code).first().waitFor();
-      for (let k = 60; k < 70; k++) await answer.getByRole("button", { name: "The next answer" }).click();
+      await answer.getByRole("region", { name: "What the compiler said of turn 1" }).getByText(all[62].turns[0].errors[0].code).first().waitFor();
       await answer.getByText("No page: it doesn’t compile.").waitFor();
-      await answer.getByRole("heading", { name: "Ended with an error" }).waitFor();
-      assert.deepEqual(await turns.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label"))), ["Turn 1: 1 error"]);
+      for (let k = 63; k < 70; k++) await answer.getByRole("button", { name: "The next answer" }).click();
+      await answer.getByRole("heading", { name: "Five turns" }).waitFor();
+      assert.equal(await turns.count(), 5);
+      await answer.getByTestId("answer-page").locator("[data-xtmd-root]").waitFor();
     });
   });
 

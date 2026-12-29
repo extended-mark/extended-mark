@@ -1,6 +1,7 @@
-// Seventy answers of a model, a dot each, in the order of how soon they were right (tools/score/README.md). A dot opens
-// its record: the turns it took, what was asked, what was written, the page, and the compiler's word on it. The page is
-// compiled here, so the reader doesn't have to take the record's word for it.
+// Seventy pages, each written by an agent that could run the checker, a dot each, in the order of how soon they were right
+// (tools/score/README.md, "An agent with tools"). A dot opens its record: what was asked, the page at each check until it
+// had no errors, and the compiler's word on it. The page is compiled here, so the reader doesn't have to take the
+// record's word for it.
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Box, Dialog, IconButton, Stack, Typography } from "@mui/material";
@@ -9,7 +10,6 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import BoltIcon from "@mui/icons-material/Bolt";
 import CloseIcon from "@mui/icons-material/Close";
 import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
-import ErrorIcon from "@mui/icons-material/Error";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { ask, type PackFile } from "../compiler.js";
@@ -21,19 +21,18 @@ import { EASE } from "./theme.js";
 
 const PACKS: PackFile[] = [{ path: "blocks/blocks.xtmdpack", text: blocks }];
 
-/** An answer as it was recorded. Nothing of who was asked, where, or with what instructions is in it. */
+/** An answer as it was recorded, up to the check that found no errors: some agents went on to polish the page. Nothing of who was asked, where, or with what instructions is in it. */
 interface Recorded {
   ask: string;
-  turns: { text: string; fenced?: boolean; ms: number; tokens: number; errors: { line: number; column: number; code: string; message: string }[] }[];
+  turns: { text: string; errors: { line: number; column: number; code: string; message: string }[] }[];
 }
 
-/** TODO: measure again once the guide is better and tools are left out of the prompt, and put the new answers in
- * recorded/answers.json and their numbers here. */
+/** TODO: measure again: the prompt was corrected after this run. Put the new answers in recorded/answers.json and their
+ * numbers here. */
 const KINDS = [
-  { count: 59, words: "one shot: no errors at once", colour: "#bd3812" },
-  { count: 9, words: "had none after reading their errors once", colour: "#e88a68" },
-  { count: 1, words: "after reading them twice", colour: "#f4c3b0" },
-  { count: 1, words: "had one that it was never told of", colour: "transparent" },
+  { count: 62, words: "one shot: no errors at the first check", colour: "#bd3812" },
+  { count: 7, words: "corrected themselves once", colour: "#e88a68" },
+  { count: 1, words: "corrected itself four times", colour: "#f4c3b0" },
 ];
 /** The dots that show they can be opened, and when each does, in milliseconds. */
 const HINTS: Record<number, number> = { 17: 600, 38: 2100, 24: 3600 };
@@ -80,21 +79,21 @@ export function Answers() {
                 setOpen(k);
                 setOpened(true);
               }}
-              sx={{ aspectRatio: "1", p: 0, minWidth: 0, borderRadius: "50%", cursor: "pointer", bgcolor: colour, border: colour === "transparent" ? "2px solid #bd3812" : 0, transition: seen ? `transform 200ms ${EASE}` : `transform 600ms ${EASE} ${k * 14}ms`, transform: seen === false ? "scale(0)" : "none", "&:hover": { transform: "scale(1.18)" },
+              sx={{ aspectRatio: "1", p: 0, minWidth: 0, borderRadius: "50%", cursor: "pointer", bgcolor: colour, border: 0, transition: seen ? `transform 200ms ${EASE}` : `transform 600ms ${EASE} ${k * 14}ms`, transform: seen === false ? "scale(0)" : "none", "&:hover": { transform: "scale(1.18)" },
                 ...(k in HINTS ? { "[data-hint=moving] &": { animation: `ring 4500ms ease-out ${HINTS[k]}ms infinite` }, "[data-hint=moving]:hover &": { animation: "none" }, "@keyframes ring": { "0%": { boxShadow: "0 0 0 0 #bd3812b0" }, "22%, 100%": { boxShadow: "0 0 0 16px #bd381200" } }, "@media (prefers-reduced-motion: reduce)": { "[data-hint=moving] &": { animation: "none" } } } : {}), "&:focus-visible": { outline: "3px solid #161b25", outlineOffset: 2 } }}
             />
           ))}
         </Box>
       </Box>
       <Box>
-        <Typography variant="h3">70 pages, asked of one fast model</Typography>
+        <Typography variant="h3">70 pages, each by a fresh agent</Typography>
         <Stack component="ul" sx={{ listStyle: "none", p: 0, m: 0, mt: 2, gap: 1 }}>
           {KINDS.map((a) => (
             <Stack component="li" key={a.words} direction="row" sx={{ alignItems: "baseline", gap: 1.5 }}>
               <Box component="span" sx={{ fontWeight: 700, minWidth: "1.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                 {a.count}
               </Box>
-              <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: "50%", bgcolor: a.colour, border: a.colour === "transparent" ? "2px solid #bd3812" : 0, flex: "none" }} />
+              <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: "50%", bgcolor: a.colour, flex: "none" }} />
               {a.words}
             </Stack>
           ))}
@@ -113,7 +112,7 @@ export function Answers() {
   );
 }
 
-const TURNS = ["One shot", "Two turns", "Three turns"];
+const TURNS = ["One shot", "Two turns", "Three turns", "Four turns", "Five turns"];
 
 /** The turns, a dot each, in the colour of how it ended. With more than one, a dot shows what was written in its turn. */
 const Turns = ({ turns, n, onChoose }: { turns: Recorded["turns"]; n: number; onChoose: (n: number) => void }) => (
@@ -174,9 +173,7 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
     return () => void (here = false);
   }, [text]);
   const page = made?.of === text ? made : undefined;
-  // how it ended is told first: right in one turn, right in more, or not right
-  const wrong = !!a?.turns.at(-1)!.errors.length;
-  const shot = a?.turns.length === 1 && !wrong;
+  const shot = a?.turns.length === 1;
   const lines: Shown[] = [{ type: "xtmd check page.xtmd" }];
   if (turn) {
     for (const e of turn.errors.slice(0, 3)) lines.push({ says: `page.xtmd:${e.line}:${e.column}: error[${e.code}]`, tone: "bad" }, { says: e.message });
@@ -188,8 +185,7 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flex: "none" }}>
         <Stack id="answer-title" component="h2" direction="row" sx={{ m: 0, mr: a ? 0 : "auto", whiteSpace: "nowrap", alignItems: "center", gap: 1, typography: "h3" }}>
           {shot ? <BoltIcon sx={{ color: "primary.main", fontSize: 30 }} /> : null}
-          {wrong ? <ErrorIcon sx={{ color: "error.main", fontSize: 30 }} /> : null}
-          {!a ? "Opening" : wrong ? "Ended with an error" : TURNS[a.turns.length - 1]}
+          {a ? TURNS[a.turns.length - 1] : "Opening"}
         </Stack>
         {a ? <Turns turns={a.turns} n={n} onChoose={(to) => setChosen({ k, n: to })} /> : null}
         <Typography color="textSecondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
@@ -212,11 +208,6 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
             <Stack data-testid="answer-written" tabIndex={0} role="region" aria-label="What was asked and written" sx={{ gap: 2, minWidth: 0, mb: { xs: 2, md: 0 }, "& > *": { flex: "none" } }}>
               <Box sx={{ alignSelf: "flex-end", bgcolor: "primary.main", color: "primary.contrastText", px: 2.5, py: 1.5, borderRadius: "18px 18px 6px 18px", ml: { sm: 4 } }}>{a.ask}</Box>
               <File name="page.xtmd" text={turn.text} label={`What it wrote in turn ${n + 1}`} at={turn.errors[0] && { line: turn.errors[0].line, tone: "bad" }} />
-              {turn.fenced ? (
-                <Typography variant="body2" color="textSecondary">
-                  It came in a code fence, which was taken off.
-                </Typography>
-              ) : null}
             </Stack>
             <Sheet data-testid="answer-page" tabIndex={0} role="region" aria-label="The page it makes">
               {page?.ir ? (
