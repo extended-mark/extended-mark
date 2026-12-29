@@ -132,6 +132,28 @@ A block of children, a slot's block and a `view` block all hold the same five th
 - **What a view value is**: A description, not something on the page. It can be held in a `let`, returned, passed to an input and placed. It can't be held in a `mut` variable or compared.
 - **Reading one**: The inputs of a widget value can be read: `t.title`. They can't be assigned, and events can't be reached.
 
+### Frames
+
+A widget whose view arranges things may be declared as a `frame`. It has a name, inputs, slots and events as any widget, and is called as one: `frame` says that it is a layout, and nothing else differs.
+
+```java
+//@about A line that says a check passed.
+frame check_line(said: text, gap: opt<space> = opt.NONE) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, gap = gap) {
+            @icon(name = glyph.CHECK);
+            @label(value = said);
+        }
+    }
+
+    markdown {
+        \{said}
+    }
+}
+```
+
+`frame` is a word only where a declaration starts. Anywhere else it is a name as any other, core's widget `frame` among them (page 5).
+
 ### Layout wrappers
 
 Layout is done by ordinary widgets wrapped around an element, not by special properties on every element. `grow`, `shrink`, `basis`, `min_size`, `max_size` and `aspect` each say one thing about how big their child is, with sizes as `size` tokens, never pixels, and they nest in any order. `cell` says where a child sits in a grid, and `spot` where one sits on a `plane`, a space with coordinates of its own (page 5).

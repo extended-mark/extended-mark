@@ -1,0 +1,19 @@
+{
+  "id": "frames.a-frame-is-checked-where-it-is-called",
+  "about": "a frame of a widget is held to the children a call gives it, and the call is where the error stands",
+  "source": "a-frame-is-checked-where-it-is-called.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.too-narrow",
+        "line": 23,
+        "column": 1
+      },
+      {
+        "code": "frames.list-on-one-line",
+        "line": 29,
+        "column": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+$state {
+    code: text[0..6] = "A1";
+    said: text = "";
+}
+@@@
+@frame {
+    @label(value = $state.said, wrap = false);
+}
+
+@frame {
+    @label(value = $state.code, wrap = false);
+}
+
+@frame {
+    @label(value = $state.said, wrap = false, clip = true);
+}
+
+@frame {
+    @label(value = "12 April", wrap = false);
+}
+
+@frame {
+    @label(value = "The delivery arrives between nine and noon tomorrow", wrap = false);
+}
+
+@frame(direction = direction.ACROSS, narrow = narrow.SCROLL) {
+    @label(value = $state.said, wrap = false);
+}

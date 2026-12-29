@@ -1,0 +1,15 @@
+@@@
+@frame(columns = 2, shares = [2, 1]) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(columns = 2, room = room.TO(1)) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(columns = 2) {
+    @label(value = "One");
+    @label(value = "Two");
+}

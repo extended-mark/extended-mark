@@ -185,7 +185,7 @@ widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<
 }
 
 //@about A titled shell around content, with room for actions.
-widget frame(title: text = "", height: opt<size> = opt.NONE) {
+widget titled(title: text = "", height: opt<size> = opt.NONE) {
     slot body: view;
     slot actions: opt<view>;
 

@@ -1,0 +1,28 @@
+package t;
+
+//@about A dial.
+extern widget dial(value: number, label: text) {
+    least 5 for value + 2;
+
+    markdown {
+        \{label}
+    }
+}
+
+//@about A gauge.
+extern widget gauge(value: number, label: text) {
+    least 5 for lable;
+
+    markdown {
+        \{label}
+    }
+}
+
+//@about A lamp.
+extern widget lamp(label: text) {
+    least 5 for label + 2.1;
+
+    markdown {
+        \{label}
+    }
+}

@@ -1,6 +1,6 @@
 # Frames: the final plan
 
-**Status: approved on 29 December 2026, for release 0.4.1. The look of stage 1 was approved the same day, stage 2 met its target, and stage 3 is next.** The stages follow one another without waiting for approval, unless one misses its "done when".
+**Status: approved on 29 December 2026, for release 0.4.1. The look of stage 1 was approved the same day, stage 2 met its target, and stage 3 is being built.** The stages follow one another without waiting for approval, unless one misses its "done when".
 
 A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
 block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
@@ -145,7 +145,7 @@ zooming makes the page narrower. Larger text set by the reader is tested up to 2
 
 | Part | Its job |
 |---|---|
-| **Compiler** | Works out spacing, checks every frame, writes both into the IR |
+| **Compiler** | Checks every frame, with the spacing worked out |
 | **Provider** | Draws each widget, usable at the smallest width its declaration says |
 | **Web** | Writes frames out as CSS, and the browser places things |
 | **egui and Android** | Place things by the same rules |
@@ -160,8 +160,8 @@ only say what CSS can do. One set of test cases, sizes in and boxes out, holds a
 | 0.4.0 | New |
 |---|---|
 | `widget board() { … }`, with a `view` | `frame board() { … }`. Inputs, slots, events, `mut`, fns, `view` and `markdown` stay as they are |
-| `widget` is native (`extern widget`) or written in a file | Native only, still declared `extern widget` |
-| `frame` is a widget of core's | `frame` is a keyword, so nothing else can have that name |
+| `widget` is native (`extern widget`) or written in a file | Native only, still declared `extern widget`. Until stage 4 moves what exists, both words work |
+| `frame` is a name like any other | A word where a declaration starts, and still a name anywhere else |
 | An `extern widget` says its inputs, tokens and Markdown | It also says its smallest usable width |
 | One layout warning, for a spot outside its plane | A layout that would break is a compile error |
 
@@ -176,7 +176,7 @@ don't change.
 | `grow`, `shrink`, `basis`, `min_size`, `max_size`, `aspect`, `sizing` | Spare room and `share` on the frame |
 | `gap` and `pad`: left out means none | Left out means worked out |
 | `fill`, `stroke`, `edge`, `radius`, `shadow`, `click` on a container | On `card`, which is native. `radius` and `shadow` are fixed |
-| `frame` (a box with a title), `pane` | `section`, in a `card` for the box |
+| `titled` (0.4.0's `frame`, a box with a title), `pane` | `section`, in a `card` for the box |
 | `meter`, built from `flex` and `grow` | Native |
 | | New blocks: `section`, `tiles`, `items`, `form`, `actions`, `split`, `empty` |
 
@@ -187,7 +187,7 @@ No page in the repo uses it. `plane` and `spot` stay until stage 5.
 
 | Part | Change |
 |---|---|
-| **IR** | A frame is a node of its own, with its spacing in it: IR 4 becomes IR 5, and `xtmd migrate` moves a built page |
+| **IR** | Stays IR 4: a frame is a call of core's `frame`, and what draws it adds the same widths up |
 | **Compiler** | A new pass works out spacing and checks each layout |
 | **Runtimes** | Named frames run as widgets written in files do today |
 | **Web** | Still CSS. Draws `frame`, `card` and `meter` in place of `flex`, `grid`, `cell` and `sizing` |
@@ -215,7 +215,7 @@ lists, missing pictures and larger text. Also measure text on egui and Android.
 *If it can't get there*, we stop and decide together: raise the 320 limit, or make some errors warnings.
 
 **Stage 3. Into the language.** The spec first, then `frame` and the errors in the compiler, each with its
-rule and test case, and the smallest widths in the IR. Then web, egui and Android, on the shared test cases.
+rule and test case, and the smallest widths in core. Then web, egui and Android, on the shared test cases.
 *Done when* those cases pass on all three.
 
 **Stage 4. Move over and release.** `core@3`, the migration for `row`, `column` and `grid`, docs and examples. Where
@@ -258,6 +258,18 @@ The check holds. The trial is `tools/frames`; its README says how frames are mad
 - **Text is within the check's widths on egui and Android**, in their own fonts. Only text was measured there: how
   frames are laid out on them is stage 3's.
 - **What a widget draws has to hold as well.** A word longer than a button ran out over its edge, in 0.4.0 too.
+
+## What stage 3 decided
+
+- **`frame` is no keyword.** It is a word where a declaration starts, so no page that uses the name breaks.
+- **No new IR version.** Each native widget's smallest width is said in core (`least 5 for label + 2.1;`), and what
+  draws a page adds the widths up from the page's real values. A page built by 0.4.0 needs nothing.
+- **Core's old `frame`, a box with a title, is `titled` for now.** `xtmd migrate` renames it in pages from 0.3.
+  Pages from 0.4.0 get the same rename in stage 4, with `core@3`, and until then can't be released.
+- **The compiler agrees with the trial**: of 600 random frames it let through none that the trial refuses, and refused
+  1 more. `tools/frames/test/compiler.test.mjs` keeps it so.
+- **Android draws some things wider** than the trial knew: a switch, and large text. The check now takes those widths.
+- **Left for stage 4**: the seven blocks in core, the room between a page's parts, and who draws a form's labels.
 
 ## Risks
 

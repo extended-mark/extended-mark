@@ -17,6 +17,7 @@ It needs the packages built (`renderers/dom/test/browser.mjs`) and a Chromium.
 | `check.mjs` | The check: each widget's smallest usable width, added up from the inside out |
 | `css.mjs` | A frame as the web engine would write it. What was added up is in it as `min-width` |
 | `frames.mjs` | The frames: written by hand with what is to be said of each, and random ones from a seed |
+| `pages.mjs` | The same frames as a page of Extended Mark, for asking the compiler (`test/compiler.test.mjs`) |
 | `drawn.mjs` | What is broken in Chromium, measured from boxes and letters, knowing nothing of the check's sums |
 | `texts.json` | Texts with the widest the check takes them for: egui's and Android's tests measure them in their fonts |
 

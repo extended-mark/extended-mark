@@ -1,0 +1,19 @@
+{
+  "id": "frames.columns-divide-the-width-alone",
+  "about": "columns divides the width itself, so shares and room have nothing left to say",
+  "source": "columns-divide-the-width-alone.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.columns-alone",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "code": "frames.columns-alone",
+        "line": 7,
+        "column": 1
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@ Only the syntax is built in: literals, operators, holes, prose and `@`. A number
 | Interfaces in core | **6** (shown, same, ordered, numeric, scaled, literal&lt;T>) |
 | Native fns in core | **61** |
 | core fns written in Extended Mark | **30** |
-| Base widgets | **52** (33 extern, 7 more in core.gfx, 12 written in Extended Mark) |
+| Base widgets | **53** (34 extern, 7 more in core.gfx, 12 written in Extended Mark) |
 
 ### Built in
 
@@ -1119,6 +1119,23 @@ enum press_kind { BUTTON, TAB, OPTION, TOGGLE, SWITCH, CHECK, RADIO, PLAIN }
 enum edge { ALL, TOP, RIGHT, BOTTOM, LEFT, X, Y }
 enum overlay_mode { POPOVER, TOOLTIP, DIALOG, MENU }
 enum axis { X, Y }
+enum direction { ACROSS, DOWN }
+
+//@about Where the room left over on a line of a frame goes.
+enum room {
+    AFTER, // after the last child
+    BETWEEN, // between the children
+    TO(child: int 1...), // to one child, counted from 1
+}
+
+//@about What a frame's children across do where they don't fit beside one another.
+enum narrow {
+    WRAP, // the ones that don't fit go on the next line
+    KEEP, // they stay on one line, and their text wraps
+    STACK, // all of them go one below another
+    SCROLL, // they stay on one line, which scrolls
+}
+
 enum anchor { CENTER, N, S, E, W, NE, NW, SE, SW }
 enum head { NONE, ARROW, DOT }
 enum width { NARROW, MEDIUM, WIDE }
@@ -1202,11 +1219,11 @@ The statements a migration is written with (page 6), and the fns it decides with
 
 #### widgets
 
-Thirty-three widgets are extern: ten are Markdown's own blocks and ten are what its sentences are made of, so every implementer draws Markdown natively, and thirteen are what Extended Mark can't express in terms of the others. Seven more belong to the optional `core.gfx` level. The other twelve are written in Extended Mark below, from the extern ones, so an implementer draws only the thirty-three, and the seven for `core.gfx`.
+Thirty-four widgets are extern: ten are Markdown's own blocks and ten are what its sentences are made of, so every implementer draws Markdown natively, and fourteen are what Extended Mark can't express in terms of the others. Seven more belong to the optional `core.gfx` level. The other twelve are written in Extended Mark below, from the extern ones, so an implementer draws only the thirty-four, and the seven for `core.gfx`.
 
 | Extern | Widgets | What Extended Mark can't do itself |
 |---|---|---|
-| Layout | `flex`, `grid`, `cell`, `sizing`, `plane`, `spot` | Lay children along one axis with wrapping; line columns up across rows; place a child in a grid; say how big a child is; place any widget anywhere on a plane the reader can pan and zoom, and say where it landed |
+| Layout | `frame`, `flex`, `grid`, `cell`, `sizing`, `plane`, `spot` | Arrange children with the room between them worked out; lay children along one axis with wrapping; line columns up across rows; place a child in a grid; say how big a child is; place any widget anywhere on a plane the reader can pan and zoom, and say where it landed |
 | Markdown blocks | `paragraph`, `heading`, `bullets`, `item`, `quote`, `code`, `math`, `table`, `footnote`, `divider` | Markdown's own blocks, drawn natively, with inline Markdown already parsed |
 | Sentences | `words`, `bold`, `italic`, `strike`, `link`, `code_span`, `inline_math`, `inline_image`, `note_mark`, `line_break` | What a sentence is made of, drawn natively |
 | Drawing | `label`, `image`, `icon` | Draw plain text, a picture, and a glyph from the implementer's set |
@@ -1218,6 +1235,32 @@ Thirty-three widgets are extern: ten are Markdown's own blocks and ten are what 
 
 ```java
 package core;
+
+//@about Things that belong together: across, down, or in columns that line up from line to line.
+//@about The room between them is worked out, and one that would break on a page 320 wide doesn't compile.
+//@param room where the room left over on a line goes
+//@param narrow what children across do where they don't fit beside one another
+//@param columns this many on every line, equally wide, however narrow the page is
+//@param shares how the width of a line across is divided, a number for each child: [2, 1]
+//@param gap the room between the children; left out, it is worked out
+//@param pad the room around them; left out, there is none
+extern widget frame(
+    direction: direction = direction.DOWN,
+    align: align = align.START,
+    room: room = room.AFTER,
+    narrow: narrow = narrow.WRAP,
+    columns: opt<int 1..12> = opt.NONE,
+    shares: list<int 1..12> = [],
+    gap: opt<space> = opt.NONE,
+    pad: opt<space> = opt.NONE,
+) {
+    slot children: view;
+    tokens space.M, space.L;
+
+    markdown {
+        \{children}
+    }
+}
 
 //@about Children along one axis, wrapping onto new lines when wrap is true.
 extern widget flex(
@@ -1312,6 +1355,7 @@ extern widget plane(
     slot items: opt<list<spot>>;
     event click(at: point); // a click on empty space, in the plane's units
     tokens color.LINE, color.SURFACE, radius.CARD;
+    least 8;
 
     warn "a spot is outside the plane's bounds: it is clipped, and the reader can't pan to it" {
         if (let b: region = bounds) {
@@ -1357,6 +1401,30 @@ extern widget spot(
 - **The background** (`core.gfx`) is canvas layers in the plane's units, under the spots, moving and scaling with the plane. It is vector only; pixels come through `shade`.
 - **Its Markdown** is its label, then each spot's Markdown in order.
 
+##### Frames
+
+A `frame` says what belongs together and which way it goes. The room between its children is worked out, and a frame that would break on some page is a compile error, so what compiles holds on every page from 320 wide.
+
+- **What is worked out.** Left out, `gap` is `space.M`, or `space.L` where a child is itself a frame, a `flex` or a `grid`. Left out, `pad` is none. Either is set with a named step, for that frame alone.
+- **`direction`**: children go `DOWN` one below another, or `ACROSS` side by side. Going down, a child at `align.START` is as wide as the frame.
+- **`narrow`** says what children across do where they don't fit: `WRAP`, which is what they do left out, `KEEP`, `STACK` or `SCROLL`.
+- **`room`** says where the room left over on a line goes. `room.TO(1)` gives it to the first child.
+- **`shares`** divides the width of one line, a number for each child: with `[2, 1]` the first is twice as wide as the second.
+- **`columns`** puts that many children on every line, equally wide and lined up from line to line. It divides the width itself, so `shares` and `room` can't stand beside it.
+
+**What breaking means.** Two things overlap, something sticks out of the box it is in, something is narrower than it is of use at, or something is hidden without the reader being able to tell.
+
+**How it is checked.** Every widget has a smallest usable width: an extern widget declares its own with `least` (page 6), and a frame's is added up from its children's, with the room between and around them. It is held against the room the frame gets on a page 320 wide with 16 at its edges, its text 16 high. A frame is checked where it is called, with the children it has there, those of the widgets around it included.
+
+- **A frame that needs more than it gets** is an error, at the innermost frame that does, or at the call in this file that it comes from.
+- **A list may be of any length**, so one across is an error under `narrow.KEEP` or `shares`: it wraps, stacks or scrolls.
+- **`shares` has a number for each child**, and goes with children across.
+- **`room.TO` names a child there is.**
+- **A text the source doesn't know** is taken to be long. It wraps, so it needs no more than the least its widget says. A `label` that may not wrap needs its whole width, so it has a longest length in its type, as in `text[0..12]`, or is cut with `clip`.
+- **Sizes are the widest a platform draws**: a large text and a heading's font count as 1.375 of the page's text, and a switch as 4.3 beside its text.
+
+An implementer lays a frame out so that no child gets less than its smallest usable width while another has room to give. The check leaves alone what stands in a `plane` or a `canvas`, which have units of their own, and says nothing of a page's text set larger than 16 on a page under 640 wide.
+
 #### widgets: extern Markdown blocks
 
 ```java
@@ -1364,12 +1432,15 @@ package core;
 
 //@about A paragraph: a sentence on its own.
 extern widget paragraph(value: rich_text, tone: opt<color> = opt.NONE, align: align = align.START) {
+    least 5 for value;
+
     markdown #paragraph;
 }
 
 //@about A heading, level 1 to 6.
 extern widget heading(level: int 1..6, value: rich_text) {
     tokens font.HEADING, color.MUTED;
+    least 10;
 
     markdown #heading;
 }
@@ -1377,6 +1448,7 @@ extern widget heading(level: int 1..6, value: rich_text) {
 //@about A list: bulleted, or numbered from start.
 extern widget bullets(ordered: bool = false, start: int 0... = 1) {
     slot items: list<item>[1...];
+    least 5 + 1.5;
 
     markdown #bullets;
 }
@@ -1385,6 +1457,7 @@ extern widget bullets(ordered: bool = false, start: int 0... = 1) {
 extern widget item(done: opt<bool> = opt.NONE) {
     slot body: view;
     tokens color.ACCENT;
+    least 5;
 
     markdown #item;
 }
@@ -1393,6 +1466,7 @@ extern widget item(done: opt<bool> = opt.NONE) {
 extern widget quote() {
     slot body: view;
     tokens color.LINE, color.MUTED;
+    least 5 + 1.2;
 
     markdown #quote;
 }
@@ -1400,6 +1474,7 @@ extern widget quote() {
 //@about A block of literal text, such as code, in the mono font.
 extern widget code(src: text, lang: text = "") {
     tokens font.MONO, color.LINE, color.SURFACE, radius.CARD;
+    least 8;
 
     markdown #code;
 }
@@ -1407,6 +1482,7 @@ extern widget code(src: text, lang: text = "") {
 //@about Maths on a line of its own, drawn from TeX.
 extern widget math(tex: latex) {
     tokens font.MONO;
+    least 8;
 
     markdown #math;
 }
@@ -1414,6 +1490,7 @@ extern widget math(tex: latex) {
 //@about A table: a header row, rows of cells, and how each column is aligned.
 extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, align: list<cell_align> = []) {
     tokens color.LINE;
+    least 8;
 
     markdown #table;
 }
@@ -1422,6 +1499,7 @@ extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, al
 extern widget footnote(mark: text) {
     slot body: view;
     tokens color.MUTED;
+    least 5 + 1.5;
 
     markdown #footnote;
 }
@@ -1548,6 +1626,7 @@ extern widget label(
     halo: bool = false, // an outline in the surface colour, so it reads over lines
 ) {
     tokens color.SURFACE;
+    least 5 for value;
 
     markdown {
         \{value}
@@ -1556,6 +1635,8 @@ extern widget label(
 
 //@about A picture.
 extern widget image(src: text, alt: text, width: opt<size> = opt.NONE) {
+    least 3;
+
     markdown {
         ![\{alt}](\{src})
     }
@@ -1568,6 +1649,8 @@ extern widget icon(
     size: text_size = text_size.NORMAL,
     label: text = "",
 ) {
+    least 1.25;
+
     markdown {
         \{label}
     }
@@ -1584,6 +1667,7 @@ extern widget press(
     slot content: opt<view>;
     event click();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD, radius.PILL;
+    least 5 for label + 2.1;
 
     markdown {
         \{label}
@@ -1599,6 +1683,7 @@ extern widget field(
 ) {
     event submit();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -1608,6 +1693,7 @@ extern widget field(
 //@about A number picked by dragging. Its ends come from range when it is given, and otherwise, with its step, from the variable it is given.
 extern widget slider(mut value: number, label: text, range: opt<range<number>> = opt.NONE, disabled: bool = false) {
     tokens color.ACCENT, color.LINE, color.MUTED;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -1620,6 +1706,7 @@ extern widget overlay(label: text, mode: overlay_mode = overlay_mode.POPOVER, mu
     slot body: view;
     event open_changed();
     tokens color.INK, color.SURFACE, color.LINE, radius.CARD, shadow.RAISED;
+    least 5;
 
     markdown {
         \{anchor}
@@ -1649,6 +1736,7 @@ extern widget canvas(
     slot layers: list<layer>[1...];
     event click(at: point); // a click on empty space, in the canvas's units
     uses core.gfx;
+    least 8;
 
     markdown {
         \{label}
@@ -1956,7 +2044,7 @@ widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<
 }
 
 //@about A titled shell around content, with room for actions.
-widget frame(title: text = "", height: opt<size> = opt.NONE) {
+widget titled(title: text = "", height: opt<size> = opt.NONE) {
     slot body: view;
     slot actions: opt<view>;
 
@@ -2009,5 +2097,5 @@ widget pane(title: text = "", note: text = "") {
 - **Built in**: The nine types the syntax makes, and the syntax itself: literals, operators, holes, prose and `@`.
 - **core, declared extern with no body**: the 63 native fns: list storage, Unicode text, exact numbers with their maths, the interface fns of `number`, `duration`, `text` and `bool`, a range's ends and step, a duration in milliseconds, `clamp`, and the two that hold calls as a `rich_text`.
 - **core, written in Extended Mark**: the six interfaces, `int`, point, region, map, date, moment, template, latex, the tokens and options, the twelve widgets above, and 30 fns built from the native ones: or, min, max, some, all, count, find, filter, map, remove_where, first, last, reversed, has, position, unique, sorted, join, sum, starts, ends, like, replace, the range helpers negate, shift, scale, widen, overlap and span, and `rect` for canvas paths.
-- **core, supplied by the implementer**: the native fns, page values, `moment.local`, `can_draw_tex` if it replaces the default, and the drawing of the 33 extern widgets (and 7 more for `core.gfx`), marked extern. Extern is only for what Extended Mark can never do on its own, and for Markdown's own blocks.
+- **core, supplied by the implementer**: the native fns, page values, `moment.local`, `can_draw_tex` if it replaces the default, and the drawing of the 34 extern widgets (and 7 more for `core.gfx`), marked extern. Extern is only for what Extended Mark can never do on its own, and for Markdown's own blocks.
 - **A pack's own types**: Join the syntax by fitting shown, same, ordered, numeric, scaled or literal&lt;T>. They can't add new symbols, on purpose.

@@ -146,7 +146,7 @@ fn a_left_out_slot_is_given_an_empty_block_and_a_plain_block_is_named() {
         "@box(name = \"a\") {\n    @slot abouts {\n    }\n\n    @slot extra {\n    }\n}\n",
         "        @box(name = \"in code\") {\n            abouts { }\n            extra { }\n        }\n",
         "@two(title = \"plain\") {\n    @slot head {\n        Some **words**.\n\n        - a list\n    }\n}\n",
-        "@frame(title = \"flush\") {\n    @slot body {\n        Flush text.\n    }\n}\n",
+        "@titled(title = \"flush\") {\n    @slot body {\n        Flush text.\n    }\n}\n",
         "@two(title = \"left out\") {\n    @slot head {\n    }\n}\n",
         "        @two(title = \"left out in code\") {\n            head { }\n        }\n",
         "@two(title = \"half\") {\n    @slot head {\n    }\n\n    @slot foot {\n        Foot.\n    }\n}\n",

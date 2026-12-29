@@ -2,6 +2,7 @@ WEB DRAWING
 
 widgets/web    npm @extended-mark/widgets: the web's one widget set
   src/widgets/          core's widgets: blocks, controls, gfx, layout, plane, rich; index.ts by full name
+  src/least.ts          the smallest width each widget is of use at, for frames
   src/draw.ts           nodes as elements (children, drawn); ViewWidget, ViewContext, Drawing
   src/vnode.ts          VNode: tag, attrs, props, style, on, children, hook, component
   src/patch.ts          Patcher: VNodes followed onto a live tree, through a Host (DOM, Angular), or taken
@@ -24,6 +25,7 @@ renderers/dom    npm @extended-mark/dom: the plain web's renderer
   src/api.ts            MountOptions, Mounted, OwnWidget
   test/                 real Chromium: widgets, interact, plane; planes.test.mjs without one;
                         copied.test.mjs: a copied widget set passes widgets.test.mjs;
-                        blocks.test.mjs: examples/blocks laid out from 320 to 1280 wide
+                        blocks.test.mjs: examples/blocks laid out from 320 to 1280 wide;
+                        frame.test.mjs: frames in a page; frame-layout.test.mjs: checks/frames
 
 ide/vscode/src/webview/widgets.ts is the same set in VS Code's look.

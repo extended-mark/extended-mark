@@ -1,0 +1,46 @@
+{
+  "id": "widgets.frame",
+  "about": "claims are checked: a frame of a document's own holds what its call gives it, and writes it",
+  "source": "widgets-frame.xtmd",
+  "expect": {
+    "diagnostics": [],
+    "markdown": {
+      "blocks": [
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "Hello"
+              }
+            }
+          ]
+        },
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "World"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "do": {
+        "page": {
+          "width": "WIDE"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0": {
+            "widget": "core/frame"
+          }
+        }
+      }
+    }
+  ]
+}

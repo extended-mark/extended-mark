@@ -1,0 +1,33 @@
+$state {
+    names: list<text> = ["Ana"];
+}
+@@@
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+    @for (n in $state.names) {
+        @label(value = n);
+    }
+}
+
+@frame(direction = direction.ACROSS, shares = [1]) {
+    @for (n in $state.names) {
+        @label(value = n);
+    }
+}
+
+@frame(direction = direction.ACROSS, narrow = narrow.SCROLL) {
+    @for (n in $state.names) {
+        @label(value = n);
+    }
+}
+
+@frame(direction = direction.ACROSS) {
+    @for (n in $state.names) {
+        @label(value = n);
+    }
+}
+
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+    @for (n in ["Mo", "Tu", "We"]) {
+        @label(value = n);
+    }
+}

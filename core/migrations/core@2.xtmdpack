@@ -11,6 +11,10 @@ migration core@1 to core@2 {
         rename(to = rich_text.from);
     }
 
+    widget frame {
+        rename(to = titled);
+    }
+
     widget blocks {
         execute {
             return @value;

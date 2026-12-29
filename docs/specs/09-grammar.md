@@ -58,7 +58,7 @@ params    = param { "," param } [ "," ]
 param     = [ "mut" ] "self" [ ":" type ] | [ "mut" ] name ":" type
 rtype     = type | "void"                                 no return type means void
 
-widget    = "widget" name [ generics ] "(" [ inputs ] ")" [ implements ] "{" wbody "}"
+widget    = ( "widget" | "frame" ) name [ generics ] "(" [ inputs ] ")" [ implements ] "{" wbody "}"
 inputs    = field { "," field } [ "," ]
 wbody     = { "param" field ";" } { slot } { event } { require } { own | let }
             { fn } "view" vblock [ "markdown" prose-block ]      markdown required in a .xtmdpack file
@@ -74,9 +74,10 @@ extern    = "extern" name "{" { field ";" | fnsig ";" | looks } "}"
           | "extern" "type" name [ generics ] [ implements ] ";"
           | "extern" fnsig ( ";" | block )                       a block is the default body
           | "extern" "widget" name [ generics ] "(" [ inputs ] ")" [ implements ]
-            "{" { slot } { event } { looks | needs } { require } "markdown" ( prose-block | "#" name ";" ) "}"
+            "{" { slot } { event } { looks | needs | least } { require } "markdown" ( prose-block | "#" name ";" ) "}"
 looks     = "tokens" name [ "." CAPS ] { "," name [ "." CAPS ] } ";"       the tokens an extern's look comes from
 needs     = "uses" name "." name { "," name "." name } ";"                  the levels drawing it needs
+least     = "least" number [ "for" name ] [ "+" number ] ";"                 the smallest width it is of use at
 pack      = "pack" name "@" number "{" { packline ";" } "}"
 packline  = "uses" pref { "," pref } | "provides" name { "," name }
           | "implements" name "." name "@" number { "," name "." name "@" number }
@@ -95,7 +96,7 @@ There are no variables at the top of a file or a document. A document's shared v
 
 A token is an enum whose cases stand for values of the type after its colon. A case that carries values is written as an enum's is, such as `PX(px: number 0.25..16)`, and one that carries a single value of the token's type needs no line in a `tokens` block. A line in a `tokens` block gives a named case its value, and a line for a name the token doesn't declare adds a case, which is why a `match` on a token needs `case else`.
 
-A file whose `package` line carries a version is a surface (page 6). It holds only enum, record, token, `tokens`, alias, interface, `extern` and `let` declarations, with no `require` blocks: its widgets and fns are `extern` signatures, which end at `;` or after their slots and events, with no Markdown. A migration's statements are calls with named arguments, such as `rename(input = color, to = tone);`: core declares them, and where a parameter takes a name, a bare name is that name. `to` is a word only where a migration is written.
+A file whose `package` line carries a version is a surface (page 6). It holds only enum, record, token, `tokens`, alias, interface, `extern` and `let` declarations, with no `require` blocks: its widgets and fns are `extern` signatures, which end at `;` or after their slots and events, with no Markdown. A migration's statements are calls with named arguments, such as `rename(input = color, to = tone);`: core declares them, and where a parameter takes a name, a bare name is that name. `to` is a word only where a migration is written, `frame` only where a declaration starts, and `least` only in an extern widget's body.
 
 `provides` may list `let` constants as well as declarations. A fn a pack adds to a type comes with any import of the pack, and `as` can rename one: `import b.slug as b_slug;` brings `b`'s `text.slug` in as `text.b_slug`.
 

@@ -310,6 +310,9 @@ impl<'c> Writer<'c> {
             }
             DeclKind::Widget(w) | DeclKind::ExternWidget(w) => {
                 self.widget(f, &id, w, &mut o);
+                if w.frame {
+                    o.insert("frame".into(), json!(true));
+                }
                 if matches!(d.kind, DeclKind::Widget(_)) {
                     "widget"
                 } else {
@@ -480,6 +483,10 @@ impl<'c> Writer<'c> {
                 let names: Vec<String> = refs.iter().map(token_text).collect();
                 o.insert("tokens".into(), json!(names));
                 part(&mut parts, "tokens", c);
+            }
+            ast::WidgetMember::Least(l) => {
+                o.insert("least".into(), json!(crate::syntax::printer::least_text(l)));
+                part(&mut parts, "least", c);
             }
             ast::WidgetMember::Uses(refs) => {
                 o.insert("uses".into(), json!(refs.iter().map(|u| format!("{}.{}", u.pack.name, u.level.name)).collect::<Vec<_>>()));
