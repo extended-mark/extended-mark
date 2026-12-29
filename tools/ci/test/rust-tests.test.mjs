@@ -19,7 +19,8 @@ test("the shares are every program, each once, and none has all the long ones", 
   const [a, b] = [shard(all, 1, 2), shard(all, 2, 2)];
   assert.deepEqual([...a, ...b].map((p) => p.name).sort(), all.map((p) => p.name).sort());
   assert.equal(a[0].name, "xtmd/migrate_032 (first_half)", "the longest first");
-  assert.equal(b[0].name, "xtmd/migrate_previous");
+  const long = ["xtmd/migrate_previous", "xtmd/decompile", "xtmd/cli_checks"];
+  for (const s of [a, b]) assert.ok(s.some((p) => long.includes(p.name)) && !long.every((n) => s.some((p) => p.name === n)), s.map((p) => p.name).join(" "));
   assert.deepEqual(shard(all, 1, 1).length, all.length);
 });
 

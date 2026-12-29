@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { documents, each, irOf, pages, repo, source, start } from "./side.mjs";
+import { documents, each, irLater, irOf, pages, repo, source, start } from "./side.mjs";
 
 const packs = ["checks/packs/badge", "examples/graphs"].map((p) => join(repo, p));
 const folders = ["checks", "examples", "apps", "runtime/typescript/test/cases", "renderers/testing", "engines/web/test/pages", "renderers/compose/sample/pages"];
@@ -116,10 +116,10 @@ test("nothing of the IR and no interpreter is in a page's script", async () => {
 
 test("the cases' own steps give the same page, and what they say is told", async () => {
   const dir = join(repo, "runtime/typescript/test/cases");
-  for (const f of documents(dir)) {
+  await each(documents(dir), async (f) => {
     const c = JSON.parse(readFileSync(f.replace(/\.xtmd$/, ".json"), "utf8"));
-    const ir = irOf(f, (c.packs ?? []).map((p) => join(dir, p)));
-    if (!ir) continue;
+    const ir = await irLater(f, (c.packs ?? []).map((p) => join(dir, p)));
+    if (!ir) return;
     const p = await side.open(ir, { given: { state: c.state, externs: c.externs, page: c.page } });
     assert.equal(await p.differ(), undefined, c.id);
     for (const [k, s] of c.steps.entries()) {
@@ -132,5 +132,5 @@ test("the cases' own steps give the same page, and what they say is told", async
       assert.ok(!diff, `${c.id}, step ${k + 1}: ${said(diff, p.errors)}`);
     }
     await p.close();
-  }
+  });
 });

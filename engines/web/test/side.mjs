@@ -37,6 +37,14 @@ export function irOf(file, packs = []) {
   return JSON.parse(readFileSync(out, "utf8")).ir;
 }
 
+/** `irOf`, while other work goes on. */
+export async function irLater(file, packs = []) {
+  const out = join(dir, `${n++}.ir.json`);
+  const args = ["compile", file, ...packs.flatMap((p) => ["--pack", p]), "--out", out];
+  const ok = await promisify(execFile)(xtmd(), args).then(() => true, () => false);
+  return ok ? JSON.parse(readFileSync(out, "utf8")).ir : undefined;
+}
+
 /** The IR of every document under the folders that compiles, by its path: one run of xtmd, which compiles core once and not a time a
  * document. */
 async function irsOf(folders, packs) {
