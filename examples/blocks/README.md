@@ -22,6 +22,7 @@ import blocks;
 | `badge` | A state in a word, with its symbol and colour |
 | `tiles`, `tile` | Key numbers, side by side and equally wide |
 | `items`, `entry` | Rows of the same kind with an edge around them, each with something at its end |
+| `choices` | Buttons to choose one from, equally wide |
 | `fold` | A line that opens and closes what is under it |
 | `form` | Fields, and the buttons that send them |
 | `actions` | A group of buttons |

@@ -13,11 +13,12 @@ package blocks;
 
 pack blocks@1 {
     uses core@2;
-    provides direction, align_to, room, narrow, frame, card, cards, parts, section, section_with_buttons, bar, badge, tile, tiles, entry, items, fold, form, actions, split, empty;
+    provides direction, align_to, room, narrow, frame, card, cards, parts, section, section_with_buttons, bar, badge, tile, tiles, entry, items, fold, form, actions, choices, split, empty;
 }
 
 //@about How wide a block's parts like to be before they go on a line of their own.
 tokens blocks {
+    size.CHOICE = 64;
     size.ROW = 96;
     size.TILE = 128;
     size.SIDE = 200;
@@ -434,6 +435,29 @@ widget actions() {
 
     markdown {
         \{children}
+    }
+}
+
+//@about Buttons to choose one from, equally wide and easy to hit: answers, sizes, seats.
+widget choices() {
+    slot children: list<view>;
+
+    view {
+        @sizing(max_width = size.FORM) {
+            @flex(axis = axis.X, wrap = true, gap = space.M) {
+                for (c in children) {
+                    @sizing(grow = 1, basis = size.CHOICE) {
+                        @c;
+                    }
+                }
+            }
+        }
+    }
+
+    markdown {
+        @for (c in children) {
+            \{c}
+        }
     }
 }
 

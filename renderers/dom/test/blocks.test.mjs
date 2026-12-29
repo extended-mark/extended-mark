@@ -109,6 +109,19 @@ test("rows have an edge around them and a line between them, no edge when they a
   }
 });
 
+test("choices are equally wide on a line, and go on the next one where they don't fit", async () => {
+  const text = (labels) => `import blocks;\n\n@@@\n@choices {\n${labels.map((l) => `    @press(label = "${l}", kind = press_kind.OPTION);\n`).join("")}}\n`;
+  for (const [width, labels, lines] of [[1280, ["Mars", "Jupiter", "Venus"], 1], [320, ["A1", "A2", "A3", "A4"], 1], [320, ["One", "Two", "Three", "Four", "Five", "Six"], 2]]) {
+    const page = await at(width, text(labels));
+    const b = await boxes(page, ".xtmd-press");
+    assert.deepEqual([b.length, new Set(b.map((x) => x.y)).size], [labels.length, lines], JSON.stringify(b));
+    const first = b.filter((x) => x.y === b[0].y).map((x) => x.w);
+    assert.ok(Math.max(...first) - Math.min(...first) <= 1, JSON.stringify(b));
+    assert.deepEqual(await broken(page), []);
+    await page.close();
+  }
+});
+
 test("a fold opens and closes what is under it, and its Markdown has it either way", async () => {
   const page = await at(360, `import blocks;\n\n@@@\n@items {\n    @fold(title = "Is there a trial?") {\n        Yes, for two weeks.\n    }\n}\n`);
   const answer = page.getByText("Yes, for two weeks.");

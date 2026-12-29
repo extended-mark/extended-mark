@@ -122,7 +122,12 @@ async function lacks(page, request) {
   };
   for (const [verb, name, value] of request.does ?? []) {
     try {
-      if (verb === "press") await role(["button", "tab", "option", "radio", "checkbox", "switch"], name).click(wait);
+      if (verb === "press") {
+        const it = role(["button", "tab", "option", "radio", "checkbox", "switch"], name);
+        await it.waitFor(wait);
+        // one that can't be pressed now does nothing: what the page says next tells whether that was right
+        if (await it.isEnabled()) await it.click(wait);
+      }
       else if (verb === "tick") await role(["checkbox", "switch"], name).click(wait);
       else if (verb === "fill") await page.getByLabel(name).first().fill(value, wait);
       else if (verb === "slide") await page.getByRole("slider", { name }).first().evaluate((el, v) => {

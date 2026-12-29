@@ -47,7 +47,8 @@ don't use `row`, `column` or `grid`.**
 | `fold(title)` | A line that opens and closes what is under it, such as a question and its answer | children |
 | `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
-| `actions` | Buttons that belong together | children |
+| `actions` | Buttons that belong together, and tabs | children |
+| `choices` | Buttons to choose one from: answers, sizes, a row of seats | `press`es |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
 | `frame(direction, align, room, narrow)` | Anything else, `direction.ACROSS` or `DOWN` | children |
 
@@ -86,9 +87,11 @@ What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, lab
 - A symbol alone is a riddle: say a state with `@badge`, which has its word. An icon's own `label` is never drawn.
 - Give `tone = color.ACCENT` to the one button a page is about. Answers to choose from, and buttons that come back in every
   row, stay plain.
-- Buttons go under what they are about, in `@actions`. `section_with_buttons` is for small extras such as "Refresh".
+- Buttons go under what they are about, in `@actions`, and inside its `card` when it has one. A card's only button stands in
+  it without `@actions`, as wide as the card. `section_with_buttons` is for small extras such as "Refresh".
 - What belongs to one thing stands in its row: a vote button in its `bar`, a remove button in its `entry`.
 - Show each thing once: not in tiles and again in rows, and no section titled as the page is.
+- Fields go in a `form`, with an example as their `placeholder`.
 - Say how far along somebody is with a bar: `@bar(label = "Step 1 of 3", value = 1, max = 3);`.
 - Only say what was asked for. `note` is optional: leave it out sooner than make something up.
 
@@ -152,6 +155,7 @@ fn watered(): number {
 
 - `press_kind`: `BUTTON` (what you get). `CHECK` for a box to tick in a list, `SWITCH` for a setting, `TAB` for one of several
   views. `OPTION` for a button that stays chosen: an answer, a size, a seat. The last four take `selected`. `press` has no icon.
+- A press's `label` says what it is about, for those who only hear it: `label = "Sounds"`, never "On" or "Off".
 - To tick or change a list's items, walk it with `@mut for` as above. To only show it: `@for (p in $state.plants) {`.
 - `- [ ]` in Markdown can't be ticked by the reader. Use `CHECK`.
 - `$state` can be read and changed in functions and buttons. Nothing changes while the page is drawn.
@@ -207,5 +211,5 @@ In all \{trips.map(fn(t) { return t.days; }).sum().or(0)} days.
 - **A list item may not be there**: `list.at(0)`, `.first()`, `.find(…)` and `.sum()` give an `opt`. Say what else: `.or(0)`.
 - **"is a keyword"**: `step`, `type`, `record`, `token`, `slot`, `view`, `event`, `only` and `any` can't be names.
 - A list has `len at first last add remove count some all find filter map sum sorted reversed join`. A number has
-  `round floor abs min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
+  `round() floor() abs() min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
 - `cond ? a : b` picks a value. There is no `+=`, no `null` and no `while`.
