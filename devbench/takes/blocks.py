@@ -63,6 +63,6 @@ def take(t):
     t.wait(2.4)
     t.release_caption()
     t.click("#dark", after=1.4)
-    t.say("Dark works as well. What is left for you is to judge the look.", 3.6)
+    t.say("Dark works as well.", 3.6)
     t.clear_caption()
     t.wait(0.8)
