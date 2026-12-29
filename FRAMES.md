@@ -4,7 +4,7 @@
 
 A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
 block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
-they want control over a detail, they ask for it by name. **If a layout would break on a screen, it doesn't
+they want control over a detail, they set that one input. **If a layout would break on a screen, it doesn't
 compile**, at any of those levels.
 
 The code below shows the shape. It is a sketch, not final syntax.
@@ -15,7 +15,7 @@ The code below shows the shape. It is a sketch, not final syntax.
 |---|---|---|
 | **1. Block** | What it is: tiles, a form, a list | The block |
 | **2. Frame** | What belongs together, and in which direction | Extended Mark |
-| **3. Custom** | One detail, named in `custom` | The author, for that detail only |
+| **3. A frame of their own** | `frame name() { … }`, with its own inputs | Extended Mark, except for what they set |
 
 **1. A block**: fill it in, nothing else.
 
@@ -35,17 +35,29 @@ The code below shows the shape. It is a sketch, not final syntax.
 }
 ```
 
-**3. Custom**: the same frame, with one detail changed on purpose.
+**3. A frame of your own**: named, reusable, and with inputs you choose.
 
 ```
-@frame(direction = direction.ACROSS, custom = custom { gap = space.XS }) {
-    @icon(name = glyph.CHECK);
-    @label(value = "All checks passed");
+frame check_line(text: text, gap: opt<space> = opt.NONE) {
+    view {
+        @frame(direction = direction.ACROSS, gap = gap) {
+            @icon(name = glyph.CHECK);
+            @label(value = text);
+        }
+    }
 }
 ```
 
-`custom` is the only place spacing can be set. It takes the named steps (`space.XS` to `space.XL`), never pixels,
-and what isn't named in it stays worked out. It is easy to find in a review, and the check still applies.
+**Changing a detail needs nothing new.** Inputs can already be optional in Extended Mark. A frame's `gap`, `pad` and
+`share` are optional inputs: leave one out and it is worked out, set one and that is what you get, for that frame
+only.
+
+```
+@frame(direction = direction.ACROSS, gap = space.XS) { … }
+```
+
+`gap` and `pad` take the named steps (`space.XS` to `space.XL`), never pixels, and the check applies either way. A named
+frame passes on only the inputs its author chose to have, as `gap` above.
 
 Blocks are frames written in Extended Mark, so a team can make its own and share them in a pack. Core's have no
 special powers.
@@ -62,7 +74,7 @@ special powers.
 | `split` | A main part and a side part | The side goes under the main part |
 | `empty` | A centred message with an icon and a button | Unchanged |
 
-Tabs join them once these work. Every block passes `custom` on to its frame.
+Tabs join them once these work. A block has an optional `gap` only where changing it makes sense.
 
 ## What a frame can say
 
@@ -73,7 +85,8 @@ Tabs join them once these work. Every block passes `custom` on to its frame.
 | Spare room | Left at the end, between the items, or given to named items | Left at the end |
 | Too narrow | Wrap, stack, scroll | Wrap |
 | Shared columns | On or off: columns that line up from row to row | Off |
-| `custom` | Gap, inner padding, each item's share of the width | Worked out |
+| Gap, padding | A named step | Worked out |
+| Share | Each item's part of the width | Worked out |
 
 Order is the order things are written in. A frame has no look and takes no clicks:
 
@@ -112,8 +125,8 @@ only matters in a box with a fixed height. An error says what to change:
 
 ```
 error: these 4 tiles need 640, and the narrowest this frame gets is 320
-  custom.share keeps all 4 on one line
-  fix: remove share from custom, so that they wrap
+  share keeps all 4 on one line
+  fix: remove share, so that they wrap
 ```
 
 Because wrapping is the default, most frames can't fail. Errors come from what the author fixed: shares of the
@@ -133,26 +146,56 @@ zooming makes the page narrower. Larger text set by the reader is tested up to 2
 | Part | Its job |
 |---|---|
 | **Compiler** | Works out spacing, checks every frame, writes both into the IR |
-| **Provider** | Says each widget's smallest usable width, and draws |
+| **Provider** | Draws each widget, usable at the smallest width its declaration says |
 | **Web** | Writes frames out as CSS, and the browser places things |
 | **egui and Android** | Place things by the same rules |
 
 The browser keeps doing the layout on the web, so a page that is plain HTML today stays plain HTML. Frames can
 only say what CSS can do. One set of test cases, sizes in and boxes out, holds all platforms to the same result.
 
-## What changes from the language today
+## What changes from 0.4.0
 
-| Today | New |
+### The language
+
+| 0.4.0 | New |
 |---|---|
-| `row`, `column`, `grid`, `stack`, `grow` and the other sizing widgets | Blocks and `frame` |
-| `gap` and `pad` on every container | Worked out, or named in `custom` |
-| `widget board() { … }` in a file | `frame board() { … }`, with the same inputs, state and events |
-| `widget` | Native only |
-| Core's `frame`, a box with a title | `section` in a `card`; the name goes to the new `frame` |
-| `core@2` | `core@3`, with a migration |
+| `widget board() { … }`, with a `view` | `frame board() { … }`. Inputs, slots, events, `mut`, fns, `view` and `markdown` stay as they are |
+| `widget` is native (`extern widget`) or written in a file | Native only, still declared `extern widget` |
+| `frame` is a widget of core's | `frame` is a keyword, so nothing else can have that name |
+| An `extern widget` says its inputs, tokens and Markdown | It also says its smallest usable width |
+| One layout warning, for a spot outside its plane | A layout that would break is a compile error |
 
-Types, `$state`, fns, events, loops, prose and packs stay. A frame writes its content's Markdown, in order, as
-`row` and `column` do today, and a named frame can have a `markdown` block of its own.
+`flow` and `absolute` become keywords in stage 5. Types, contracts, `$state`, events, loops, `@@@`, prose and packs
+don't change.
+
+### Core, the standard pack: `core@2` to `core@3`
+
+| 0.4.0 | New |
+|---|---|
+| `row`, `column`, `flex`, `grid`, `cell`, `stack` | `frame`, or a block |
+| `grow`, `shrink`, `basis`, `min_size`, `max_size`, `aspect`, `sizing` | Spare room and `share` on the frame |
+| `gap` and `pad`: left out means none | Left out means worked out |
+| `fill`, `stroke`, `edge`, `radius`, `shadow`, `click` on a container | On `card`, which is native. `radius` and `shadow` are fixed |
+| `frame` (a box with a title), `pane` | `section`, in a `card` for the box |
+| `meter`, built from `flex` and `grow` | Native |
+| | New blocks: `section`, `tiles`, `items`, `form`, `actions`, `split`, `empty` |
+
+`stack` puts things on top of each other, which a frame can't do, so it has no direct replacement before absolutes.
+No page in the repo uses it. `plane` and `spot` stay until stage 5.
+
+### Everything else
+
+| Part | Change |
+|---|---|
+| **IR** | A frame is a node of its own, with its spacing in it: IR 4 becomes IR 5, and `xtmd migrate` moves a built page |
+| **Compiler** | A new pass works out spacing and checks each layout |
+| **Runtimes** | Named frames run as widgets written in files do today |
+| **Web** | Still CSS. Draws `frame`, `card` and `meter` in place of `flex`, `grid`, `cell` and `sizing` |
+| **egui, Android** | The same, and both now follow the shared layout cases |
+| **Web engine** | Pages that never change still have no script |
+| **Your own packs** | Files are moved by `xtmd migrate`. Each native widget needs its smallest width added |
+| **Your own hosts** | One that draws the tree itself has to draw `frame` in place of `flex` and `grid` |
+| **Editors, playground** | The new keyword and errors |
 
 ## The stages
 
@@ -170,12 +213,12 @@ lists, missing pictures and larger text. Also measure text on egui and Android.
 *Done when* nothing that broke in the browser got past the check, and at most 1 in 20 good frames is refused.
 *If it can't get there*, we stop and decide together: raise the 320 limit, or make some errors warnings.
 
-**Stage 3. Into the language.** The spec first, then `frame`, `custom` and the errors in the compiler, each with its
+**Stage 3. Into the language.** The spec first, then `frame` and the errors in the compiler, each with its
 rule and test case, and the smallest widths in the IR. Then web, egui and Android, on the shared test cases.
 *Done when* those cases pass on all three.
 
 **Stage 4. Move over and release.** `core@3`, the migration for `row`, `column` and `grid`, docs and examples. Where
-an old page sets its own spacing, the migration keeps it in `custom`, so pages don't change their look by
+an old page sets its own spacing, the migration keeps it as `gap` or `pad`, so pages don't change their look by
 surprise. What can't be moved is listed for a person.
 *Done when* every page in the repo has moved, and old packs have a tested way across.
 
@@ -189,7 +232,7 @@ and `spot` keep working as they do today.
 |---|---|
 | Fixed spacing makes everything look the same | Stage 1 shows it early, before anything else is built |
 | Fonts differ, so sizes are estimates, and good frames get refused | Stage 2 measures how often, and has a limit |
-| Authors put `custom` everywhere | Count it in the rewritten pages. A detail that keeps coming back means a missing block |
+| Authors set `gap` and `pad` everywhere | Count it in the rewritten pages. A detail that keeps coming back means a missing block |
 | Platforms drift apart | The shared test cases, run on all of them |
 
 ## Not now
