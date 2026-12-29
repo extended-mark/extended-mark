@@ -45,6 +45,11 @@ test("the host's own components as widgets, with their slots", async () => {
   const browser = await launch(chromium);
   try {
     const { page, errors } = await open(browser, { js, irs, mine: true });
+    // ours, then the host's again, on the page as it is
+    await page.click("button.mine");
+    await page.evaluate(() => window.__test.setMine(false));
+    await page.waitForFunction(() => !document.querySelector("button.mine") && document.querySelector("h1")?.textContent === "Count: 1 items");
+    await page.evaluate(() => (window.__test.setMine(true), window.__test.handle().set({ n: { num: "0" } })));
     await componentSteps(page);
     assert.deepEqual(errors, []);
   } finally {

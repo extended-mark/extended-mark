@@ -1,6 +1,6 @@
-// The playground in a real Chromium: it loads, draws a page, follows the editor, and the page's
-// Markdown and $state follow the reader. Chromium is XTMD_CHROMIUM, or /usr/bin/chromium; none is
-// downloaded. Skipped when @extended-mark/dom isn't built yet, or there is no Chromium or xtmd.wasm.
+// The site in a real Chromium: Home and its two libraries; the playground, which draws a page, follows the editor, and whose
+// Markdown and $state follow the reader; and the pages compiled live, built ahead and in an app. Chromium is XTMD_CHROMIUM, or /usr/bin/chromium; none is
+// downloaded. Skipped when @extended-mark/mui isn't built yet, or there is no Chromium or xtmd.wasm.
 
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -12,10 +12,10 @@ import { startServer } from "../server.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, "..");
 const chromiumPath = process.env.XTMD_CHROMIUM ?? "/usr/bin/chromium";
-const domBuilt = existsSync(join(app, "node_modules/@extended-mark/dom/dist/index.js"));
+const built = existsSync(join(app, "node_modules/@extended-mark/mui/dist/index.js"));
 
-const skip = !domBuilt
-  ? "@extended-mark/dom is not built: run npm run build in renderers/dom"
+const skip = !built
+  ? "@extended-mark/mui is not built: run node tools/release/build-ts.mjs"
   : !existsSync(chromiumPath)
     ? `no Chromium at ${chromiumPath}: set XTMD_CHROMIUM`
     : !existsSync(join(app, "node_modules/@extended-mark/wasm/xtmd.wasm"))
@@ -24,7 +24,7 @@ const skip = !domBuilt
 
 const quiet = { info() {}, warn() {}, error: (m, f) => process.stderr.write(`server: ${m} ${JSON.stringify(f ?? {})}\n`) };
 
-describe("the playground in Chromium", { skip }, () => {
+describe("the site in Chromium", { skip }, () => {
   let server;
   let browser;
   let tab;
@@ -56,9 +56,12 @@ describe("the playground in Chromium", { skip }, () => {
 
   /** Waits for the compile the last edit started to finish with the given state. */
   async function compiled(state = "ok") {
-    await tab.waitForFunction(() => !["pending", "compiling", "loading"].includes(document.getElementById("status")?.dataset.state ?? ""));
+    await tab.waitForFunction(() => !["pending", "compiling", "loading"].includes(document.querySelector("[data-testid=status]")?.dataset.state ?? ""));
     assert.equal(await status().getAttribute("data-state"), state, `status: ${await status().textContent()}`);
   }
+
+  /** Brings a tab of the playground's to the front. */
+  const show = (name) => tab.getByRole("tab", { name }).click();
 
   /** Types at the end of the editor as a reader would, and as the video's take does: a real
    * click in the editor, Control+End, then the keys. */
@@ -75,13 +78,13 @@ describe("the playground in Chromium", { skip }, () => {
   const markers = () => tab.evaluate(() => window.playground.markers());
 
   test("loads the first example and draws it", async () => {
-    await tab.goto(server.url);
+    await tab.goto(`${server.url}/playground`);
     await tab.waitForSelector('[data-testid=status][data-state=ok]');
     assert.equal(await tab.getByTestId("example-picker").inputValue(), "counter");
     await preview().getByRole("button", { name: "Add 1" }).waitFor();
     assert.match(await preview().textContent(), /Count/);
     assert.match(await markdown().textContent(), /Count: \*\*0\*\*/);
-    assert.equal(await tab.locator("#preview-pane").getAttribute("data-stale"), "false");
+    assert.equal(await preview().getAttribute("data-stale"), "false");
   });
 
   test("the editor colours Extended Mark: $state and a Markdown heading get their tokens and colours", async () => {
@@ -112,13 +115,13 @@ describe("the playground in Chromium", { skip }, () => {
       return { state: look("$state"), heading: look("# A counter"), number: look("0") };
     });
     assert.match(drawn.state.cls, /\bmtk\d+\b/);
-    assert.equal(drawn.state.color, "rgb(11, 122, 135)", "$state in --tok-state");
+    assert.equal(drawn.state.color, "rgb(117, 53, 154)", "$state in its colour");
     assert.equal(drawn.state.weight, "700");
     assert.match(drawn.heading.cls, /\bmtk\d+\b/);
     assert.notEqual(drawn.heading.cls, drawn.state.cls);
-    assert.equal(drawn.heading.color, "rgb(26, 33, 48)", "a heading in the text colour, bold");
+    assert.equal(drawn.heading.color, "rgb(21, 27, 38)", "a heading in the text colour, bold");
     assert.equal(drawn.heading.weight, "700");
-    assert.equal(drawn.number.color, "rgb(180, 80, 26)", "a number in --tok-number");
+    assert.equal(drawn.number.color, "rgb(138, 90, 0)", "a number in its colour");
   });
 
   test("typing into the editor redraws the page", async () => {
@@ -130,17 +133,18 @@ describe("the playground in Chromium", { skip }, () => {
 
   test("pressing a button in the page updates its Markdown and $state", async () => {
     await preview().getByRole("button", { name: "Add 5" }).click();
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Count: **5**"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Count: **5**"));
     await tab.getByTestId("tab-state").click();
     assert.equal(await tab.locator("#state-count").inputValue(), "5");
+    await show("Page");
     await preview().getByRole("button", { name: "Add 1" }).click();
-    await tab.waitForFunction(() => document.getElementById("state-count")?.value === "6");
+    await tab.waitForFunction(() => document.querySelector("#state-count")?.value === "6");
     assert.match(await markdown().textContent(), /Count: \*\*6\*\*/);
   });
 
   test("a recompile keeps $state", async () => {
     await typeAtEnd("\nMore prose.\n");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("More prose."));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("More prose."));
     await compiled("ok");
     assert.equal(await tab.locator("#state-count").inputValue(), "6");
   });
@@ -148,10 +152,10 @@ describe("the playground in Chromium", { skip }, () => {
   test("an error lists its diagnostics and keeps the last page, stale", async () => {
     await typeAtEnd("@nowhere;");
     await tab.waitForSelector("[data-testid=status][data-state=errors]");
-    assert.equal(await tab.locator("#preview-pane").getAttribute("data-stale"), "true");
+    assert.equal(await preview().getAttribute("data-stale"), "true");
     assert.equal(await tab.getByTestId("stale-banner").isVisible(), true);
     assert.equal(await preview().getByRole("button", { name: "Add 5" }).count(), 1, "the last page is still drawn");
-    assert.ok(Number(await tab.locator("#diagnostics-count").textContent()) >= 1);
+    assert.match(await tab.getByTestId("tab-diagnostics").innerText(), /Problems\s*[1-9]/);
 
     await tab.getByTestId("tab-diagnostics").click();
     const first = tab.getByTestId("diagnostic").first();
@@ -169,7 +173,7 @@ describe("the playground in Chromium", { skip }, () => {
     await editor.click();
     await editor.press("Control+Home");
     await tab.waitForFunction((l) => window.playground.visibleLines().last < l, line);
-    await first.click();
+    await first.getByRole("button", { name: `Go to line ${line}` }).click();
     assert.deepEqual(await caret(), { line, col });
     await tab.waitForFunction((l) => { const v = window.playground.visibleLines(); return v.first <= l && l <= v.last; }, line);
     assert.equal(await tab.evaluate(() => window.playground.hasFocus()), true, "the editor has the focus, to fix it there");
@@ -179,7 +183,7 @@ describe("the playground in Chromium", { skip }, () => {
     await tab.keyboard.press("Shift+End");
     await tab.keyboard.press("Backspace");
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
-    assert.equal(await tab.locator("#preview-pane").getAttribute("data-stale"), "false");
+    assert.equal(await preview().getAttribute("data-stale"), "false");
     assert.equal(await tab.getByTestId("diagnostic").count(), 0);
   });
 
@@ -229,6 +233,7 @@ describe("the playground in Chromium", { skip }, () => {
     assert.match(m.message, /^counter failed: .*division by zero.*, when the page was drawn$/);
     assert.deepEqual(await markers(), [], "the compiler's markers are its own: this compiled");
     // a count of 1 draws it, and the mark goes
+    await show("Page");
     await tab.locator("[data-part=press]").first().click();
     await tab.waitForFunction(() => window.playground.failures().length === 0);
     const editor = tab.getByTestId("editor");
@@ -242,36 +247,34 @@ describe("the playground in Chromium", { skip }, () => {
   test("an example from the picker, and a $state write refused by its rule", async () => {
     await tab.getByTestId("example-picker").selectOption("slider");
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Level **4**, limit **7**"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Level **4**, limit **7**"));
     await tab.getByTestId("tab-state").click();
 
     const level = tab.locator("#state-level");
     await level.fill("9");
     await level.press("Enter");
-    const msg = tab.getByTestId("state-level").locator(".state-msg");
+    const msg = tab.getByTestId("state-level").getByTestId("refusal");
     await msg.waitFor({ state: "visible" });
     assert.match(await msg.textContent(), /the level stays at or below the limit/);
-    assert.match(await tab.getByTestId("notice").textContent(), /Refused/);
     assert.equal(await level.inputValue(), "4", "the refused value is not kept");
     assert.match(await markdown().textContent(), /Level \*\*4\*\*/);
 
     await level.fill("2");
     await level.press("Enter");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Level **2**"));
-    assert.equal(await msg.isVisible(), false);
-    assert.match(await tab.getByTestId("state-level").getAttribute("class"), /\bchanged\b/, "the row flashes");
-    assert.doesNotMatch(await tab.getByTestId("state-level").getAttribute("class"), /\brefused\b/);
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Level **2**"));
+    assert.equal(await msg.count(), 0);
+    await tab.waitForSelector("[data-testid=state-level][data-changed=true]");
   });
 
   test("a kept $state value that no longer fits its field starts again from its default", async () => {
     const level = tab.locator("#state-level");
     await level.fill("6");
     await level.press("Enter");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Level **6**"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Level **6**"));
     // the field now allows 0..5: 6 doesn't fit, so level is 4 again; limit keeps its 7
     assert.equal(await tab.evaluate(() => window.playground.select("level: int 0..10 = 4;")), true);
     await tab.keyboard.insertText("level: int 0..5 = 4;");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Level **4**, limit **7**"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Level **4**, limit **7**"));
     await compiled("ok");
     assert.equal(await tab.locator("#state-level").inputValue(), "4");
     assert.match(await tab.getByTestId("state-level").textContent(), /int 0\.\.5/);
@@ -281,9 +284,10 @@ describe("the playground in Chromium", { skip }, () => {
     await tab.getByTestId("example-picker").selectOption("list");
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
     await tab.getByTestId("tab-markdown").click();
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Write the page"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Write the page"));
+    await show("Page");
     await preview().getByRole("button", { name: "Drop" }).first().click();
-    await tab.waitForFunction(() => !document.getElementById("markdown-output")?.textContent?.includes("Write the page"));
+    await tab.waitForFunction(() => !document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Write the page"));
     assert.match(await markdown().textContent(), /- \[x\] Try it in the playground/);
   });
 
@@ -291,21 +295,21 @@ describe("the playground in Chromium", { skip }, () => {
     await tab.getByTestId("tab-state").click();
     const row = tab.getByTestId("state-tasks");
     // written as Extended Mark writes it, each record's fields in the order task declares them
-    assert.match(await row.locator("pre.value").textContent(), /task \{ title = "Ship it", done = false \}/);
-    await row.getByRole("button", { name: "Edit" }).click();
-    const area = row.locator("textarea");
+    assert.match(await row.locator("pre").textContent(), /task \{ title = "Ship it", done = false \}/);
+    await row.getByRole("button", { name: "Edit tasks" }).click();
+    const area = row.getByRole("textbox", { name: "tasks as IR JSON" });
     const value = JSON.parse(await area.inputValue());
     value.list.push({ record: { type: "doc/task", fields: { title: { text: "Added as JSON" }, done: { bool: false } } } });
     await area.fill(JSON.stringify(value));
     await row.getByRole("button", { name: "Apply" }).click();
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("- [ ] Added as JSON"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("- [ ] Added as JSON"));
     assert.equal(await area.isVisible(), false, "the JSON editor closes once applied");
-    await preview().getByText("Added as JSON").waitFor();
+    await preview().getByText("Added as JSON").waitFor({ state: "attached" });
 
-    await row.getByRole("button", { name: "Edit" }).click();
+    await row.getByRole("button", { name: "Edit tasks" }).click();
     await area.fill('{"num": "3"}');
     await row.getByRole("button", { name: "Apply" }).click();
-    assert.match(await row.locator(".state-msg").textContent(), /Refused: the value is a number, not a list<task>/);
+    assert.match(await row.getByTestId("refusal").textContent(), /Refused: the value is a number, not a list<task>/);
     assert.match(await markdown().textContent(), /Added as JSON/, "the page is as it was");
     await row.getByRole("button", { name: "Cancel" }).click();
   });
@@ -313,39 +317,65 @@ describe("the playground in Chromium", { skip }, () => {
   test("the graphs pack's release flow draws", async () => {
     await tab.getByTestId("example-picker").selectOption("release-flow");
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Release flow"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Release flow"));
     for (const step of ["Build", "Test", "Ship"]) assert.match(await preview().textContent(), new RegExp(step));
+    // drawn while another tab was in front: its nodes have their places once it is seen
+    await show("Page");
+    const places = () => preview().locator("svg, [data-part=plane], [data-part=graph]").first().boundingBox();
+    assert.ok((await places()).height > 60, JSON.stringify(await places()));
   });
 
-  test("on a narrow screen the panes stack", async () => {
-    await tab.setViewportSize({ width: 420, height: 860 });
-    const editor = await tab.getByTestId("editor").boundingBox();
-    const page = await tab.locator("#preview-pane").boundingBox();
-    assert.ok(page.y >= editor.y + editor.height - 1, "the page is under the editor");
-    assert.ok(page.width > 380, "and as wide as the screen");
+  test("on a phone the text is a tab as well, one thing at a time, and nothing is wider than it", async () => {
+    await tab.setViewportSize({ width: 390, height: 844 });
+    await show("Text");
+    assert.equal(await preview().isVisible(), false);
     // Monaco lays itself out again to the editor's new size
     await tab.waitForFunction(() => {
-      const host = document.querySelector("[data-testid=editor]");
-      const inner = host?.querySelector(".monaco-editor");
-      return inner && Math.abs(inner.getBoundingClientRect().width - host.getBoundingClientRect().width) < 2;
+      const host = document.querySelector("[data-testid=editor]").getBoundingClientRect();
+      const inner = document.querySelector("[data-testid=editor] .monaco-editor").getBoundingClientRect();
+      return host.width > 380 && host.height > 400 && Math.abs(inner.width - host.width) < 2;
     });
-    assert.ok(editor.width > 380 && editor.width < 420 && editor.height >= 300, JSON.stringify(editor));
+    for (const name of ["Page", "Markdown", /Problems/, "State"]) {
+      await show(name);
+      assert.equal(await tab.getByTestId("editor").isVisible(), false);
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(name));
+    }
     await tab.setViewportSize({ width: 1440, height: 900 });
+    await tab.getByTestId("editor").waitFor();
   });
 
-  test("the name in the bar starts again: the first example, its starting $state, and a note", async () => {
+  test("the divider moves with the arrow keys and the mouse", async () => {
+    const wide = async () => (await tab.getByTestId("editor").boundingBox()).width;
+    const divider = tab.getByRole("separator", { name: "Width of the text" });
+    const before = await wide();
+    await divider.focus();
+    for (let k = 0; k < 4; k++) await tab.keyboard.press("ArrowRight");
+    const keyed = await wide();
+    assert.ok(keyed > before + 60, `${before} to ${keyed}`);
+    const at = await divider.boundingBox();
+    await tab.mouse.move(at.x + at.width / 2, at.y + 200);
+    await tab.mouse.down();
+    await tab.mouse.move(at.x - 240, at.y + 220, { steps: 4 });
+    await tab.mouse.up();
+    assert.ok((await wide()) < keyed - 200);
+    await divider.dblclick();
+    assert.ok(Math.abs((await wide()) - before) < 2);
+  });
+
+  test("the page follows the example in the address, and an edit is gone when it is opened again", async () => {
     await tab.getByTestId("example-picker").selectOption("slider");
     await compiled("ok");
     await typeAtEnd("\nAn edit to throw away.\n");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("An edit to throw away."));
-    await tab.getByTestId("brand").click();
-    await compiled("ok");
-    assert.equal(await tab.getByTestId("example-picker").inputValue(), "counter");
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("An edit to throw away."));
+    await tab.reload();
+    await tab.waitForSelector("[data-testid=status][data-state=ok]");
+    assert.equal(await tab.getByTestId("example-picker").inputValue(), "slider");
     assert.doesNotMatch(await source(), /An edit to throw away/);
     assert.deepEqual(await caret(), { line: (await source()).split("\n").length, col: 1 }, "the caret starts at the end");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("Count: **0**"));
-    assert.match(await tab.getByTestId("notice").textContent(), /Started again with A counter/);
-    assert.equal(await tab.getByTestId("notice").isVisible(), true);
+    // where the playground was
+    await tab.goto(`${server.url}/?example=counter`);
+    await tab.waitForURL(`${server.url}/playground?example=counter`);
+    await compiled("ok");
   });
 
   test("Tab inserts four spaces, and Ctrl+S compiles now", async () => {
@@ -376,7 +406,7 @@ describe("the playground in Chromium", { skip }, () => {
     const types = (await tab.evaluate(() => window.playground.tokens(3))).map((t) => t.type);
     assert.ok(types.includes("emphasis.xtmd") && types.includes("code.xtmd"), types.join(" "));
     await compiled("ok");
-    await tab.waitForFunction(() => document.getElementById("markdown-output")?.textContent?.includes("# Just prose"));
+    await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("# Just prose"));
 
     await editor.press("Control+a");
     await tab.keyboard.type("$state {\n");
@@ -388,7 +418,7 @@ describe("the playground in Chromium", { skip }, () => {
   });
 
   test("a prose comment, @// to the end of the line, is coloured as a comment and draws nothing", async () => {
-    await tab.getByTestId("brand").click();
+    await tab.getByTestId("example-picker").selectOption("slider");
     await compiled("ok");
     await typeAtEnd("\n@// a note nobody sees\n");
     await compiled("ok");
@@ -416,18 +446,18 @@ describe("the playground in Chromium", { skip }, () => {
     try {
       await other.route("**/xtmd.wasm", (r) => r.fulfill({ status: 404, body: "gone" }));
       const reported = other.waitForRequest((r) => r.url().endsWith("/api/report") && r.method() === "POST");
-      await other.goto(server.url);
+      await other.goto(`${server.url}/playground`);
       const req = await reported;
       assert.equal(JSON.parse(req.postData()).kind, "compiler-load");
       await other.waitForSelector("[data-testid=status][data-state=error]");
       assert.match(await other.getByTestId("status").textContent(), /Compiler error/);
-      assert.match(await other.getByTestId("preview").textContent(), /The compiler could not be loaded/);
+      assert.match(await other.getByTestId("stale-banner").textContent(), /The compiler could not be loaded/);
     } finally {
       await other.close();
     }
   });
 
-  /** A tab of its own on one of the three pages; what goes wrong in it fails the test. */
+  /** A tab of its own on one of the other pages; what goes wrong in it fails the test. */
   async function opened(path, fn, options = {}) {
     const t = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
     const errors = [];
@@ -445,14 +475,19 @@ describe("the playground in Chromium", { skip }, () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const still = await context.newPage();
     await still.goto(`${server.url}/built`);
-    assert.match(await still.locator("main").innerText(), /31 g[\s\S]*0:45\s+First pour, 175 ml/);
+    assert.match(await still.locator("article").innerText(), /31 g[\s\S]*0:45\s+First pour, 175 ml/);
+    // and Home, with Material UI's look before any script
+    await still.goto(server.url);
+    const book = still.getByTestId("dinner").getByRole("button", { name: "Book the Barn" });
+    assert.ok(await book.isVisible());
+    assert.equal(await book.evaluate((b) => getComputedStyle(b).borderRadius), "10px");
     await context.close();
 
     const asked = [];
     await opened("/built", async (t) => {
       t.on("request", (r) => asked.push(new URL(r.url()).pathname));
       await t.reload();
-      const main = t.locator("main");
+      const main = t.locator("article [data-xtmd-root]");
       await main.getByLabel("Cups").fill("4");
       await main.getByText("62 g", { exact: true }).or(main.getByText("63 g", { exact: true })).waitFor();
       await main.getByLabel("Time, in seconds").fill("100");
@@ -460,10 +495,10 @@ describe("the playground in Chromium", { skip }, () => {
       // the page is told the reader's theme, and a change of it
       assert.equal(await main.getAttribute("data-xtmd-theme"), "light");
       await t.emulateMedia({ colorScheme: "dark" });
-      await t.waitForFunction(() => document.querySelector("main").dataset.xtmdTheme === "dark");
+      await t.waitForFunction(() => document.querySelector("article [data-xtmd-root]").dataset.xtmdTheme === "dark");
       // what is said of it: no compiler, no runtime, no IR was fetched
-      assert.match(await t.getByTestId("facts").innerText(), /Script, zipped\s+\d+\.\d kB/);
-      assert.ok(!asked.some((p) => /wasm|ir\.json|app\.js/.test(p)), asked.join(" "));
+      assert.match(await t.getByTestId("facts").innerText(), /Script, zipped\s+\d+ kB/);
+      assert.ok(!asked.some((p) => /wasm|ir\.json|playground/.test(p)), asked.join(" "));
     });
   });
 
@@ -475,7 +510,7 @@ describe("the playground in Chromium", { skip }, () => {
     });
 
   test("frames: the example draws in the playground and on /live, four seats on a line on a phone too", async () => {
-    await opened("/?example=frames", async (t) => {
+    await opened("/playground?example=frames", async (t) => {
       await t.waitForSelector("[data-testid=status][data-state=ok]");
       await t.getByTestId("preview").getByRole("option", { name: "B4" }).waitFor();
       assert.deepEqual(await lines(t.getByTestId("preview")), [4, 4]);
@@ -483,7 +518,7 @@ describe("the playground in Chromium", { skip }, () => {
     await opened(
       "/live",
       async (t) => {
-        await t.locator("#picker").selectOption("frames");
+        await t.getByTestId("picker").selectOption("frames");
         const page = t.getByTestId("page");
         await page.getByRole("option", { name: "A3" }).click();
         assert.deepEqual(await lines(page), [4, 4]);
@@ -493,7 +528,7 @@ describe("the playground in Chromium", { skip }, () => {
         // a layout that breaks on a phone doesn't compile, here in the browser too
         const box = t.getByTestId("source");
         await box.fill((await box.inputValue()).replace("@frame(columns = 4)", "@frame(columns = 9)"));
-        await t.waitForFunction(() => document.getElementById("status").dataset.state === "errors");
+        await t.waitForFunction(() => document.querySelector("[data-testid=status]").dataset.state === "errors");
         assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       },
       { viewport: { width: 390, height: 844 } },
@@ -502,7 +537,7 @@ describe("the playground in Chromium", { skip }, () => {
 
   test("/built and /embedded are laid out by frames, a title beside its buttons on a phone", async () => {
     const phone = { viewport: { width: 390, height: 844 } };
-    await opened("/built", async (t) => assert.ok((await t.locator("main [data-part=frame]").count()) >= 8), phone);
+    await opened("/built", async (t) => assert.ok((await t.locator("article [data-part=frame]").count()) >= 8), phone);
     await opened(
       "/embedded",
       async (t) => {
@@ -529,17 +564,17 @@ describe("the playground in Chromium", { skip }, () => {
       assert.match(await t.getByTestId("refused").innerText(), /the basket stays within the budget/);
       await main.getByText("54 €, 4 in the basket").waitFor();
       // kept, changed, and brought back
-      await t.getByTestId("keep").click();
+      await t.getByRole("button", { name: "Keep for later" }).click();
       await main.getByRole("button", { name: "Fewer Green tea" }).click();
       await main.getByText("42 €, 3 in the basket").waitFor();
-      await t.getByTestId("back").click();
+      await t.getByRole("button", { name: "Bring it back" }).click();
       await main.getByText("54 €, 4 in the basket").waitFor();
       // heard, in the currency it was given
       await t.getByTestId("currency").selectOption("$");
       await main.getByText("54 $, 4 in the basket").waitFor();
       await main.getByRole("button", { name: "Order" }).click();
-      assert.match(await t.getByTestId("orders").innerText(), /Order 1, 4 in it\s*54 \$/);
-      await t.getByTestId("open").uncheck();
+      assert.match(await t.getByTestId("orders").innerText(), /Order 1: 4 things, 54 \$/);
+      await t.getByRole("switch", { name: "The shop is open" }).uncheck();
       assert.ok(await main.getByRole("button", { name: "The shop is closed" }).isDisabled());
     });
   });
@@ -550,8 +585,8 @@ describe("the playground in Chromium", { skip }, () => {
       await t.route("**/basket.ir.json", (r) => r.fulfill({ status: 404, body: "gone" }));
       const reported = t.waitForRequest((r) => r.url().endsWith("/api/report") && r.method() === "POST");
       await t.goto(`${server.url}/embedded`);
-      assert.equal(JSON.parse((await reported).postData()).kind, "embedded-load");
-      assert.match(await t.getByTestId("app").innerText(), /couldn't be loaded: 404/);
+      assert.equal(JSON.parse((await reported).postData()).kind, "embedded-start");
+      assert.match(await t.getByTestId("app").innerText(), /couldn’t be loaded: .*404/);
     } finally {
       await t.close();
     }
@@ -559,36 +594,89 @@ describe("the playground in Chromium", { skip }, () => {
 
   test("/live: compiled as it is typed, its $state kept, and a broken draft kept back", async () => {
     await opened("/live", async (t) => {
-      const ok = () => t.waitForFunction(() => document.getElementById("status").dataset.state === "ok");
+      const ok = () => t.waitForFunction(() => document.querySelector("[data-testid=status]").dataset.state === "ok");
       const page = t.getByTestId("page");
       const box = t.getByTestId("source");
       await ok();
+      await t.getByTestId("picker").selectOption("triangle");
       await page.getByText("The area is 16 squares.").or(page.getByText("The area is 17 squares.")).waitFor();
-      await t.locator("#picker").selectOption("counter");
+      await t.getByTestId("picker").selectOption("counter");
       await page.getByRole("button", { name: "Add 1" }).click();
       await page.getByText("1", { exact: true }).waitFor();
       await box.fill((await box.inputValue()).replace("@counter;", "@counter(by = 5);"));
       await page.getByRole("button", { name: "Add 5" }).click();
       await page.getByText("6", { exact: true }).waitFor();
       await box.fill((await box.inputValue()).replace("@counter(by = 5);", "@counter(by = );"));
-      await t.waitForFunction(() => document.getElementById("status").dataset.state === "errors");
-      assert.match(await t.getByTestId("status").textContent(), /^Doesn't compile \(\d+ errors?\): page\.xtmd:\d+:\d+: /);
+      await t.waitForFunction(() => document.querySelector("[data-testid=status]").dataset.state === "errors");
+      assert.match(await t.getByTestId("status").textContent(), /^Doesn’t compile \(\d+ errors?\): page\.xtmd:\d+:\d+: /);
       assert.ok(await page.getByRole("button", { name: "Add 5" }).isVisible(), "the last page that compiled stays");
     });
   });
 
-  test("the three pages fit a phone, and link to one another", async () => {
-    for (const path of ["/built", "/embedded", "/live"]) {
+  test("every page fits a phone, says what it is, and is one tap from the others", async () => {
+    for (const [path, name] of [["/", "One document. Any component library."], ["/built", /ready before you came/], ["/embedded", "A page in an app"], ["/live", "A page as you write it"]]) {
       await opened(
         path,
         async (t) => {
           await t.waitForSelector("[data-xtmd-root] [data-part]");
           assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than a phone`);
-          assert.equal(await t.locator(".bar a[aria-current]").getAttribute("href"), path);
+          assert.equal(await t.getByRole("heading", { level: 1, name }).first().isVisible(), true);
+          await t.getByRole("button", { name: "Pages" }).click();
+          const nav = t.getByRole("navigation", { name: "Pages" });
+          await nav.getByText("Built ahead").waitFor();
+          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
         },
         { viewport: { width: 390, height: 844 } },
       );
     }
+  });
+
+  test("Home: the library is changed under the page, and what was filled in stays", async () => {
+    await opened("/", async (t) => {
+      const dinner = t.getByTestId("dinner");
+      const mui = () => dinner.locator("[data-xtmd-root] [class*=Mui]").count();
+      assert.ok((await mui()) > 5);
+      await dinner.getByRole("option", { name: "Roof" }).click();
+      await dinner.getByLabel("Your name").fill("Mina");
+      await dinner.getByRole("button", { name: "Book the Roof" }).click();
+      // by the keyboard, as tabs are
+      await t.getByRole("tab", { name: "Material UI" }).focus();
+      await t.keyboard.press("ArrowRight");
+      await t.waitForSelector("[data-testid=dinner][data-library=own]");
+      await dinner.getByText("The Roof is yours, Mina.").waitFor();
+      assert.equal(await mui(), 0, "none of it is Material UI's now");
+      assert.equal(await dinner.getByLabel("Your name").inputValue(), "Mina");
+      await dinner.getByRole("option", { name: "Hall" }).click();
+      await t.getByRole("tab", { name: "Material UI" }).click();
+      await dinner.getByRole("button", { name: "Book the Hall" }).waitFor();
+      assert.ok((await mui()) > 5);
+    });
+  });
+
+  test("Home: the same page at another width is laid out by its frames", async () => {
+    await opened("/", async (t) => {
+      const page = t.getByTestId("stretch");
+      await t.getByRole("slider", { name: "How wide the page is" }).fill("288");
+      await t.waitForFunction(() => document.querySelector("[data-testid=stretch]").getBoundingClientRect().width < 340);
+      const rooms = await page.getByRole("option").evaluateAll((o) => o.map((x) => { const b = x.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.width), x.scrollWidth <= x.clientWidth]; }));
+      assert.equal(rooms.length, 3);
+      for (const [top, width, fits] of rooms) assert.deepEqual([top, width, fits], [rooms[0][0], rooms[0][1], true]);
+    });
+  });
+
+  test("light and dark: the reader's choice, kept on the next page, and told to the documents", async () => {
+    await opened("/", async (t) => {
+      const ground = () => t.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      assert.equal(await ground(), "rgb(238, 242, 247)");
+      await t.getByRole("button", { name: "Dark colours" }).click();
+      await t.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(14, 18, 25)");
+      await t.waitForSelector("[data-testid=dinner] [data-xtmd-root][data-xtmd-theme=dark]");
+      await t.goto(`${server.url}/playground`);
+      await t.waitForSelector("[data-testid=status][data-state=ok]");
+      assert.equal(await ground(), "rgb(14, 18, 25)");
+      await t.waitForSelector("[data-testid=preview] [data-xtmd-root][data-xtmd-theme=dark]");
+      assert.equal(await t.locator(".monaco-editor").first().evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(24, 31, 43)");
+    });
   });
 
   test("no errors in the browser's console", () => {

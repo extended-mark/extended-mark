@@ -28,8 +28,8 @@ export const MARKER_OWNER = "xtmd";
 /** The markers of widgets that failed while the page was drawn: the page's, not the compiler's. */
 export const FAILURE_OWNER = "xtmd-page";
 
-const FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
-/** Where the gutter's border is, past the line numbers' right edge (style.css draws it). */
+const FONT = '"Atkinson Hyperlegible Mono Variable", ui-monospace, monospace';
+/** Where the gutter's border is, past the line numbers' right edge. */
 const GUTTER_PAD = 13;
 
 let registered = false;
@@ -43,28 +43,24 @@ export class Editor {
   private readonly flash: monaco.editor.IEditorDecorationsCollection;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(host: HTMLElement, on: EditorEvents) {
+  constructor(host: HTMLElement, on: EditorEvents, dark: boolean) {
     if (!registered) {
       registerXtmd(monaco);
       defineThemes(monaco);
       registered = true;
     }
-    const dark = matchMedia("(prefers-color-scheme: dark)");
     this.model = monaco.editor.createModel("", XTMD, monaco.Uri.parse("inmemory://playground/page.xtmd"));
     // the model is ours, so its own options: four spaces, and brackets in the text's colour
     this.model.updateOptions({ tabSize: 4, indentSize: 4, insertSpaces: true, bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false } });
     this.view = monaco.editor.create(host, {
       model: this.model,
-      theme: themeFor(dark.matches),
+      theme: themeFor(dark),
       ariaLabel: "The page's Extended Mark source",
       automaticLayout: true,
       fixedOverflowWidgets: true,
-      // the look the editor had: the font, its size and lines, the gutter, no minimap or rulers
       fontFamily: FONT,
-      // the size the old editor's text was drawn at (0.92em of 13px, from style.css's `code`); its
-      // textarea, holding the caret, was 13px, and that difference was the caret drifting off
-      fontSize: 11.96,
-      lineHeight: 20,
+      fontSize: 13.5,
+      lineHeight: 21,
       letterSpacing: 0,
       fontLigatures: false,
       padding: { top: 12, bottom: 52 },
@@ -78,7 +74,7 @@ export class Editor {
       overviewRulerLanes: 0,
       overviewRulerBorder: false,
       hideCursorInOverviewRuler: true,
-      // the current line's band from the gutter's border on, as before (style.css clips it)
+      // the current line's band from the gutter's border on, on
       renderLineHighlight: "all",
       renderLineHighlightOnlyWhenFocus: true,
       renderWhitespace: "none",
@@ -112,7 +108,8 @@ export class Editor {
     this.lineMarks = this.view.createDecorationsCollection();
     this.flash = this.view.createDecorationsCollection();
 
-    dark.addEventListener("change", () => monaco.editor.setTheme(themeFor(dark.matches)));
+    // the letters are measured once: again when the site's font has come
+    void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
     this.model.onDidChangeContent(() => {
       this.syncLanguage();
       if (!this.replacing) on.change();
@@ -177,7 +174,7 @@ export class Editor {
         source: "xtmd",
       })),
     );
-    // and the gutter's numbers on their lines, red or amber, as before
+    // and the gutter's numbers on their lines, red or amber
     const worst = new Map<number, "error" | "warning">();
     for (const d of mine) if (worst.get(d.line) !== "error") worst.set(d.line, d.severity === "error" ? "error" : "warning");
     this.lineMarks.set(
@@ -216,6 +213,10 @@ export class Editor {
     this.flash.set([{ range: new monaco.Range(pos.lineNumber, 1, pos.lineNumber, 1), options: { isWholeLine: true, className: "line-flash" } }]);
     clearTimeout(this.flashTimer);
     this.flashTimer = setTimeout(() => this.flash.clear(), 1300);
+  }
+
+  setDark(dark: boolean): void {
+    monaco.editor.setTheme(themeFor(dark));
   }
 
   focus(): void {

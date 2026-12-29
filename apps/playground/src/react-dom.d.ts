@@ -1,6 +1,14 @@
-// react-dom's client entry, as the Engines page uses it: its types (@types/react-dom) aren't needed
-// for one function.
+// What the site uses of react-dom: its types (@types/react-dom) aren't needed for three functions.
 declare module "react-dom/client" {
   import type { ReactNode } from "react";
-  export function createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+  interface Root {
+    render(node: ReactNode): void;
+    unmount(): void;
+  }
+  export function createRoot(container: Element): Root;
+  export function hydrateRoot(container: Element, node: ReactNode): Root;
+}
+declare module "react-dom/server" {
+  import type { ReactNode } from "react";
+  export function renderToString(node: ReactNode): string;
 }

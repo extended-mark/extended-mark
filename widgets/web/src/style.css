@@ -82,11 +82,11 @@
 }
 
 /* a host's component stands in an element that lays out nothing: the room before it is before what it draws */
-:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body, .xtmd-overlay-body) > :where(:not(style)) + xtmd-widget > :first-child {
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body, .xtmd-overlay-body) > :where(:not(style)) + xtmd-widget > :not(style) {
   margin-block-start: var(--xtmd-flow);
 }
 
-:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + xtmd-widget > :is(h1, h2, h3):first-child {
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + xtmd-widget > :is(h1, h2, h3) {
   margin-block-start: 1.25em;
 }
 
