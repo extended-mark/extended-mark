@@ -79,6 +79,16 @@ test("a bar shows its name and its amount, and takes any number", async () => {
   await page.close();
 });
 
+test("a badge keeps its word beside its symbol, on one line", async () => {
+  const page = await at(320, `import blocks;\n\n@@@\n@badge(value = "Paid", icon = glyph.CHECK, tone = color.OK);\n@badge(value = "Draft");\n`);
+  const [icon] = await boxes(page, ".xtmd-icon");
+  const words = await boxes(page, ".xtmd-label");
+  assert.equal(words.length, 2);
+  assert.ok(words[0].x >= icon.x + icon.w && Math.abs(words[0].y + words[0].h / 2 - icon.y - icon.h / 2) <= 2, JSON.stringify({ icon, words }));
+  assert.match(await xtmd(page, "markdown"), /Paid[\s\S]*Draft/);
+  await page.close();
+});
+
 test("no page says anything about spacing, sizes or the width it is read at", () => {
   assert.ok(pages.length >= 5);
   for (const name of pages) {

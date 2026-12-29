@@ -43,6 +43,7 @@ don't use `row`, `column` or `grid`.**
 | `tiles` | Key numbers | `tile(label, value, change, note, tone)` |
 | `items(divided)` | Rows of the same kind | `entry`s, each with `body` and `end` |
 | `bar(label, value, max, shown, tone)` | How much of something: its name, a bar, and the amount in words (`shown`) | |
+| `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
 | `actions` | Buttons that belong together | children |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
@@ -66,7 +67,7 @@ import blocks;
                             @label(value = "Every evening", size = text_size.SMALL, tone = color.MUTED);
                         }
                         @slot end {
-                            @label(value = "Kim", tone = color.MUTED);
+                            @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
                         }
                     }
                 }
@@ -84,8 +85,11 @@ import blocks;
 What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@press(label, click, tone, disabled)`,
  `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`, `@code(src, lang)`, and Markdown.
 
-- An icon's `label` is read aloud and never drawn. Put a `@label` beside the icon, in a `@frame(direction = direction.ACROSS)`.
-- One button of a group is the main one: `tone = color.ACCENT`. Leave the others plain.
+- A symbol alone is a riddle: say a state with `@badge`, which has its word. An icon's own `label` is never drawn.
+- Give `tone = color.ACCENT` to the one button a page is about. Answers to choose from, and buttons that come back in every
+  row, stay plain.
+- Buttons go under what they are about, in `@actions`. `section_with_buttons` is for small extras such as "Refresh".
+- `divided` is for rows of text. Rows that are buttons or boxes to tick need no lines.
 - Only say what was asked for. `note` is optional: leave it out sooner than make something up.
 
 ## A page that does something
