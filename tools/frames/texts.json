@@ -1,0 +1,1202 @@
+[
+ {
+  "text": "aaaaaaaaaa",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "aaaaaaaaaa",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "bbbbbbbbbb",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "bbbbbbbbbb",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "cccccccccc",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "cccccccccc",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "dddddddddd",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "dddddddddd",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "eeeeeeeeee",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "eeeeeeeeee",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "ffffffffff",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "ffffffffff",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "gggggggggg",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "gggggggggg",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "hhhhhhhhhh",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "hhhhhhhhhh",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "iiiiiiiiii",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "iiiiiiiiii",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "jjjjjjjjjj",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "jjjjjjjjjj",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "kkkkkkkkkk",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "kkkkkkkkkk",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "llllllllll",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "llllllllll",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "mmmmmmmmmm",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "mmmmmmmmmm",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "nnnnnnnnnn",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "nnnnnnnnnn",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "oooooooooo",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "oooooooooo",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "pppppppppp",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "pppppppppp",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "qqqqqqqqqq",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "qqqqqqqqqq",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "rrrrrrrrrr",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "rrrrrrrrrr",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "ssssssssss",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "ssssssssss",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "tttttttttt",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "tttttttttt",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "uuuuuuuuuu",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "uuuuuuuuuu",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "vvvvvvvvvv",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "vvvvvvvvvv",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "wwwwwwwwww",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "wwwwwwwwww",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "xxxxxxxxxx",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "xxxxxxxxxx",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "yyyyyyyyyy",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "yyyyyyyyyy",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "zzzzzzzzzz",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "zzzzzzzzzz",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "AAAAAAAAAA",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "AAAAAAAAAA",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "BBBBBBBBBB",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "BBBBBBBBBB",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "CCCCCCCCCC",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "CCCCCCCCCC",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "DDDDDDDDDD",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "DDDDDDDDDD",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "EEEEEEEEEE",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "EEEEEEEEEE",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "FFFFFFFFFF",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "FFFFFFFFFF",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "GGGGGGGGGG",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "GGGGGGGGGG",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "HHHHHHHHHH",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "HHHHHHHHHH",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "IIIIIIIIII",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "IIIIIIIIII",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "JJJJJJJJJJ",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "JJJJJJJJJJ",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "KKKKKKKKKK",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "KKKKKKKKKK",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "LLLLLLLLLL",
+  "bold": false,
+  "widest": 6.5
+ },
+ {
+  "text": "LLLLLLLLLL",
+  "bold": true,
+  "widest": 7.28
+ },
+ {
+  "text": "MMMMMMMMMM",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "MMMMMMMMMM",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "NNNNNNNNNN",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "NNNNNNNNNN",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "OOOOOOOOOO",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "OOOOOOOOOO",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "PPPPPPPPPP",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "PPPPPPPPPP",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "QQQQQQQQQQ",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "QQQQQQQQQQ",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "RRRRRRRRRR",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "RRRRRRRRRR",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "SSSSSSSSSS",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "SSSSSSSSSS",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "TTTTTTTTTT",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "TTTTTTTTTT",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "UUUUUUUUUU",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "UUUUUUUUUU",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "VVVVVVVVVV",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "VVVVVVVVVV",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "WWWWWWWWWW",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "WWWWWWWWWW",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "XXXXXXXXXX",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "XXXXXXXXXX",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "YYYYYYYYYY",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "YYYYYYYYYY",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "ZZZZZZZZZZ",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "ZZZZZZZZZZ",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "0000000000",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "0000000000",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "1111111111",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "1111111111",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "2222222222",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "2222222222",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "3333333333",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "3333333333",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "4444444444",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "4444444444",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "5555555555",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "5555555555",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "6666666666",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "6666666666",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "7777777777",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "7777777777",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "8888888888",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "8888888888",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "9999999999",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "9999999999",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "..........",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "..........",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": ",,,,,,,,,,",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": ",,,,,,,,,,",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "::::::::::",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "::::::::::",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": ";;;;;;;;;;",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": ";;;;;;;;;;",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "!!!!!!!!!!",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "!!!!!!!!!!",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "??????????",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "??????????",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "''''''''''",
+  "bold": false,
+  "widest": 4.1
+ },
+ {
+  "text": "''''''''''",
+  "bold": true,
+  "widest": 4.592
+ },
+ {
+  "text": "\"\"\"\"\"\"\"\"\"\"",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "\"\"\"\"\"\"\"\"\"\"",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "((((((((((",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "((((((((((",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "))))))))))",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "))))))))))",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "[[[[[[[[[[",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "[[[[[[[[[[",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "]]]]]]]]]]",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "]]]]]]]]]]",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "//////////",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "//////////",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "\\\\\\\\\\\\\\\\\\\\",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "\\\\\\\\\\\\\\\\\\\\",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "----------",
+  "bold": false,
+  "widest": 4.6
+ },
+ {
+  "text": "----------",
+  "bold": true,
+  "widest": 5.152
+ },
+ {
+  "text": "++++++++++",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "++++++++++",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "==========",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "==========",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "<<<<<<<<<<",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "<<<<<<<<<<",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": ">>>>>>>>>>",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": ">>>>>>>>>>",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "**********",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "**********",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "__________",
+  "bold": false,
+  "widest": 7
+ },
+ {
+  "text": "__________",
+  "bold": true,
+  "widest": 7.84
+ },
+ {
+  "text": "%%%%%%%%%%",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "%%%%%%%%%%",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "@@@@@@@@@@",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "@@@@@@@@@@",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "&&&&&&&&&&",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "&&&&&&&&&&",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "##########",
+  "bold": false,
+  "widest": 8.6
+ },
+ {
+  "text": "##########",
+  "bold": true,
+  "widest": 9.632
+ },
+ {
+  "text": "$$$$$$$$$$",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "$$$$$$$$$$",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "€€€€€€€€€€",
+  "bold": false,
+  "widest": 7.8
+ },
+ {
+  "text": "€€€€€€€€€€",
+  "bold": true,
+  "widest": 8.736
+ },
+ {
+  "text": "ääääääääää",
+  "bold": false,
+  "widest": 9.5
+ },
+ {
+  "text": "ääääääääää",
+  "bold": true,
+  "widest": 10.64
+ },
+ {
+  "text": "éééééééééé",
+  "bold": false,
+  "widest": 9.5
+ },
+ {
+  "text": "éééééééééé",
+  "bold": true,
+  "widest": 10.64
+ },
+ {
+  "text": "ßßßßßßßßßß",
+  "bold": false,
+  "widest": 9.5
+ },
+ {
+  "text": "ßßßßßßßßßß",
+  "bold": true,
+  "widest": 10.64
+ },
+ {
+  "text": "ññññññññññ",
+  "bold": false,
+  "widest": 9.5
+ },
+ {
+  "text": "ññññññññññ",
+  "bold": true,
+  "widest": 10.64
+ },
+ {
+  "text": "ØØØØØØØØØØ",
+  "bold": false,
+  "widest": 9.5
+ },
+ {
+  "text": "ØØØØØØØØØØ",
+  "bold": true,
+  "widest": 10.64
+ },
+ {
+  "text": "…………………………",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "…………………………",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "––––––––––",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "––––––––––",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "——————————",
+  "bold": false,
+  "widest": 11
+ },
+ {
+  "text": "——————————",
+  "bold": true,
+  "widest": 12.32
+ },
+ {
+  "text": "Tea",
+  "bold": false,
+  "widest": 2.1
+ },
+ {
+  "text": "Tea",
+  "bold": true,
+  "widest": 2.352
+ },
+ {
+  "text": "Total",
+  "bold": false,
+  "widest": 2.97
+ },
+ {
+  "text": "Total",
+  "bold": true,
+  "widest": 3.3264
+ },
+ {
+  "text": "Rate",
+  "bold": false,
+  "widest": 2.64
+ },
+ {
+  "text": "Rate",
+  "bold": true,
+  "widest": 2.9568
+ },
+ {
+  "text": "12",
+  "bold": false,
+  "widest": 1.56
+ },
+ {
+  "text": "12",
+  "bold": true,
+  "widest": 1.7472
+ },
+ {
+  "text": "3 of 8",
+  "bold": false,
+  "widest": 3.64
+ },
+ {
+  "text": "3 of 8",
+  "bold": true,
+  "widest": 4.0768
+ },
+ {
+  "text": "W",
+  "bold": false,
+  "widest": 1.1
+ },
+ {
+  "text": "W",
+  "bold": true,
+  "widest": 1.232
+ },
+ {
+  "text": "MMMM",
+  "bold": false,
+  "widest": 4.4
+ },
+ {
+  "text": "MMMM",
+  "bold": true,
+  "widest": 4.928
+ },
+ {
+  "text": "Overdue",
+  "bold": false,
+  "widest": 4.77
+ },
+ {
+  "text": "Overdue",
+  "bold": true,
+  "widest": 5.3424
+ },
+ {
+  "text": "1 215,00 €",
+  "bold": false,
+  "widest": 6.79
+ },
+ {
+  "text": "1 215,00 €",
+  "bold": true,
+  "widest": 7.6048
+ },
+ {
+  "text": "Remove",
+  "bold": false,
+  "widest": 4.63
+ },
+ {
+  "text": "Remove",
+  "bold": true,
+  "widest": 5.1856
+ },
+ {
+  "text": "Berlin",
+  "bold": false,
+  "widest": 3.46
+ },
+ {
+  "text": "Berlin",
+  "bold": true,
+  "widest": 3.8752
+ },
+ {
+  "text": "Save as a draft",
+  "bold": false,
+  "widest": 9.04
+ },
+ {
+  "text": "Save as a draft",
+  "bold": true,
+  "widest": 10.1248
+ },
+ {
+  "text": "Where it is delivered",
+  "bold": false,
+  "widest": 12.4
+ },
+ {
+  "text": "Where it is delivered",
+  "bold": true,
+  "widest": 13.888
+ },
+ {
+  "text": "Donaudampfschifffahrt",
+  "bold": false,
+  "widest": 13.43
+ },
+ {
+  "text": "Donaudampfschifffahrt",
+  "bold": true,
+  "widest": 15.0416
+ },
+ {
+  "text": "Two of the four suppliers haven't answered yet, and the order waits for them.",
+  "bold": false,
+  "widest": 46.74
+ },
+ {
+  "text": "Two of the four suppliers haven't answered yet, and the order waits for them.",
+  "bold": true,
+  "widest": 52.3488
+ },
+ {
+  "text": "Milk and 2 eggs",
+  "bold": false,
+  "widest": 9.58
+ },
+ {
+  "text": "Milk and 2 eggs",
+  "bold": true,
+  "widest": 10.7296
+ },
+ {
+  "text": "The delivery arrives on Thursday between nine and noon, unless it rains.",
+  "bold": false,
+  "widest": 43.42
+ },
+ {
+  "text": "The delivery arrives on Thursday between nine and noon, unless it rains.",
+  "bold": true,
+  "widest": 48.6304
+ },
+ {
+  "text": "доставка в четверг",
+  "bold": false,
+  "widest": 16.12
+ },
+ {
+  "text": "доставка в четверг",
+  "bold": true,
+  "widest": 18.0544
+ },
+ {
+  "text": "παράδοση",
+  "bold": false,
+  "widest": 7.6
+ },
+ {
+  "text": "παράδοση",
+  "bold": true,
+  "widest": 8.512
+ },
+ {
+  "text": "東京都渋谷区",
+  "bold": false,
+  "widest": 8.4
+ },
+ {
+  "text": "東京都渋谷区",
+  "bold": true,
+  "widest": 9.408
+ },
+ {
+  "text": "WWW",
+  "bold": false,
+  "widest": 3.3
+ },
+ {
+  "text": "WWW",
+  "bold": true,
+  "widest": 3.696
+ },
+ {
+  "text": "illicit",
+  "bold": false,
+  "widest": 3.16
+ },
+ {
+  "text": "illicit",
+  "bold": true,
+  "widest": 3.5392
+ },
+ {
+  "text": "10:45–11:30",
+  "bold": false,
+  "widest": 8.16
+ },
+ {
+  "text": "10:45–11:30",
+  "bold": true,
+  "widest": 9.1392
+ }
+]

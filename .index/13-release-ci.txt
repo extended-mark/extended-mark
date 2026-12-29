@@ -15,6 +15,7 @@ tools/migrate/
                       run in turn, stopping at exit 3; test/test_chain.py (stand-in releases)
 tools/llm/check.mjs   holds CLAUDE.md, .index/ and .knowledge/ to the repository; test/
 tools/score/          how well an agent writes xtmd: requests.json, score.mjs, results/; README.md
+tools/frames/         the trial of FRAMES.md's check, held against Chromium: check.mjs, run.mjs; README.md
 tools/cli-usability/  harness.py, the command tried as a person would
 
 .github/workflows/ci.yml        tests, once for each tree; the release dry run
