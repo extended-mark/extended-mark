@@ -12,6 +12,7 @@ import { broken } from "./layout.mjs";
 const pack = join(repo, "examples/blocks");
 const pages = readdirSync(join(pack, "pages")).filter((f) => f.endsWith(".xtmd"));
 const source = (name) => readFileSync(join(pack, "pages", name), "utf8");
+const SPACING = /\b(gap|pad)\s*=|\b(space|size)\.[A-Z]+|page\.width|@(row|column|grid|cell|stack|flex|sizing|grow|shrink|basis|min_size|max_size|aspect)\b/g;
 const WIDTHS = [320, 360, 480, 600, 768, 1024, 1280];
 
 let browser;
@@ -41,10 +42,35 @@ test("the pack compiles, and it and its pages are in the canonical layout", () =
   execFileSync(bin, ["fmt", "--check", pack], { stdio: "pipe" });
 });
 
+test("every page in GUIDE.md compiles, and says nothing about spacing", async () => {
+  const guide = readFileSync(join(pack, "GUIDE.md"), "utf8");
+  const written = [...guide.matchAll(/^```xtmd\n([\s\S]*?)^```$/gm)].map((m) => m[1]);
+  assert.ok(written.length >= 4);
+  for (const text of written) {
+    assert.equal(text.match(SPACING), null);
+    for (const width of [320, 1280]) {
+      const page = await at(width, text);
+      assert.deepEqual([await broken(page), page.errors], [[], []], `${text.slice(0, 80)} at ${width}`);
+      await page.close();
+    }
+  }
+});
+
+test("cards are equally wide and high on a line, and one under another on a phone", async () => {
+  const text = `import blocks;\n\n@@@\n@cards {\n    @for (n in ["One", "Two words that go on for a while, so that this one is higher than the others are", "Three"]) {\n        @card {\n            @label(value = n);\n        }\n    }\n}\n`;
+  for (const [width, lines] of [[1280, 1], [320, 3]]) {
+    const page = await at(width, text);
+    const b = await boxes(page, ".xtmd-sizing > *");
+    assert.deepEqual([b.length, new Set(b.map((c) => c.y)).size, new Set(b.map((c) => c.w)).size], [3, lines, 1], JSON.stringify(b));
+    if (lines === 1) assert.equal(new Set(b.map((c) => c.h)).size, 1, JSON.stringify(b));
+    await page.close();
+  }
+});
+
 test("no page says anything about spacing, sizes or the width it is read at", () => {
   assert.ok(pages.length >= 5);
   for (const name of pages) {
-    const said = source(name).match(/\b(gap|pad)\s*=|\b(space|size)\.[A-Z]+|page\.width|@(row|column|grid|cell|stack|flex|sizing|grow|shrink|basis|min_size|max_size|aspect)\b/g);
+    const said = source(name).match(SPACING);
     assert.equal(said, null, `${name} says ${said}`);
   }
 });

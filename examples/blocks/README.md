@@ -26,6 +26,7 @@ import blocks;
 | `empty` | What stands where there is nothing yet |
 | `parts` | The parts of a page, with a page's room between them |
 | `card` | A surface with an edge around one group |
+| `cards` | Cards to compare, side by side and equally wide |
 | `frame` | Anything else that belongs together, across or down |
 
 A frame's `room` says where spare room goes: after its children, between them, or to the first one (a bar beside its

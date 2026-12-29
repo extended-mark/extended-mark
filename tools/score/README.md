@@ -6,9 +6,11 @@ change (a guide, an error's words, a new kind of layout) makes the language easi
 
 ```sh
 node tools/score/score.mjs prepare /tmp/run          # a folder for each request: the released docs, ./xtmd, request.md
+#   --blocks: with the blocks pack and examples/blocks/GUIDE.md; --held: the ten requests of held.json
 # start one fresh agent for each folder of /tmp/run/asked, with only this:
 #   Work only in the folder /tmp/run/asked/<id>. Read request.md there and do exactly what it says.
 node tools/score/score.mjs report /tmp/run 0.4.0-haiku   # results/0.4.0-haiku.json, and pictures in /tmp/run/seen
+node tools/score/score.mjs pair /tmp/run /tmp/other /tmp/pairs   # both pages of a request in one picture, unnamed
 ```
 
 `prepare` needs a release build of `xtmd`, or `XTMD`; `report` needs `renderers/dom` built, and Chromium.
@@ -20,6 +22,12 @@ node tools/score/score.mjs report /tmp/run 0.4.0-haiku   # results/0.4.0-haiku.j
 | `doesWhatWasAsked` | it also says what was asked, and does it when its buttons, fields and sliders are used |
 | `tidy` | it also has nothing that overlaps, sticks out, is squeezed or is cut off, at seven widths from 320 to 1280 |
 | `allRight` | all of these |
+
+`spacedByHand` counts the gaps, padding and widths the pages set. `tokensEach` is what an agent read and wrote for a
+page, beyond what it starts with, when `tokens.json` in the run's folder says so (`{"tiles": 21020, …}`).
+
+`held.json` has ten more requests. Leave them out while you change things, and run them once at the end: they show whether
+a change helps with more than the requests it was made with.
 
 `firstErrors` and `errors` say in how many pages each error came up, at the first version and at any.
 

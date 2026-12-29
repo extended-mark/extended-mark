@@ -13,7 +13,7 @@ package blocks;
 
 pack blocks@1 {
     uses core@2;
-    provides direction, align_to, room, narrow, frame, card, parts, section, tile, tiles, entry, items, form, actions, split, empty;
+    provides direction, align_to, room, narrow, frame, card, cards, parts, section, tile, tiles, entry, items, form, actions, split, empty;
 }
 
 //@about How wide a block's parts like to be before they go on a line of their own.
@@ -116,6 +116,27 @@ widget card(tone: opt<color> = opt.NONE) {
 
     markdown {
         \{body}
+    }
+}
+
+//@about Cards to compare, side by side and equally wide, with as many on a line as fit.
+widget cards() {
+    slot children: list<view>[1...];
+
+    view {
+        @flex(axis = axis.X, wrap = true, gap = space.L) {
+            for (c in children) {
+                @sizing(grow = 1, basis = size.SIDE) {
+                    @c;
+                }
+            }
+        }
+    }
+
+    markdown {
+        @for (c in children) {
+            \{c}
+        }
     }
 }
 

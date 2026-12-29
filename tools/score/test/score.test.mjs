@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brief, requests, sum, tries } from "../score.mjs";
+import { brief, held, left, requests, spaced, sum, tries } from "../score.mjs";
 
 test("every request has a name of its own, something to look for, and steps the score knows", () => {
-  assert.equal(new Set(requests.map((r) => r.id)).size, requests.length);
-  for (const r of requests) {
+  const all = [...requests, ...held];
+  assert.equal(new Set(all.map((r) => r.id)).size, all.length);
+  for (const r of all) {
     assert.ok((r.says?.length ?? 0) + (r.does?.length ?? 0) > 0, r.id);
     for (const w of Object.keys(r.has ?? {})) assert.ok(["button", "field", "slider"].includes(w), `${r.id}: ${w}`);
     for (const [verb, name] of r.does ?? []) {
@@ -35,4 +36,25 @@ test("the sum: first time, in the end, all right, the middle number of tries, an
   assert.deepEqual(s.firstErrors, { x: 3, y: 1 });
   assert.deepEqual(s.errors, { x: 3, y: 1, z: 1 });
   assert.equal(sum([]).triesToClean, null);
+});
+
+test("the brief sends to the guide only when there is one", () => {
+  assert.doesNotMatch(brief("x"), /GUIDE\.md|blocks/);
+  assert.match(brief("x", true), /Read GUIDE\.md first[\s\S]*the blocks pack/);
+});
+
+test("room and sizes set by hand are counted, and what a block is given is not", () => {
+  assert.equal(spaced('@row(gap = space.S, pad = space.M) {\n    @max_size(width = size.L) {\nlet n: int = page.width == width.NARROW ? 1 : 2;'), 4);
+  assert.equal(spaced('@tile(label = "Gap", value = "3");\n@frame(direction = direction.ACROSS) {'), 0);
+});
+
+test("in the pairs each run is on the left about as often as the other", () => {
+  const n = requests.filter((r) => left(r.id)).length;
+  assert.ok(n >= 10 && n <= 20, String(n));
+});
+
+test("the tokens are the mean of the pages that have them", () => {
+  const page = { cleanAt: 1, compiles: true, lacks: [], broken: [], firstCodes: [], codes: [], spaced: 2 };
+  const s = sum([{ ...page, tokens: 10 }, { ...page, tokens: 20 }, { ...page, tokens: null }]);
+  assert.deepEqual([s.tokensEach, s.spacedByHand], [15, 6]);
 });
