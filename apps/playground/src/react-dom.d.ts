@@ -6,9 +6,9 @@ declare module "react-dom/client" {
     unmount(): void;
   }
   export function createRoot(container: Element): Root;
-  export function hydrateRoot(container: Element, node: ReactNode): Root;
+  export function hydrateRoot(container: Element, node: ReactNode, options?: { identifierPrefix?: string }): Root;
 }
 declare module "react-dom/server" {
   import type { ReactNode } from "react";
-  export function renderToString(node: ReactNode): string;
+  export function renderToString(node: ReactNode, options?: { identifierPrefix?: string }): string;
 }
