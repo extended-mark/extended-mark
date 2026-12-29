@@ -46,3 +46,15 @@ Six came in a code fence, which is taken off first, as a chat has to: left on, a
 compiles and shows nothing. Of the unfinished pages closed as Home's answer is (`apps/playground/src/stream.ts`),
 885 of 1,091 compiled, a page a median of 15 times before it was whole; one that doesn't leaves the page before it. Of
 the 60 pages the requests ended in, 59 are all right: `results/0.4.0-study-pad-1-streamed*.json`.
+
+## An agent with tools
+
+`agent.mjs` gives each request to [pi](https://pi.dev), a coding agent, with its read, bash, edit and write, the guide in its
+system prompt, and `./xtmd` to check with. `score.mjs report` then reads the folder like any other run. `--prompt` prints
+the system prompt as it reaches the model, and needs no key. The runner stands between the agents and the model and holds
+the key: an agent has a shell, and its environment has nothing in it but a path and an empty home.
+
+```sh
+npm install --ignore-scripts @earendil-works/pi-coding-agent   # in a folder outside this repository
+KEY=… PI=<that folder>/node_modules/.bin/pi node tools/score/agent.mjs https://host/v1 <model> /tmp/run
+```
