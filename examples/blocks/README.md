@@ -21,7 +21,8 @@ import blocks;
 | `bar` | How much of something: its name, a bar and the amount in words |
 | `badge` | A state in a word, with its symbol and colour |
 | `tiles`, `tile` | Key numbers, side by side and equally wide |
-| `items`, `entry` | Rows of the same kind, each with something at its end |
+| `items`, `entry` | Rows of the same kind with an edge around them, each with something at its end |
+| `fold` | A line that opens and closes what is under it |
 | `form` | Fields, and the buttons that send them |
 | `actions` | A group of buttons |
 | `split` | A main part with a side part beside it, or under it |

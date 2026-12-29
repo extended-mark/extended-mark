@@ -37,19 +37,22 @@ don't use `row`, `column` or `grid`.**
 | `parts` | Stands around everything after the first paragraph, on any page with two blocks or more | children |
 | `section(title, note)` | A titled part | children |
 | `section_with_buttons(title, note)` | The same with buttons beside the title | `buttons`, `body` |
-| `split` | A main part with a side part beside it | `main`, `side` |
+| `split(side_first)` | A main part with a side part beside it. On a phone the main part is on top, or the side part with `side_first = true` | `main`, `side` |
 | `card(tone)` | One group with an edge around it | children |
 | `cards` | Cards to compare, side by side and equally wide | `card`s |
 | `tiles` | Key numbers | `tile(label, value, change, note, tone)` |
-| `items(divided)` | Rows of the same kind | `entry`s, each with `body` and `end` |
-| `bar(label, value, max, shown, tone)` | How much of something: its name, a bar, and the amount in words (`shown`) | |
+| `items(plain)` | Rows of the same kind, with an edge around them; `plain = true` inside a card | `entry`s, or anything else |
+| `entry(title, note)` | One row: what it is, and a small line under it | what stands at its end: a badge, an amount, a button |
+| `bar(label, value, max, shown, tone)` | How much of something: its name, a bar, and the amount in words (`shown`) | what stands at the end of its line, if anything |
+| `fold(title)` | A line that opens and closes what is under it, such as a question and its answer | children |
 | `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
 | `actions` | Buttons that belong together | children |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
 | `frame(direction, align, room, narrow)` | Anything else, `direction.ACROSS` or `DOWN` | children |
 
-A block with one part takes it straight in its braces. One with several takes `@slot name { … }` for each.
+A block with one part takes it straight in its braces, and a block with nothing in it ends with `;`. One with several parts
+takes `@slot name { … }` for each: only `split`, `form` and `section_with_buttons` do.
 
 ```xtmd
 import blocks;
@@ -60,16 +63,11 @@ import blocks;
     @split {
         @slot main {
             @section(title = "This week", note = "Two jobs") {
-                @items(divided = true) {
-                    @entry {
-                        @slot body {
-                            @label(value = "Water the beans", weight = weight.MEDIUM);
-                            @label(value = "Every evening", size = text_size.SMALL, tone = color.MUTED);
-                        }
-                        @slot end {
-                            @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
-                        }
+                @items {
+                    @entry(title = "Water the beans", note = "Every evening") {
+                        @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
                     }
+                    @entry(title = "Pick the peas");
                 }
             }
         }
@@ -89,7 +87,9 @@ What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, lab
 - Give `tone = color.ACCENT` to the one button a page is about. Answers to choose from, and buttons that come back in every
   row, stay plain.
 - Buttons go under what they are about, in `@actions`. `section_with_buttons` is for small extras such as "Refresh".
-- `divided` is for rows of text. Rows that are buttons or boxes to tick need no lines.
+- What belongs to one thing stands in its row: a vote button in its `bar`, a remove button in its `entry`.
+- Show each thing once: not in tiles and again in rows, and no section titled as the page is.
+- Say how far along somebody is with a bar: `@bar(label = "Step 1 of 3", value = 1, max = 3);`.
 - Only say what was asked for. `note` is optional: leave it out sooner than make something up.
 
 ## A page that does something
@@ -122,13 +122,9 @@ fn watered(): number {
 @items {
     @mut for (item in $state.plants) {
         @if (mut p: plant = item) {
-            @entry {
-                @slot body {
-                    @press(label = p.name, kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
-                }
-                @slot end {
-                    @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
-                }
+            @frame(direction = direction.ACROSS, align = align_to.CENTER, room = room.FIRST) {
+                @press(label = p.name, kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
+                @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
             }
         }
     }
@@ -154,8 +150,8 @@ fn watered(): number {
 }
 ```
 
-- `press_kind`: `BUTTON` (what you get), `CHECK` and `SWITCH` for on or off, `TAB` for one of several views, `OPTION` for one
-  of several answers. The last four take `selected`.
+- `press_kind`: `BUTTON` (what you get). `CHECK` for a box to tick in a list, `SWITCH` for a setting, `TAB` for one of several
+  views. `OPTION` for a button that stays chosen: an answer, a size, a seat. The last four take `selected`. `press` has no icon.
 - To tick or change a list's items, walk it with `@mut for` as above. To only show it: `@for (p in $state.plants) {`.
 - `- [ ]` in Markdown can't be ticked by the reader. Use `CHECK`.
 - `$state` can be read and changed in functions and buttons. Nothing changes while the page is drawn.

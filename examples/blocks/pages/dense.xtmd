@@ -31,17 +31,11 @@ let runs: list<run> = [
         @slot main {
             @section_with_buttons(title = "Last runs", note = "Newest first") {
                 @slot body {
-                    @items(divided = true) {
+                    @items {
                         @for (r in runs) {
-                            @entry {
-                                @slot body {
-                                    @label(value = r.name, weight = weight.MEDIUM);
-                                    @label(value = r.branch, size = text_size.SMALL, tone = color.MUTED);
-                                }
-                                @slot end {
-                                    @label(value = r.took, size = text_size.SMALL, tone = color.MUTED);
-                                    @icon(name = r.passed ? glyph.CHECK : glyph.CROSS, tone = r.passed ? color.OK : color.BAD, label = r.passed ? "Passed" : "Failed");
-                                }
+                            @entry(title = r.name, note = r.branch) {
+                                @label(value = r.took, size = text_size.SMALL, tone = color.MUTED);
+                                @badge(value = r.passed ? "Passed" : "Failed", icon = r.passed ? glyph.CHECK : glyph.CROSS, tone = r.passed ? color.OK : color.BAD);
                             }
                         }
                     }

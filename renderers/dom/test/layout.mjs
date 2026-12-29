@@ -26,9 +26,10 @@ export function broken(page) {
       }
       if (el.matches(".xtmd-label, .xtmd-press, .xtmd-field, p")) {
         if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.push(`${name(el)} is cut off or runs over`);
-        // narrower than its longest word would be, or than about six letters: squeezed
+        // a column a few letters wide, its text broken over lines: squeezed. Short text on one line is only short
         const letters = el.textContent.trim().length;
-        if (letters >= 6 && b.width < 40) out.push(`${name(el)} is squeezed to ${Math.round(b.width)}`);
+        const line = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+        if (letters >= 6 && b.width < 40 && b.height > line * 1.5) out.push(`${name(el)} is squeezed to ${Math.round(b.width)}`);
       }
     }
     return [...new Set(out)];

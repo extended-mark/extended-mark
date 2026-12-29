@@ -21,3 +21,4 @@ examples/pack-migration    a pack's version 2 and the document it moves
 
 brand/               logo and icons; render.mjs makes the files from the SVGs
 devbench/takes/      scripts of recorded demos
+devbench/lathe/      build recipes: blocks.yaml builds the npm packages and tests the blocks

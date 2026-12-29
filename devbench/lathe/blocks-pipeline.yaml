@@ -1,0 +1,15 @@
+steps:
+  - name: build
+    image: node:22-bookworm
+    commands:
+      # pages are built with the released compiler: what is tested here is what draws them
+      - mkdir -p compiler/target/release
+      - XTMD_VERSION=$(cat VERSION) XTMD_INSTALL_DIR=$PWD/compiler/target/release sh install.sh
+      - for d in runtime/typescript widgets/web renderers/dom; do (cd $d && npm pkg delete devDependencies.extended-mark && npm install --no-audit --no-fund >/dev/null && npm run build) || exit 1; done
+      - tar czf packages.tgz runtime/typescript/dist widgets/web/dist renderers/dom/dist
+      - cd runtime/typescript && node --test test/cases.test.mjs test/page.test.mjs test/memo.test.mjs test/host.test.mjs
+  - name: tests
+    image: node:22-bookworm
+    commands:
+      - sh devbench/lathe/chromium.sh
+      - . ./.apt/env && cd renderers/dom && node --test --test-reporter=spec test/blocks.test.mjs test/widgets.test.mjs test/interact.test.mjs test/plane.test.mjs

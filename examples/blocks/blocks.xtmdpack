@@ -13,7 +13,7 @@ package blocks;
 
 pack blocks@1 {
     uses core@2;
-    provides direction, align_to, room, narrow, frame, card, cards, parts, section, section_with_buttons, bar, badge, tile, tiles, entry, items, form, actions, split, empty;
+    provides direction, align_to, room, narrow, frame, card, cards, parts, section, section_with_buttons, bar, badge, tile, tiles, entry, items, fold, form, actions, split, empty;
 }
 
 //@about How wide a block's parts like to be before they go on a line of their own.
@@ -21,6 +21,7 @@ tokens blocks {
     size.ROW = 96;
     size.TILE = 128;
     size.SIDE = 200;
+    size.FORM = 480;
 }
 
 //@about Which way a frame's children go.
@@ -109,7 +110,7 @@ widget card(tone: opt<color> = opt.NONE) {
     slot body: view;
 
     view {
-        @flex(gap = space.L, pad = space.L, stroke = tone.or(color.LINE), radius = radius.CARD) {
+        @flex(gap = space.M, pad = space.L, stroke = tone.or(color.LINE), radius = radius.CARD) {
             @body;
         }
     }
@@ -157,7 +158,7 @@ widget parts() {
 
 //@about A part of a page: its title and its content.
 //@param note a sentence under the title
-widget section(title: text[1...], note: text = "") {
+widget section(title: text, note: text = "") {
     slot children: view;
 
     view {
@@ -187,7 +188,7 @@ widget section(title: text[1...], note: text = "") {
 
 //@about A section whose title has buttons at the end of its line.
 //@param note a sentence under the title
-widget section_with_buttons(title: text[1...], note: text = "") {
+widget section_with_buttons(title: text, note: text = "") {
     slot buttons: view;
     slot body: view;
 
@@ -227,15 +228,20 @@ widget section_with_buttons(title: text[1...], note: text = "") {
 //@param value how much there is, of max; what is outside is drawn as the nearest end
 //@param shown the amount in words: "4 votes", "80%"
 widget bar(label: text, value: number, max: number = 100, shown: text = "", tone: opt<color> = opt.NONE) {
+    slot children: opt<view>; // what stands at the end of its line: a badge, a button
+
     view {
         let most: number = max.max(0.001);
         @flex(gap = space.S) {
-            @flex(axis = axis.X, wrap = true, align = align.BASELINE, gap = space.M) {
+            @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
                 @sizing(grow = 1, basis = size.ROW) {
                     @label(value = label);
                 }
                 if (shown != "") {
                     @label(value = shown, size = text_size.SMALL, tone = color.MUTED);
+                }
+                if (let e: view = children) {
+                    @e;
                 }
             }
             @meter(value = (value / most * 100).clamp(0, 100), label = label, tone = tone);
@@ -243,7 +249,15 @@ widget bar(label: text, value: number, max: number = 100, shown: text = "", tone
     }
 
     markdown {
-        - \{label}: \{shown == "" ? "\{value} of \{max}" : shown}
+        @bullets {
+            @item {
+                \{label}: \{shown == "" ? "\{value} of \{max}" : shown}
+
+                @if (let e: view = children) {
+                    \{e}
+                }
+            }
+        }
     }
 }
 
@@ -252,9 +266,9 @@ widget badge(value: text, icon: opt<glyph> = opt.NONE, tone: color = color.MUTED
     view {
         @flex(axis = axis.X, align = align.CENTER, gap = space.S) {
             if (let i: glyph = icon) {
-                @icon(name = i, tone = tone, size = text_size.SMALL);
+                @icon(name = i, tone = tone);
             }
-            @label(value = value, size = text_size.SMALL, weight = weight.MEDIUM, tone = tone);
+            @label(value = value, weight = weight.MEDIUM, tone = tone);
         }
     }
 
@@ -319,19 +333,22 @@ widget tiles() {
     }
 }
 
-//@about One row of items: its content, and what stands at its end.
-widget entry() {
-    slot body: view;
-    slot end: opt<view>;
+//@about One row of items: what it is, and what stands at its end.
+//@param note a line under the title
+widget entry(title: text, note: text = "") {
+    slot children: opt<view>; // what stands at its end: a badge, an amount, a button
 
     view {
         @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
             @sizing(grow = 1, basis = size.ROW) {
                 @flex(gap = space.XS) {
-                    @body;
+                    @label(value = title, weight = weight.MEDIUM);
+                    if (note != "") {
+                        @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                    }
                 }
             }
-            if (let e: view = end) {
+            if (let e: view = children) {
                 @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
                     @e;
                 }
@@ -342,9 +359,13 @@ widget entry() {
     markdown {
         @bullets {
             @item {
-                \{body}
+                \{title}
 
-                @if (let e: view = end) {
+                @if (note != "") {
+                    \{note}
+                }
+
+                @if (let e: view = children) {
                     \{e}
                 }
             }
@@ -352,20 +373,18 @@ widget entry() {
     }
 }
 
-//@about Rows of the same kind, one under another.
-//@param divided a line between the rows
-widget items(divided: bool = false) {
-    slot children: list<entry>;
+//@about Rows of the same kind, one under another, with a line between them.
+//@param plain no edge around them, as in a card, which has one
+widget items(plain: bool = false) {
+    slot children: list<view>;
 
     view {
-        @flex(gap = divided ? space.M : space.S) {
-            for (k, e in children) {
-                if (divided && k > 0) {
-                    @flex(gap = space.M) {
+        if (children.len() > 0) {
+            @flex(gap = space.M, pad = plain ? opt.NONE : space.L, stroke = plain ? opt.NONE : color.LINE, radius = radius.CARD) {
+                for (k, e in children) {
+                    if (k > 0) {
                         @divider;
-                        @e;
                     }
-                } else {
                     @e;
                 }
             }
@@ -376,6 +395,30 @@ widget items(divided: bool = false) {
         @for (e in children) {
             \{e}
         }
+    }
+}
+
+//@about A line that opens and closes what is under it: a question and its answer.
+widget fold(title: text) {
+    slot children: view;
+    mut open: bool = false;
+
+    view {
+        @flex(align = align.START, gap = space.M) {
+            @press(label = title, kind = press_kind.PLAIN, selected = open, click = fn() { open = !open; }) {
+                @icon(name = open ? glyph.MINUS : glyph.PLUS, tone = color.MUTED);
+                @label(value = title, weight = weight.MEDIUM);
+            }
+            if (open) {
+                @children;
+            }
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        \{children}
     }
 }
 
@@ -400,11 +443,13 @@ widget form() {
     slot buttons: opt<view>;
 
     view {
-        @flex(gap = space.L) {
-            @fields;
-            if (let a: view = buttons) {
-                @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
-                    @a;
+        @sizing(max_width = size.FORM) {
+            @flex(gap = space.L) {
+                @fields;
+                if (let a: view = buttons) {
+                    @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
+                        @a;
+                    }
                 }
             }
         }
@@ -416,34 +461,50 @@ widget form() {
 }
 
 //@about A main part with a side part beside it, or under it where there is no room.
-widget split() {
+//@param side_first the side part comes before the main one, and above it where there is no room
+widget split(side_first: bool = false) {
     slot main: view;
     slot side: view;
 
     view {
         @flex(axis = axis.X, wrap = true, gap = space.XL) {
+            if (side_first) {
+                @sizing(grow = 1, basis = size.SIDE) {
+                    @flex(gap = space.XL) {
+                        @side;
+                    }
+                }
+            }
             @sizing(grow = 2, basis = size.M) {
                 @flex(gap = space.XL) {
                     @main;
                 }
             }
-            @sizing(grow = 1, basis = size.SIDE) {
-                @flex(gap = space.XL) {
-                    @side;
+            if (!side_first) {
+                @sizing(grow = 1, basis = size.SIDE) {
+                    @flex(gap = space.XL) {
+                        @side;
+                    }
                 }
             }
         }
     }
 
     markdown {
+        @if (side_first) {
+            \{side}
+        }
+
         \{main}
 
-        \{side}
+        @if (!side_first) {
+            \{side}
+        }
     }
 }
 
 //@about What stands where there is nothing yet: a symbol, a sentence, and what to do about it.
-widget empty(title: text[1...], note: text = "", icon: glyph = glyph.INFO) {
+widget empty(title: text, note: text = "", icon: glyph = glyph.INFO) {
     slot buttons: opt<view>;
 
     view {

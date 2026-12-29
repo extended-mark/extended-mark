@@ -35,7 +35,7 @@ THE TREE
   notes/                  release notes, a file a version
   tools/                  release, llm (checks these notes), cli-usability, score
   brand/                  logo and icons
-  devbench/               video takes, recorded for demos
+  devbench/               video takes, recorded for demos; build recipes (lathe/)
   .github/                workflows, rulesets, pre-commit: the checks before a commit
   VERSION                 the release's version; tools/release/bump.mjs raises it everywhere
   README.md, CLAUDE.md    for people, for agents

@@ -40,17 +40,11 @@ fn total(): number {
             @if ($state.basket.len() == 0) {
                 @empty(title = "The basket is empty", icon = glyph.CART);
             } else {
-                @items(divided = true) {
+                @items {
                     @mut for (i in $state.basket) {
                         @if (let x: item_info = i) {
-                            @entry {
-                                @slot body {
-                                    @label(value = x.name, weight = weight.MEDIUM);
-                                    @label(value = "\{x.price} €", size = text_size.SMALL, tone = color.MUTED);
-                                }
-                                @slot end {
-                                    @press(label = "Remove \{x.name}", click = fn() { $state.basket.remove(x); });
-                                }
+                            @entry(title = x.name, note = "\{x.price} €") {
+                                @press(label = "Remove \{x.name}", click = fn() { $state.basket.remove(x); });
                             }
                         }
                     }

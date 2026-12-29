@@ -1,0 +1,12 @@
+# The blocks pack's tests in Chromium, and the npm packages they are run with, built:
+#   devbench hangar run --manifest blocks.yaml --wait, then devbench hangar fetch <job>
+version: 1
+pipeline: blocks-pipeline.yaml
+on: manual
+limits:
+  memory_mb: 8192
+  run_timeout_seconds: 1800
+outputs:
+  - name: packages
+    paths: [packages.tgz]
+    on: [success, failure]

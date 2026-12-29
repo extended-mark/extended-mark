@@ -89,6 +89,58 @@ test("a badge keeps its word beside its symbol, on one line", async () => {
   await page.close();
 });
 
+test("what is typed in a row of items, in a frame and in cards is kept", async () => {
+  const page = await at(360, `import blocks;\n\n$state {\n    a: text = "Mia";\n    b: text = "";\n    c: text = "";\n}\n@@@\n@items {\n    @field(value = $state.a, label = "Row");\n}\n\n@frame {\n    @field(value = $state.b, label = "Frame");\n}\n\n@cards {\n    @field(value = $state.c, label = "Cards");\n}\n`);
+  assert.equal(await page.getByLabel("Row").first().inputValue(), "Mia");
+  for (const [label, name] of [["Row", "a"], ["Frame", "b"], ["Cards", "c"]]) {
+    await page.getByLabel(label).first().fill(`in ${label}`);
+    assert.deepEqual((await xtmd(page, "state"))[name], { text: `in ${label}` });
+  }
+  await page.close();
+});
+
+test("rows have an edge around them and a line between them, no edge when they are plain, and nothing when there are none", async () => {
+  const rows = (given, n) => `@items${given} {\n    @for (i in 0..${n}) {\n        @if (i > 0) {\n            @entry(title = "Row \\{i}", note = "Note");\n        }\n    }\n}\n`;
+  for (const [given, n, edges, lines] of [["", 3, 1, 2], ["(plain = true)", 3, 0, 2], ["", 0, 0, 0]]) {
+    const page = await at(600, `import blocks;\n\n@@@\n${rows(given, n)}`);
+    const drawn = await page.locator(".xtmd-root .xtmd-flex").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).borderTopWidth) > 0).length);
+    assert.deepEqual([drawn, await page.locator(".xtmd-root hr, .xtmd-root .xtmd-divider").count()], [edges, lines], `${given} ${n}`);
+    await page.close();
+  }
+});
+
+test("a fold opens and closes what is under it, and its Markdown has it either way", async () => {
+  const page = await at(360, `import blocks;\n\n@@@\n@items {\n    @fold(title = "Is there a trial?") {\n        Yes, for two weeks.\n    }\n}\n`);
+  const answer = page.getByText("Yes, for two weeks.");
+  const press = page.getByRole("button", { name: "Is there a trial?" });
+  assert.equal(await answer.count(), 0);
+  assert.match(await xtmd(page, "markdown"), /trial\?\*\*[\s\S]*Yes, for two weeks/);
+  await press.click();
+  assert.ok(await answer.isVisible());
+  assert.deepEqual(await broken(page), []);
+  await press.click();
+  assert.equal(await answer.count(), 0);
+  await page.close();
+});
+
+test("what stands in a bar goes on its line, and every bar is as long as the others", async () => {
+  const page = await at(360, `import blocks;\n\n@@@\n@bar(label = "Docs", value = 10, shown = "10%") {\n    @badge(value = "At risk", tone = color.BAD);\n}\n@bar(label = "App", value = 45, shown = "45%");\n`);
+  const b = await boxes(page, ".xtmd-root [role=group]");
+  assert.deepEqual([b.length, new Set(b.map((x) => x.w)).size], [2, 1], JSON.stringify(b));
+  const badge = await page.getByText("At risk").boundingBox();
+  assert.ok(badge.y < b[0].y, JSON.stringify({ badge, b }));
+  assert.match(await xtmd(page, "markdown"), /Docs: 10%[\s\S]*At risk/);
+  await page.close();
+});
+
+test("the check sees text squeezed into a column, and leaves short text alone", async () => {
+  const page = await at(320, `@label(value = "5 left", size = text_size.SMALL);\n`);
+  assert.deepEqual(await broken(page), []);
+  await page.addStyleTag({ content: ".xtmd-label { width: 20px; overflow-wrap: anywhere; }" });
+  assert.ok((await broken(page)).some((x) => /squeezed/.test(x)));
+  await page.close();
+});
+
 test("no page says anything about spacing, sizes or the width it is read at", () => {
   assert.ok(pages.length >= 5);
   for (const name of pages) {
@@ -122,16 +174,11 @@ test("long words, long titles and many buttons fold too", async () => {
 
 @section_with_buttons(title = "${word} and a title that goes on for longer than a phone is wide", note = "${word}") {
     @slot body {
-        @items(divided = true) {
-            @entry {
-                @slot body {
-                    @label(value = "${word} ${word}");
-                }
-                @slot end {
-                    @press(label = "Approve this one");
-                    @press(label = "Send it back");
-                    @press(label = "Ask somebody else");
-                }
+        @items {
+            @entry(title = "${word} ${word}", note = "${word}") {
+                @press(label = "Approve this one");
+                @press(label = "Send it back");
+                @press(label = "Ask somebody else");
             }
         }
     }
@@ -180,6 +227,13 @@ const SPLIT = `@split {
     }
 }
 `;
+
+test("a split's side part goes on top on a phone when it is said to come first", async () => {
+  const page = await at(360, `import blocks;\n\n@@@\n${SPLIT.replace("@split", "@split(side_first = true)")}`);
+  const [m, s] = await Promise.all(["Main", "Side"].map((t) => page.getByText(t, { exact: true }).boundingBox()));
+  assert.ok(s.y < m.y, JSON.stringify({ m, s }));
+  await page.close();
+});
 
 test("a split folds by the room it has, not by the page: under one another in a narrow column of a wide page", async () => {
   const sides = async (width, text, nth) => {

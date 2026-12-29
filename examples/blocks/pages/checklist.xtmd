@@ -26,14 +26,10 @@ fn done(): number {
         @meter(value = done().clamp(0, $state.tasks.len()), max = $state.tasks.len(), label = "Done", tone = color.OK);
         @label(value = "\{done()} of \{$state.tasks.len()} done", size = text_size.SMALL, tone = color.MUTED);
     }
-    @items {
+    @items(plain = true) {
         @mut for (i in $state.tasks) {
             @if (mut t: task = i) {
-                @entry {
-                    @slot body {
-                        @press(label = t.title, kind = press_kind.CHECK, selected = t.done, click = fn() { t.done = !t.done; });
-                    }
-                }
+                @press(label = t.title, kind = press_kind.CHECK, selected = t.done, click = fn() { t.done = !t.done; });
             }
         }
     }
