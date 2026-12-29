@@ -45,7 +45,7 @@ COPY live ./live
 COPY compiler/npm/wasm ./compiler/npm/wasm
 COPY --from=compiler /src/xtmd.wasm ./compiler/npm/wasm/xtmd.wasm
 COPY apps/playground ./apps/playground
-# the pack the recorded answer on Home is written with
+# the pack the answer on Home is written with
 COPY examples/blocks/blocks.xtmdpack ./examples/blocks/blocks.xtmdpack
 # each package installed, then built, in the order they need each other: npm copies a file:
 # package (or links it) as it is then, so what it needs is built first. The packages' tests

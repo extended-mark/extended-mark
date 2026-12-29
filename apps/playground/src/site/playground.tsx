@@ -308,14 +308,35 @@ function Workspace() {
       <Band>
         <Bar path="/playground" />
       </Band>
-      <Stack direction="row" sx={{ px: { xs: 1.5, md: 2 }, py: 1.25, gap: 1.5, alignItems: "center", flex: "none" }}>
+      <Stack direction="row" sx={{ px: { xs: 1.5, md: 2 }, py: { xs: 1.75, md: 2 }, gap: 2, alignItems: "center", flex: "none" }}>
+        {/* every example to see where there is room, and a list of them where there isn't */}
+        <Stack role="group" aria-label="Examples" direction="row" sx={{ display: { xs: "none", md: "flex" }, flex: 1, minWidth: 0, gap: 1 }}>
+          {examples.map((x) => {
+            const on = x.id === chosen;
+            return (
+              <Button
+                key={x.id}
+                data-example={x.id}
+                aria-pressed={on}
+                title={x.description}
+                color="inherit"
+                onClick={() => open(x)}
+                sx={{ flex: "1 1 0", minWidth: 0, height: 44, px: 1.5, bgcolor: on ? "primary.main" : "background.paper", color: on ? "primary.contrastText" : "text.primary", "&:hover": { bgcolor: on ? "primary.main" : "#ffe9e1" } }}
+              >
+                <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {x.title}
+                </Box>
+              </Button>
+            );
+          })}
+        </Stack>
         <TextField
           select
           size="small"
           label="Example"
           value={chosen}
           onChange={(e) => open(examples.find((x) => x.id === e.target.value)!)}
-          sx={{ minWidth: 0, flex: { xs: 1, sm: "0 1 16rem" } }}
+          sx={{ minWidth: 0, flex: 1, display: { md: "none" } }}
           slotProps={{ select: { native: true }, htmlInput: { "data-testid": "example-picker" }, inputLabel: { shrink: true } }}
         >
           {examples.map((x) => (
@@ -324,9 +345,6 @@ function Workspace() {
             </option>
           ))}
         </TextField>
-        <Typography variant="body2" color="textSecondary" noWrap sx={{ display: { xs: "none", md: "block" }, flex: 1, minWidth: 0 }}>
-          {examples.find((x) => x.id === chosen)?.description}
-        </Typography>
         <Button
           data-testid="status"
           data-state={status.kind}

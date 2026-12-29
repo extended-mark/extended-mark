@@ -86,7 +86,7 @@ describe("the site in Chromium", { skip }, () => {
   test("loads the first example and draws it", async () => {
     await tab.goto(`${server.url}/playground`);
     await tab.waitForSelector('[data-testid=status][data-state=ok]');
-    assert.equal(await tab.getByTestId("example-picker").inputValue(), "counter");
+    assert.equal(await tab.locator("[data-example][aria-pressed=true]").getAttribute("data-example"), "counter");
     await preview().getByRole("button", { name: "Add 1" }).waitFor();
     assert.match(await preview().textContent(), /Count/);
     assert.match(await markdown().textContent(), /Count: \*\*0\*\*/);
@@ -251,7 +251,7 @@ describe("the site in Chromium", { skip }, () => {
   });
 
   test("an example from the picker, and a $state write refused by its rule", async () => {
-    await tab.getByTestId("example-picker").selectOption("slider");
+    await tab.locator('[data-example="slider"]').click();
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
     await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Level **4**, limit **7**"));
     await tab.getByTestId("tab-state").click();
@@ -287,7 +287,7 @@ describe("the site in Chromium", { skip }, () => {
   });
 
   test("a list page: rows follow their items", async () => {
-    await tab.getByTestId("example-picker").selectOption("list");
+    await tab.locator('[data-example="list"]').click();
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
     await tab.getByTestId("tab-markdown").click();
     await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Write the page"));
@@ -321,7 +321,7 @@ describe("the site in Chromium", { skip }, () => {
   });
 
   test("the graphs pack's release flow draws", async () => {
-    await tab.getByTestId("example-picker").selectOption("release-flow");
+    await tab.locator('[data-example="release-flow"]').click();
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
     await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("Release flow"));
     for (const step of ["Build", "Test", "Ship"]) assert.match(await preview().textContent(), new RegExp(step));
@@ -369,13 +369,13 @@ describe("the site in Chromium", { skip }, () => {
   });
 
   test("the page follows the example in the address, and an edit is gone when it is opened again", async () => {
-    await tab.getByTestId("example-picker").selectOption("slider");
+    await tab.locator('[data-example="slider"]').click();
     await compiled("ok");
     await typeAtEnd("\nAn edit to throw away.\n");
     await tab.waitForFunction(() => document.querySelector("[data-testid=markdown-output]")?.textContent?.includes("An edit to throw away."));
     await tab.reload();
     await tab.waitForSelector("[data-testid=status][data-state=ok]");
-    assert.equal(await tab.getByTestId("example-picker").inputValue(), "slider");
+    assert.equal(await tab.locator("[data-example][aria-pressed=true]").getAttribute("data-example"), "slider");
     assert.doesNotMatch(await source(), /An edit to throw away/);
     assert.deepEqual(await caret(), { line: (await source()).split("\n").length, col: 1 }, "the caret starts at the end");
     // where the playground was
@@ -419,12 +419,12 @@ describe("the site in Chromium", { skip }, () => {
     assert.equal(await tab.evaluate(() => window.playground.language()), "xtmd");
     assert.equal((await tab.evaluate(() => window.playground.tokens(1)))[0].type, "state.xtmd");
     // back to an example, for the tests after this one
-    await tab.getByTestId("example-picker").selectOption("counter");
+    await tab.locator('[data-example="counter"]').click();
     await compiled("ok");
   });
 
   test("a prose comment, @// to the end of the line, is coloured as a comment and draws nothing", async () => {
-    await tab.getByTestId("example-picker").selectOption("slider");
+    await tab.locator('[data-example="slider"]').click();
     await compiled("ok");
     await typeAtEnd("\n@// a note nobody sees\n");
     await compiled("ok");
@@ -668,23 +668,29 @@ describe("the site in Chromium", { skip }, () => {
     });
   });
 
-  test("Home: a model's answer is drawn as it was written, works, and goes back to any moment", async () => {
+  test("Home: an answer is drawn while it is written, works, and goes back to any moment", async () => {
     await opened("/", async (t) => {
       const agent = t.getByTestId("agent");
       await agent.scrollIntoViewIfNeeded();
       const page = t.getByTestId("agent-page");
-      // the first of it is there while the rest is still to come
-      await page.getByRole("heading", { name: "Where shall we meet?" }).waitFor();
+      // the first of it is there while the rest is still to come, and works
+      await page.getByRole("heading", { name: "Why your indoor photos are blurry" }).waitFor();
       assert.equal(await agent.getAttribute("data-state"), "writing");
-      await t.waitForSelector("[data-testid=agent][data-state=done]");
-      await page.getByRole("button", { name: "Vote Oslo" }).click();
-      await page.getByText("9 votes.").waitFor();
       const moment = agent.getByRole("slider", { name: "How much of the answer has come" });
-      await moment.fill("25");
-      assert.equal(await page.getByRole("button", { name: "Vote Oslo" }).count(), 0, "its buttons had not come yet");
-      assert.ok(await page.getByRole("heading", { name: "Where shall we meet?" }).isVisible());
+      const last = await moment.getAttribute("max");
+      await moment.fill(last);
+      await t.waitForSelector("[data-testid=agent][data-state=done]");
+      await page.getByRole("option", { name: "Pets" }).click();
+      await page.getByText("An animal never quite stops").waitFor();
+      await page.getByRole("checkbox", { name: "Lean your elbows on a table" }).click();
+      assert.ok(await page.getByRole("checkbox", { name: "Lean your elbows on a table" }).isChecked());
+      // about as much to read as to use
+      assert.ok((await page.locator("[data-part=paragraph]").count()) >= 5 && (await page.locator("[data-part=press], [data-part=slider], [data-part=field]").count()) >= 5);
+      await moment.fill(String(Math.round(last / 3)));
+      assert.equal(await page.getByRole("checkbox").count(), 0, "its last widgets have not come yet");
+      assert.ok(await page.getByRole("heading", { name: "Why your indoor photos are blurry" }).isVisible());
       await agent.getByRole("button", { name: "Play" }).click();
-      await page.getByRole("button", { name: "Vote Oslo" }).waitFor();
+      await page.getByRole("checkbox").first().waitFor();
     });
   });
 

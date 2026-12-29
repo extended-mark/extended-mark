@@ -6,4 +6,7 @@ $state {
 
 A table for \{$state.guests}.
 
-@press(label = "One more guest", click = fn() { $state.guests = $state.guests + 1; });
+@press(
+    label = "One more guest",
+    click = fn() { $state.guests = $state.guests + 1; },
+);

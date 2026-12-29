@@ -4,7 +4,7 @@ A site written in React and [Material UI](https://mui.com/material-ui/), where e
 
 | Page | What it is |
 |---|---|
-| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by shadcn/ui (`src/site/shadcn`): the reader changes which, and what they filled in stays. Under it, a model's recorded answer drawn as it came (`src/stream.ts`: what of an unfinished document can be drawn); the page at another width; pages that don't compile, with the compiler's own words, asked when the site is built (`pages/broken`); how a library is brought along, whose files are `src/site/steps` and draw the page at the end of the steps; and the three ways to the web. Written as HTML when the site is built. |
+| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by shadcn/ui (`src/site/shadcn`): the reader changes which, and what they filled in stays. Under it, an answer (`pages/answer.xtmd`) drawn while it is written (`src/stream.ts`: what of an unfinished document can be drawn); the page at another width; pages that don't compile, with the compiler's own words, asked when the site is built (`pages/broken`); how a library is brought along, whose files are `src/site/steps` and draw the page at the end of the steps; and the three ways to the web. Written as HTML when the site is built. |
 | `/playground` | The editor, below. |
 | `/live` | A page compiled where it is read: `@extended-mark/react-live`'s `XtmdLiveDoc`, from the text in a box. |
 | `/built` | A page built ahead: `pages/coffee.xtmd` as the React engine makes it a component, written as HTML with Material UI's styles. The browser gets no compiler and no IR. |

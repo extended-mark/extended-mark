@@ -1,25 +1,30 @@
-// Home's second pitch: a model's answer, recorded with its times, drawn again as it came. The reader can stop it, and go
-// to any moment of it: what of the answer had come by then, and the page it made.
+// Home's second pitch: an answer to a question, half words and half widgets, drawn while it is being written. The reader
+// can stop it, and go to any moment of it: what of the answer has come by then, and the page it makes.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, IconButton, Paper, Slider, Stack, Typography } from "@mui/material";
+import EditNoteIcon from "@mui/icons-material/EditNote";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ReplayIcon from "@mui/icons-material/Replay";
+import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { ask, type PackFile } from "../compiler.js";
 import { whole } from "../stream.js";
 import blocks from "../../../../examples/blocks/blocks.xtmdpack";
-import recorded from "../recorded/poll.json";
+import answer from "../../pages/answer.xtmd";
 import { File } from "./code.js";
-import { still, useSeen } from "./motion.js";
+import { Rise, still, useSeen } from "./motion.js";
 import { EASE } from "./theme.js";
 
-const PIECES = recorded.pieces as [number, string][];
+const ASK = "Why do my photos come out blurry indoors?";
+/** The answer in words, as a model writes it. */
+const PIECES = answer.match(/\s*\S+/g)!;
 const PACKS: PackFile[] = [{ path: "blocks/blocks.xtmdpack", text: blocks }];
-/** Written in half a second, which nobody can follow. */
-const SLOWER = 12;
+/** Between two words, in milliseconds: a little slower than somebody reads. */
+const PACE = 45;
 const LAST = PIECES.length;
 
 /** The page after each piece: the last of it that compiled by then. */
@@ -27,7 +32,7 @@ async function drawn(): Promise<(Ir | undefined)[]> {
   const pages: (Ir | undefined)[] = [undefined];
   let text = "";
   let before = "";
-  for (const [k, [, piece]] of PIECES.entries()) {
+  for (const [k, piece] of PIECES.entries()) {
     text += piece;
     const part = k === LAST - 1 ? text : whole(text);
     let page = pages[k];
@@ -48,6 +53,11 @@ export function Agent() {
   const [n, setN] = useState(0);
   const [playing, setPlaying] = useState(false);
 
+  // the page grows downwards: what was added last is what is read
+  const paper = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (playing && paper.current) paper.current.scrollTop = paper.current.scrollHeight;
+  }, [playing, n]);
   // the compiler is only fetched by a reader who comes this far
   useEffect(() => {
     if (!seen) return;
@@ -63,24 +73,22 @@ export function Agent() {
   useEffect(() => {
     if (!playing) return;
     if (n >= LAST) return setPlaying(false);
-    const wait = n ? (PIECES[n][0] - PIECES[n - 1][0]) * SLOWER : 500;
-    const next = setTimeout(() => setN(n + 1), wait);
+    const next = setTimeout(() => setN(n + 1), n ? PACE : 500);
     return () => clearTimeout(next);
   }, [playing, n]);
 
-  const text = useMemo(() => PIECES.slice(0, n).map((p) => p[1]).join(""), [n]);
+  const text = useMemo(() => PIECES.slice(0, n).join(""), [n]);
   const ir = pages?.[n];
   const done = n === LAST;
-  const time = n ? PIECES[n - 1][0] : 0;
   const button = playing ? "Pause" : done ? "Play it again" : "Play";
   return (
     <Box ref={box} data-testid="agent" data-state={done ? "done" : n ? "writing" : "waiting"}>
       <Stack sx={{ alignItems: "center", mb: 3 }}>
-        <Box sx={{ bgcolor: "primary.main", color: "primary.contrastText", px: 3, py: 1.75, borderRadius: "22px 22px 6px 22px", maxWidth: 620, lineHeight: 1.5 }}>{recorded.ask}</Box>
+        <Box sx={{ bgcolor: "primary.main", color: "primary.contrastText", px: 3, py: 1.75, borderRadius: "22px 22px 6px 22px", maxWidth: 620, lineHeight: 1.5 }}>{ASK}</Box>
       </Stack>
-      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 5fr) minmax(0, 7fr)" }, gridTemplateRows: { md: "440px" } }}>
-        <File name="poll.xtmd" label="What the model writes" text={text} writing={!done && n > 0} numbers={false} sx={{ height: { xs: 220, md: "auto" } }} />
-        <Paper variant="outlined" data-testid="agent-page" sx={{ p: { xs: 2, sm: 4 }, minHeight: { xs: 400, md: 0 }, overflow: "auto", "& [data-part]": ADDED }}>
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 5fr) minmax(0, 7fr)" }, gridTemplateRows: { md: "600px" } }}>
+        <File name="answer.xtmd" label="What the agent writes" text={text} writing={!done && n > 0} numbers={false} sx={{ height: { xs: 220, md: "auto" } }} />
+        <Paper ref={paper} variant="outlined" tabIndex={0} role="region" aria-label="The page it makes" data-testid="agent-page" sx={{ p: { xs: 2, sm: 4 }, minHeight: { xs: 400, md: 0 }, overflow: "auto", "& [data-part]": ADDED }}>
           {ir ? (
             <Material>
               <XtmdDoc ir={ir} components={material} page={{ theme: "LIGHT", width: "MEDIUM" }} />
@@ -104,7 +112,7 @@ export function Agent() {
         </IconButton>
         <Slider
           aria-label="How much of the answer has come"
-          getAriaValueText={() => `${time} milliseconds`}
+          getAriaValueText={() => `${n} of ${LAST} words`}
           disabled={!pages}
           value={n}
           max={LAST}
@@ -114,9 +122,6 @@ export function Agent() {
             setN(v as number);
           }}
         />
-        <Typography variant="body2" sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", flex: "none" }}>
-          {(time / 1000).toFixed(2)} s of {(PIECES[LAST - 1][0] / 1000).toFixed(2)} s
-        </Typography>
       </Stack>
     </Box>
   );
@@ -125,39 +130,27 @@ export function Agent() {
 /** A part of the page fades in as it is added. */
 const ADDED = { animation: `xtmd-in 500ms ${EASE}`, "@keyframes xtmd-in": { from: { opacity: 0 } }, "@media (prefers-reduced-motion: reduce)": { animation: "none" } };
 
-/** Seventy answers, a dot each, in the order of how soon they were right (tools/score/README.md). */
-const ANSWERS = [
-  { count: 60, words: "had no errors at once", colour: "#bd3812" },
-  { count: 8, words: "had none after reading their errors once", colour: "#e88a68" },
-  { count: 1, words: "after reading them twice", colour: "#f4c3b0" },
-  { count: 1, words: "still had one", colour: "transparent" },
+const ROUND = [
+  { title: "It writes", words: "A page is short: Markdown, and a line for each widget.", Icon: EditNoteIcon },
+  { title: "The compiler checks", words: "An error names the line and the way out, so the agent puts it right itself.", Icon: FactCheckOutlinedIcon },
+  { title: "You see what passed", words: "Every page that is drawn has passed. A broken one never gets there.", Icon: VerifiedOutlinedIcon },
 ];
 
-export function Answers() {
-  const box = useRef<HTMLDivElement>(null);
-  const seen = useSeen(box);
-  const dots = ANSWERS.flatMap((a) => Array.from({ length: a.count }, () => a.colour));
+/** Why what an agent writes can be shown at once. */
+export function Checked() {
   return (
-    <Box ref={box} sx={{ mt: { xs: 6, md: 8 }, display: "grid", gap: { xs: 3, md: 6 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 7fr) minmax(0, 5fr)" }, alignItems: "center" }}>
-      <Box role="img" aria-label="Of 70 answers, 60 had no errors at once, 8 after one correction, 1 after two, and 1 still had one" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(10, 1fr)", sm: "repeat(14, 1fr)" }, gap: { xs: 1, md: 1.25 } }}>
-        {dots.map((c, k) => (
-          <Box key={k} sx={{ aspectRatio: "1", borderRadius: "50%", bgcolor: c, border: c === "transparent" ? "2px solid #bd3812" : 0, transition: `transform 600ms ${EASE}`, transitionDelay: `${k * 14}ms`, transform: seen === false ? "scale(0)" : "none" }} />
-        ))}
-      </Box>
-      <Box>
-        <Typography variant="h3">70 pages, asked of one fast model</Typography>
-        <Stack component="ul" sx={{ listStyle: "none", p: 0, m: 0, mt: 2, gap: 1 }}>
-          {ANSWERS.map((a) => (
-            <Stack component="li" key={a.words} direction="row" sx={{ alignItems: "baseline", gap: 1.5 }}>
-              <Box component="span" sx={{ fontWeight: 700, minWidth: "1.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                {a.count}
-              </Box>
-              <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: "50%", bgcolor: a.colour, border: a.colour === "transparent" ? "2px solid #bd3812" : 0, flex: "none" }} />
-              {a.words}
-            </Stack>
-          ))}
-        </Stack>
-      </Box>
-    </Box>
+    <Rise sx={{ mt: { xs: 6, md: 8 }, display: "grid", gap: { xs: 4, md: 6 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
+      {ROUND.map(({ title, words, Icon }) => (
+        <Box key={title} sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 2 }}>
+          <Icon sx={{ fontSize: 34, color: "primary.main" }} />
+          <Box>
+            <Typography variant="h3">{title}</Typography>
+            <Typography color="textSecondary" sx={{ mt: 0.75 }}>
+              {words}
+            </Typography>
+          </Box>
+        </Box>
+      ))}
+    </Rise>
   );
 }

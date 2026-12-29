@@ -1,25 +1,24 @@
 // What is around each page: its theme, and the way from one to another.
 
 import { useState, type ReactNode } from "react";
-import { Box, Button, CssBaseline, Drawer, IconButton, Link, List, ListItemButton, ListItemText, ListSubheader, Popover, Stack, type SxProps, type Theme } from "@mui/material";
+import { Box, Button, CssBaseline, Drawer, IconButton, Link, List, ListItemButton, ListItemText, Stack, type SxProps, type Theme } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import WidgetsOutlinedIcon from "@mui/icons-material/WidgetsOutlined";
+import GitHubIcon from "@mui/icons-material/GitHub";
 import MenuIcon from "@mui/icons-material/Menu";
-import { BAND, theme } from "./theme.js";
+import { BAND, EASE, theme } from "./theme.js";
 
 /** What there is to do here, in a newcomer's words. */
 const PAGES = [
-  { to: "/playground", words: "Try it", about: "Write a page and watch it appear", Icon: EditOutlinedIcon },
-];
-const WAYS = [
+  { to: "/playground", words: "Playground", about: "Write a page and watch it appear", Icon: EditOutlinedIcon },
   { to: "/live", words: "While you type", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },
   { to: "/built", words: "As a ready page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
   { to: "/embedded", words: "Inside your app", about: "A page as one part of a React app", Icon: WidgetsOutlinedIcon },
 ];
+const SOURCE = "https://github.com/extended-mark/extended-mark";
 
 /** The product's icon, brand/icon.svg, on paper so that it stands on the band: its call sign, frame, M and arrow. */
 export function Mark({ size = 36 }: { size?: number }) {
@@ -53,37 +52,39 @@ function Item({ page: { to, words, about, Icon }, path }: { page: (typeof PAGES)
   );
 }
 
-/** The way about the site, on the band. */
+/** The way about the site, on the band: the name, every page, and the source. */
 export function Bar({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
-  const [ways, setWays] = useState<HTMLElement | null>(null);
-  // by the stylesheet, so that a page written ahead is right at any width before its script runs
-  const wide = { xs: "none", md: "flex" };
-  const here = (on: boolean) => ({ px: 1.75, height: 40, borderRadius: 20, bgcolor: on ? "var(--band-tint)" : undefined, "&:hover": { bgcolor: "var(--band-tint)" } });
   return (
-    <Stack component="header" direction="row" sx={{ alignItems: "center", gap: 1, px: { xs: 2, md: 4 }, height: 68, flex: "none" }}>
-      <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", mr: "auto", whiteSpace: "nowrap" }}>
+    <Box component="header" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr auto", md: "1fr auto 1fr" }, alignItems: "center", gap: 2, px: { xs: 2, md: 4 }, height: { xs: 64, md: 76 }, flex: "none" }}>
+      <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, justifySelf: "start", color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", whiteSpace: "nowrap" }}>
         <Mark />
-        Extended Mark
+        <Box component="span" sx={{ display: { xs: "inline", md: "none", lg: "inline" } }}>
+          Extended Mark
+        </Box>
       </Stack>
-      <Stack component="nav" aria-label="Pages" direction="row" sx={{ gap: 0.5, display: wide }}>
-        {PAGES.map(({ to, words, Icon }) => (
-          <Button key={to} href={to} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={here(to === path)}>
-            {words}
-          </Button>
-        ))}
-        <Button color="inherit" endIcon={<ExpandMoreIcon />} aria-haspopup="true" aria-expanded={!!ways} onClick={(e) => setWays(e.currentTarget)} sx={here(WAYS.some((w) => w.to === path))}>
-          Ways to use it
-        </Button>
-        <Popover open={!!ways} anchorEl={ways} onClose={() => setWays(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }} slotProps={{ paper: { sx: { mt: 1, p: 1, width: 340 } } }}>
-          <List component="nav" aria-label="Ways to use it" disablePadding>
-            {WAYS.map((w) => (
-              <Item key={w.to} page={w} path={path} />
-            ))}
-          </List>
-        </Popover>
+      {/* by the stylesheet, so that a page written ahead is right at any width before its script runs */}
+      <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, p: 0.5, borderRadius: 28, bgcolor: "#00000026" }}>
+        {PAGES.map(({ to, words, Icon }) => {
+          const here = to === path;
+          return (
+            <Button
+              key={to}
+              href={to}
+              color="inherit"
+              startIcon={<Icon />}
+              aria-current={here ? "page" : undefined}
+              sx={{ px: 2, height: 44, borderRadius: 24, whiteSpace: "nowrap", bgcolor: here ? "#00000040" : undefined, transition: `background-color 250ms ${EASE}`, "&:hover": { bgcolor: here ? "#00000040" : "var(--band-tint)" } }}
+            >
+              {words}
+            </Button>
+          );
+        })}
       </Stack>
-      <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" } }}>
+      <Button href={SOURCE} color="inherit" startIcon={<GitHubIcon />} sx={{ justifySelf: "end", display: { xs: "none", md: "inline-flex" }, height: 44, px: 2, borderRadius: 24, "&:hover": { bgcolor: "var(--band-tint)" } }}>
+        GitHub
+      </Button>
+      <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" }, justifySelf: "end" }}>
         <MenuIcon />
       </IconButton>
       <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)}>
@@ -91,15 +92,9 @@ export function Bar({ path }: { path: string }) {
           {PAGES.map((p) => (
             <Item key={p.to} page={p} path={path} />
           ))}
-          <ListSubheader disableSticky sx={{ bgcolor: "transparent" }}>
-            Ways to use it
-          </ListSubheader>
-          {WAYS.map((p) => (
-            <Item key={p.to} page={p} path={path} />
-          ))}
         </List>
       </Drawer>
-    </Stack>
+    </Box>
   );
 }
 
@@ -117,8 +112,8 @@ export function Site({ children }: { children: ReactNode }) {
 }
 
 const ELSEWHERE = [
-  { to: "https://github.com/extended-mark/extended-mark", words: "Source on GitHub" },
-  { to: "https://github.com/extended-mark/extended-mark/issues", words: "Report a problem" },
+  { to: SOURCE, words: "Source on GitHub" },
+  { to: `${SOURCE}/issues`, words: "Report a problem" },
   { to: "https://www.npmjs.com/package/extended-mark", words: "The compiler on npm" },
   { to: "https://www.npmjs.com/package/@extended-mark/react", words: "For React, on npm" },
 ];
@@ -152,7 +147,7 @@ export function Footer() {
             Markdown with typed widgets, checked before anybody reads it.
           </Box>
         </Box>
-        {list("See it work", [...PAGES.map((p) => ({ ...p, words: "The playground" })), ...WAYS])}
+        {list("See it work", PAGES)}
         {list("Take it along", ELSEWHERE)}
       </Box>
     </Box>

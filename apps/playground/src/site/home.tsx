@@ -12,12 +12,13 @@ import { widthOf } from "../host.js";
 import text from "../../pages/home.xtmd";
 import party from "../../pages/party.xtmd";
 import { Band, Bar, Footer, MaterialSign, Site } from "./shell.js";
-import { Agent, Answers } from "./agent.js";
+import { Agent, Checked } from "./agent.js";
 import { File, Terminal, type Shown } from "./code.js";
 import { Rise, still, useSeen } from "./motion.js";
 import { Shadcn, shadcn } from "./shadcn/adapter.js";
 import { components as materialComponents } from "./steps/material.js";
 import materialList from "./steps/material.tsx?text";
+import { Pairs, Parts } from "./steps/shown.js";
 import { components as shadcnComponents } from "./steps/shadcn.js";
 import shadcnList from "./steps/shadcn.tsx?text";
 import { EASE } from "./theme.js";
@@ -261,16 +262,20 @@ function Errors({ broken }: { broken: Broken[] }) {
 interface Step {
   title: string;
   words: string;
+  /** Under the words: the same thing seen. */
+  shown?: ReactNode;
   code: ReactNode;
 }
 const APP = `import { XtmdDoc } from "@extended-mark/react";
 import { components } from "./components";
 import party from "./party.ir.json";
 
-export const Party = () => <XtmdDoc ir={party} components={components} />;`;
+export const Party = () => (
+  <XtmdDoc ir={party} components={components} />
+);`;
 
 /** The steps for a library: the list is the reader's own file, and the one shown is the one that draws the last step. */
-const steps = (library: string, list: string, result: ReactNode): Step[] => [
+const steps = (library: "Material UI" | "shadcn/ui", list: string, result: ReactNode): Step[] => [
   {
     title: "Install Extended Mark",
     words: `Only xtmd itself. ${library} is in your app already.`,
@@ -279,9 +284,23 @@ const steps = (library: string, list: string, result: ReactNode): Step[] => [
   {
     title: "List your components",
     words: "Say which of your components draws which widget. You write the list once, and it stays yours. A widget you leave out is drawn plainly.",
+    shown: <Pairs library={library === "Material UI" ? "material" : "shadcn"} />,
     code: <File name="components.tsx" text={list} />,
   },
-  { title: "Write the page", words: "Markdown, and widgets where you want them. No spacing, no widths and no styles.", code: <File name="party.xtmd" text={party} /> },
+  {
+    title: "Write the page",
+    words: "Markdown, and widgets where you want them. No spacing, no widths and no styles.",
+    shown: (
+      <Parts
+        parts={[
+          { lines: "1–3", is: "State:", says: "what the page remembers" },
+          { lines: "5–7", is: "Words:", says: "Markdown, with a value in it" },
+          { lines: "9–12", is: "A widget:", says: "your button, and what it does" },
+        ]}
+      />
+    ),
+    code: <File name="party.xtmd" text={party} />,
+  },
   {
     title: "Compile it",
     words: "The compiler checks the page and its layout, and writes the file your app draws.",
@@ -290,14 +309,12 @@ const steps = (library: string, list: string, result: ReactNode): Step[] => [
   {
     title: "Pass the list to the page",
     words: "That is all. This is the page those files make.",
-    code: (
-      <Stack sx={{ gap: 2 }}>
-        <File name="Party.tsx" text={APP} />
-        <Paper elevation={0} data-testid="result" sx={{ p: { xs: 2, sm: 4 } }}>
-          {result}
-        </Paper>
-      </Stack>
+    shown: (
+      <Paper elevation={0} data-testid="result" sx={{ p: 3 }}>
+        {result}
+      </Paper>
     ),
+    code: <File name="Party.tsx" text={APP} />,
   },
 ];
 
@@ -328,6 +345,7 @@ function Steps({ ir }: { ir: Ir }) {
                   <Typography color="textSecondary" sx={{ mt: 1, maxWidth: "44ch" }}>
                     {s.words}
                   </Typography>
+                  {s.shown ? <Box sx={{ mt: 3 }}>{s.shown}</Box> : null}
                 </Box>
                 <Box sx={{ minWidth: 0 }}>{s.code}</Box>
               </Rise>
@@ -400,9 +418,9 @@ function Landing({ ir, party, broken }: Given) {
           </Paper>
         </Box>
 
-        <Section title="An agent writes it, and you watch the page appear" words="The language is small enough to stream. The page is drawn from its first lines on, while the rest is still being written. This is a real answer, twelve times slower than it came: stop it anywhere.">
+        <Section title="An agent writes it, and you watch the page appear" words="Ask, and the answer comes back as words with controls among them, drawn from the first lines on while the rest is still being written. Stop it anywhere, and use it.">
           <Agent />
-          <Answers />
+          <Checked />
         </Section>
 
         <Section tint centered title="Layout is xtmd’s, in every library">

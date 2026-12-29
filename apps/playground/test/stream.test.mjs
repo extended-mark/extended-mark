@@ -26,7 +26,7 @@ test("open blocks are ended, and a call that is half there is left out", () => {
 test("a real answer is a page from its heading on, at every piece", async () => {
   const compiler = await Compiler.load();
   const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(at("../../../examples/blocks/blocks.xtmdpack"), "utf8") }];
-  const { pieces } = JSON.parse(readFileSync(at("../src/recorded/poll.json"), "utf8"));
+  const { pieces } = JSON.parse(readFileSync(at("./recorded/poll.json"), "utf8"));
   let text = "";
   let drawn = 0;
   for (const [, piece] of pieces) {
