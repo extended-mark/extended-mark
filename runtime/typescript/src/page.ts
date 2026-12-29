@@ -66,7 +66,24 @@ export interface Drawn {
 }
 
 /** What a widget is given: expressions to work out here, or the values of a call made as one. */
-type Args = Record<string, ir.Expr> | Map<string, V>;
+type Args = Record<string, ir.Expr> | Held;
+
+/** What a call held as a value was given: its inputs' values, and the variables its `mut` inputs write. */
+export class Held {
+  constructor(
+    readonly values: ReadonlyMap<string, V>,
+    readonly places: Record<string, ir.Place>,
+  ) {}
+
+  static of(v: V & { kind: "view" }): Held {
+    const places: Record<string, ir.Place> = {};
+    for (const k in v.exprs) {
+      const e = v.exprs[k];
+      if ("place" in e) places[k] = e.place;
+    }
+    return new Held(v.args, places);
+  }
+}
 
 /** A rule that failed: a `require`'s message, or a code, and where. */
 export interface Broken {
@@ -181,7 +198,7 @@ function join(path: string, part: string): string {
 
 /** The values a call made as a value was given. */
 function argValues(args: Args): V[] {
-  return args instanceof Map ? [...args.keys()].sort().map((k) => args.get(k)!) : [];
+  return args instanceof Held ? [...args.values.keys()].sort().map((k) => args.values.get(k)!) : [];
 }
 
 function failureCode(f: unknown): string {
@@ -1496,7 +1513,8 @@ export class Core {
     const t = this.templates.get(name);
     if (!t) {
       // an extern widget held as a view value
-      return this.drawExtern({ name, site: "", props: {}, given: args as ReadonlyMap<string, V>, slots, events, writes: {}, levels }, env, path, key);
+      const held = args as Held;
+      return this.drawExtern({ name, site: "", props: {}, given: held.values, slots, events, writes: held.places, levels }, env, path, key);
     }
     key = this.claim(key);
     // a failure working out whether it can be reused is left to drawing it, so it fails there,
@@ -1631,8 +1649,10 @@ export class Core {
     const was = it.inputs;
     it.places.clear();
     it.inputs = new Map();
-    if (args instanceof Map) for (const [k, v] of args) it.inputs.set(k, v);
-    else for (const [k, e] of Object.entries(args)) {
+    if (args instanceof Held) {
+      for (const [k, v] of args.values) if (!(k in args.places)) it.inputs.set(k, v);
+      for (const k in args.places) it.places.set(k, { place: args.places[k], env });
+    } else for (const [k, e] of Object.entries(args)) {
       if ("place" in e) it.places.set(k, { place: (e as { place: ir.Place }).place, env });
       else it.inputs.set(k, this.evalIn(env, e));
     }
@@ -1752,7 +1772,7 @@ export class Core {
     if (v.kind !== "view") return [];
     const who = v.at ?? key;
     const made: Env = { owner: v.owner, bindings: [...v.captured], path, key: who };
-    return this.drawUse(v.widget, path, v.args as Map<string, V>, v.slots as Record<string, ir.Node[]>, v.events as Record<string, string>, made, [], who);
+    return this.drawUse(v.widget, path, Held.of(v), v.slots as Record<string, ir.Node[]>, v.events as Record<string, string>, made, [], who);
   }
 
   /** The live instance at a path, for the Markdown writer. */

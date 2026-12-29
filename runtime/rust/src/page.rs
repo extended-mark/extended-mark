@@ -256,7 +256,16 @@ fn outer_kind(o: &Outer) -> (&'static str, &str) {
 #[derive(Clone, Copy)]
 pub(crate) enum Args<'a> {
     Exprs(&'a BTreeMap<String, Expr>),
-    Values(&'a BTreeMap<String, Value>),
+    /// A call held as a value: its inputs' values, and what each was given, where the variable of a `mut` one is.
+    Held(&'a BTreeMap<String, Value>, &'a BTreeMap<String, Expr>),
+}
+
+/// The variables a held call's `mut` inputs write.
+fn places(given: &BTreeMap<String, Expr>) -> impl Iterator<Item = (&String, &ir::Place)> {
+    given.iter().filter_map(|(k, e)| match e {
+        Expr::Place(p) => Some((k, p)),
+        _ => None,
+    })
 }
 
 /// Whether a piece of Markdown's input or slot holds a sentence, and no blocks.
@@ -350,7 +359,7 @@ impl Shared {
 /// The values a call made as a value was given.
 fn arg_values(args: Args) -> Vec<Value> {
     match args {
-        Args::Values(v) => v.values().cloned().collect(),
+        Args::Held(v, _) => v.values().cloned().collect(),
         Args::Exprs(_) => Vec::new(),
     }
 }
@@ -1498,7 +1507,7 @@ impl Rt {
     ) -> R<Vec<Drawn>> {
         let (key, path) = (key.to_string(), path.to_string());
         let mut props = match given {
-            Args::Values(v) => v.clone(),
+            Args::Held(v, _) => v.clone(),
             Args::Exprs(given) => {
                 let mut props = BTreeMap::new();
                 for (k, e) in given {
@@ -1723,7 +1732,11 @@ impl Rt {
     ) -> R<Vec<Drawn>> {
         let Some(t) = self.s.templates.get(name).cloned() else {
             // an extern widget held as a view value
-            return self.draw_extern_as(m, None, name, key.to_string(), path.to_string(), args, slots, events, &BTreeMap::new(), levels, env);
+            let writes = match args {
+                Args::Held(_, given) => places(given).map(|(k, p)| (k.clone(), p.clone())).collect(),
+                Args::Exprs(_) => BTreeMap::new(),
+            };
+            return self.draw_extern_as(m, None, name, key.to_string(), path.to_string(), args, slots, events, &writes, levels, env);
         };
         let claimed = self.claim(key);
         let key = claimed.as_str();
@@ -1823,9 +1836,13 @@ impl Rt {
             it.places.clear();
             std::mem::take(&mut it.inputs)
         };
-        if let Args::Values(values) = args {
-            let values: Vec<(String, Value)> = values.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-            self.with_instance(id, |i| i.inputs.extend(values));
+        if let Args::Held(values, given) = args {
+            let to: Vec<(String, WriteTo)> = places(given).map(|(k, p)| (k.clone(), WriteTo { place: p.clone(), env: env.clone() })).collect();
+            let values: Vec<(String, Value)> = values.iter().filter(|(k, _)| !matches!(given.get(*k), Some(Expr::Place(_)))).map(|(k, v)| (k.clone(), v.clone())).collect();
+            self.with_instance(id, |i| {
+                i.inputs.extend(values);
+                i.places.extend(to);
+            });
         }
         for (k, e) in if let Args::Exprs(args) = args { args.iter().collect() } else { Vec::new() } {
             match e {
@@ -1976,7 +1993,7 @@ impl Rt {
             Value::View(view) => {
                 let who = view.at.as_deref().unwrap_or(key);
                 let made = Env { owner: view.owner, bindings: view.captured.clone(), path: path.to_string(), key: Some(who.to_string()), keep: None };
-                self.draw_use(m, &view.widget, path, Args::Values(&view.args), &view.slots, &view.events, &made, &[], who)
+                self.draw_use(m, &view.widget, path, Args::Held(&view.args, &view.exprs), &view.slots, &view.events, &made, &[], who)
             }
             _ => Ok(Vec::new()),
         }

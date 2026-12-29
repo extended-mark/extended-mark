@@ -1,0 +1,47 @@
+$state {
+    name: text = "Mia";
+    level: int 0..10 = 5;
+    names: list<text> = ["Ana", "Ben"];
+}
+
+widget named(mut value: text) {
+    view {
+        @field(value = value, label = "Named");
+    }
+
+    markdown {
+        Named: \{value}
+    }
+}
+
+widget kept(mut value: text) {
+    mut own: text = "";
+
+    view {
+        let held: view = @field(value = value, label = "Held");
+        @held;
+        @stack {
+            @field(value = own, label = "Own");
+        }
+    }
+
+    markdown {
+        Kept: \{value}, \{own}
+    }
+}
+@@@
+@stack {
+    @field(value = $state.name, label = "Name");
+    @slider(value = $state.level, label = "Level");
+    @named(value = $state.name);
+}
+
+@stack {
+    @mut for (n in $state.names) {
+        @if (mut one: text = n) {
+            @field(value = one, label = "One of them");
+        }
+    }
+}
+
+@kept(value = $state.name);
