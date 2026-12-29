@@ -733,9 +733,10 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       // it is said and shown that they open, until one was
       const hint = t.getByRole("group", { name: "The 70 answers", includeHidden: true });
       await t.getByText("Click a dot to open its test").waitFor();
-      assert.equal(await hint.getAttribute("data-hint"), "moving");
+      // once the page has seen that they are in view
+      await t.locator("[data-hint=moving]").waitFor();
       await dots.first().click();
-      assert.equal(await hint.getAttribute("data-hint"), null);
+      await t.locator("[data-hint=moving]").waitFor({ state: "detached" });
       const answer = t.getByTestId("answer");
       await answer.getByRole("heading", { name: "One shot" }).waitFor();
       assert.ok(await answer.getByText(all[0].ask).isVisible());

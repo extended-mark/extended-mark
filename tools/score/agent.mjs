@@ -1,7 +1,7 @@
-// How well a model writes a page as a coding agent: pi (https://pi.dev) with its own tools, the guide in its system prompt,
-// and the checker to run. One fresh agent for each request, in a folder of its own.
+// How well a model writes a page as a coding agent: pi (https://pi.dev) with its own tools, examples/blocks/PROMPT.md as
+// its system prompt, and the checker to run. One fresh agent for each request, in a folder of its own.
 //
-//   KEY=… PI=<pi's cli> node tools/score/agent.mjs https://host/v1 <model> /tmp/run [--held] [--only 2]
+//   KEY=… PI=<pi's cli> node tools/score/agent.mjs https://host/v1 <model> /tmp/run [--held] [--only 2] [--effort none]
 //   PI=<pi's cli> node tools/score/agent.mjs --prompt        the system prompt as it reaches the model, with no key
 //
 // PI_NODE is the Node that runs pi, when it wants a newer one than this. Writes a folder `score.mjs report /tmp/run <name>`
@@ -17,13 +17,7 @@ import { held, prepare, requests } from "./score.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../..");
-export const RULES = `# How you work
-
-You make one page for the reader, page.xtmd in this folder. Write it, run \`./xtmd check page.xtmd\`, and correct what it reports until it has no errors. The blocks pack is set up here already.
-
-Use nothing outside this folder. When the page has no errors, answer with one line that says so.`;
-
-const guide = () => readFileSync(join(repo, "examples/blocks/GUIDE.md"), "utf8").trim();
+const PROMPT = readFileSync(join(here, "../../examples/blocks/PROMPT.md"), "utf8").trim();
 
 /** The system message of a request, its parts joined. */
 export const systemOf = (body) => body.messages.filter((m) => m.role === "system" || m.role === "developer")
@@ -50,8 +44,8 @@ function between(url, key, onSystem) {
 }
 
 /** One agent: what it was asked, in its folder, until it is done. Its events come back, without the pieces of each word. */
-function agent(cwd, home, model, ask) {
-  const args = [process.env.PI, "--mode", "json", "--no-session", "--offline", "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp", "--no-approve", "--tools", "read,bash,edit,write", "--model", `asked/${model}`, "--thinking", "low", "--append-system-prompt", `${guide()}\n\n${RULES}`, "--", ask];
+function agent(cwd, home, model, ask, effort = "low") {
+  const args = [process.env.PI, "--mode", "json", "--no-session", "--offline", "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp", "--no-approve", "--tools", "read,bash,edit,write", "--model", `asked/${model}`, "--thinking", effort === "none" ? "off" : effort, "--system-prompt", PROMPT, "--", ask];
   return new Promise((ok) => {
     // a bare environment: nothing of this machine's own is in it
     const p = spawn(process.env.PI_NODE ?? process.execPath, args, { cwd, env: { PATH: "/usr/bin:/bin", HOME: home, PI_CODING_AGENT_DIR: home, PI_OFFLINE: "1", LANG: "C.UTF-8" }, stdio: ["ignore", "pipe", "pipe"], timeout: 480_000 });
@@ -76,13 +70,13 @@ export function took(events) {
   };
 }
 
-async function run(url, model, into, { which = "requests", only = Infinity, prompt = false } = {}) {
+async function run(url, model, into, { which = "requests", only = Infinity, prompt = false, effort } = {}) {
   const root = resolve(into);
-  if (!prompt) prepare(root, { xtmd: process.env.XTMD ?? join(repo, "target/release/xtmd"), version: "0.4.0", guide: true, which });
+  if (!prompt) prepare(root, { xtmd: process.env.XTMD ?? join(repo, "compiler/target/release/xtmd"), version: "0.4.0", guide: true, which });
   const home = mkdtempSync(join(tmpdir(), "pi-"));
   let system;
   const server = await between(url, process.env.KEY, (s) => (system ??= s));
-  writeFileSync(join(home, "models.json"), JSON.stringify({ providers: { asked: { baseUrl: `http://127.0.0.1:${server.address().port}`, api: "openai-completions", apiKey: "none", compat: { supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: true }, models: [{ id: model, reasoning: true }] } } }));
+  writeFileSync(join(home, "models.json"), JSON.stringify({ providers: { asked: { baseUrl: `http://127.0.0.1:${server.address().port}`, api: "openai-completions", apiKey: "none", compat: { supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: true }, models: [{ id: model, reasoning: true, thinkingLevelMap: { off: "none" } }] } } }));
   try {
     if (prompt) {
       await agent(root, home, model, "Hello");
@@ -95,10 +89,10 @@ async function run(url, model, into, { which = "requests", only = Infinity, prom
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let q = queue.shift(); q; q = queue.shift()) {
         const cwd = join(root, "asked", q.id);
-        // the guide is in the prompt, and the request is what the agent is told
+        // the language is in the prompt, and the request is what the agent is told
         for (const f of ["GUIDE.md", "README.md", "docs", "request.md"]) rmSync(join(cwd, f), { recursive: true, force: true });
         const began = Date.now();
-        const { events, code, err } = await agent(cwd, home, model, q.ask);
+        const { events, code, err } = await agent(cwd, home, model, q.ask, effort);
         const t = { ...took(events), seconds: (Date.now() - began) / 1000, checks: readdirSync(join(root, "tries", q.id)).length };
         if (code && !t.failed) t.failed = err.slice(-300) || `pi ended with ${code}`;
         tokens[q.id] = t.read + t.wrote;
@@ -119,14 +113,17 @@ async function run(url, model, into, { which = "requests", only = Infinity, prom
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const only = args.includes("--only") ? Number(args.splice(args.indexOf("--only"), 2)[1]) : undefined;
+  const option = (name) => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : undefined);
+  const effort = option("--effort");
+  const some = option("--only");
+  const only = some && Number(some);
   const [url, model, into] = args.filter((a) => !a.startsWith("--"));
   if (process.env.PI && args.includes("--prompt")) {
     const folder = mkdtempSync(join(tmpdir(), "page-"));
     console.log(await run(undefined, model ?? "model", folder, { prompt: true }));
     rmSync(folder, { recursive: true });
   } else if (!into || !process.env.KEY || !process.env.PI) {
-    console.error("usage: KEY=… PI=<pi's cli> node tools/score/agent.mjs <url of the API> <model> <folder> [--held] [--only <n>]");
+    console.error("usage: KEY=… PI=<pi's cli> node tools/score/agent.mjs <url of the API> <model> <folder> [--held] [--only <n>] [--effort none|low|…]");
     process.exit(2);
-  } else await run(url, model, into, { which: args.includes("--held") ? "held" : "requests", only });
+  } else await run(url, model, into, { which: args.includes("--held") ? "held" : "requests", only, effort });
 }

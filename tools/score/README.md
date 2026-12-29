@@ -49,8 +49,8 @@ the 60 pages the requests ended in, 59 are all right: `results/0.4.0-study-pad-1
 
 ## An agent with tools
 
-`agent.mjs` gives each request to [pi](https://pi.dev), a coding agent, with its read, bash, edit and write, the guide in its
-system prompt, and `./xtmd` to check with. `score.mjs report` then reads the folder like any other run. `--prompt` prints
+`agent.mjs` gives each request to [pi](https://pi.dev), a coding agent, with its read, bash, edit and write,
+`examples/blocks/PROMPT.md` as its system prompt, and `./xtmd` to check with. `score.mjs report` then reads the folder like any other run. `--prompt` prints
 the system prompt as it reaches the model, and needs no key. The runner stands between the agents and the model and holds
 the key: an agent has a shell, and its environment has nothing in it but a path and an empty home.
 
