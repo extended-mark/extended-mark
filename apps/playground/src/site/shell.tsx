@@ -14,6 +14,7 @@ import RocketLaunchOutlinedIcon from "@mui/icons-material/RocketLaunchOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { BAND, EASE, theme } from "./theme.js";
 import { link } from "../link.js";
+import "../version.js";
 
 /** A page of each way to use a document. */
 const DEMOS = [
@@ -67,8 +68,8 @@ export function Bar({ path }: { path: string }) {
       </Stack>
       {/* by the stylesheet, so that a page written ahead is right at any width before its script runs */}
       <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, alignItems: "center" }}>
-        {PAGES.map(({ to, words }) => (
-          <Button key={to} href={link(to)} color="inherit" aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: 2, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" } }}>
+        {PAGES.map(({ to, words, Icon }) => (
+          <Button key={to} href={link(to)} color="inherit" startIcon={<Icon />} aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: { md: 1.5, lg: 2 }, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" }, ...(to === SOURCE ? { textDecoration: "underline", textUnderlineOffset: "5px", "&:hover": { textDecoration: "underline", bgcolor: "var(--band-tint)" } } : {}) }}>
             {words}
           </Button>
         ))}

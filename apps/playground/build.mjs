@@ -99,7 +99,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
       loader: { ".xtmd": "text", ".xtmdpack": "text", ".ttf": "file", ".woff2": "file" },
       assetNames: "[name]-[hash]",
       // the folder of the address the site stands in, and whether our server is behind it (pages.mjs)
-      define: { "process.env.NODE_ENV": '"production"', SITE_BASE: JSON.stringify(base), SITE_SERVER: String(server) },
+      define: { "process.env.NODE_ENV": '"production"', SITE_BASE: JSON.stringify(base), SITE_SERVER: String(server), XTMD_VERSION: JSON.stringify(JSON.parse(readFileSync(join(dirname(wasm), "package.json"), "utf8")).version) },
       alias: { "#coffee": join(work, "coffee.js") },
       plugins: [one, shadcn, asText],
     };

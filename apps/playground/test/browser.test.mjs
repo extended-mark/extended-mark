@@ -635,6 +635,32 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     }
   });
 
+  test("the console says which xtmd it is, once on every page", async () => {
+    const { version } = JSON.parse(readFileSync(join(app, "node_modules/@extended-mark/wasm/package.json"), "utf8"));
+    for (const path of ["/", "/playground", "/live", "/built", "/embedded"]) {
+      const t = await browser.newPage();
+      const said = [];
+      t.on("console", (m) => said.push(m.text()));
+      await t.goto(`${server.url}${path}`, { waitUntil: "load" });
+      await t.waitForTimeout(300);
+      assert.equal(said.filter((x) => x.includes(`xtmd ${version}`)).length, 1, `${path}: ${said}`);
+      await t.close();
+    }
+  });
+
+  test("the bar: every button has its icon, only GitHub is underlined, and they fit from 900 wide", async () => {
+    for (const width of [900, 1280])
+      await opened(
+        "/",
+        async (t) => {
+          const links = await t.getByRole("navigation", { name: "Pages" }).locator("a").evaluateAll((l) => l.map((a) => [a.textContent, a.querySelectorAll("svg").length, getComputedStyle(a).textDecorationLine]));
+          assert.deepEqual(links, [["Get started", 1, "none"], ["Demos", 1, "none"], ["Docs", 1, "none"], ["GitHub", 1, "underline"], ["Playground", 1, "none"]]);
+          assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `the bar is wider than ${width}`);
+        },
+        { viewport: { width, height: 700 } },
+      );
+  });
+
   test("Home: the library is changed under the page, and what was filled in stays", async () => {
     await opened("/", async (t) => {
       const dinner = t.getByTestId("dinner");
