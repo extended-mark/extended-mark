@@ -81,6 +81,21 @@ pub fn room(ui: &Ui) -> f32 {
     }
 }
 
+/// The room a press keeps beside and above what it shows.
+pub fn press_pad(kind: &str) -> Vec2 {
+    if matches!(kind, "SWITCH" | "CHECK" | "RADIO" | "PLAIN") {
+        egui::vec2(2.0, 2.0)
+    } else {
+        egui::vec2(10.0, 4.0)
+    }
+}
+
+/// The width a widget has to fill, where what holds it makes each of its children as wide as itself.
+pub fn filled(ui: &Ui) -> Option<f32> {
+    let l = ui.layout();
+    (l.is_vertical() && l.horizontal_justify() && room(ui).is_finite()).then(|| ui.available_width())
+}
+
 /// One run of plain text.
 pub fn plain(text: &str, font: FontId, color: Color32) -> LayoutJob {
     let mut job = LayoutJob::default();

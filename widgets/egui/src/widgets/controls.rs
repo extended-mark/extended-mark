@@ -212,13 +212,26 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
     }
     let indicator = matches!(kind, "SWITCH" | "CHECK" | "RADIO");
     let framed = !indicator && kind != "PLAIN";
-    let pad = if framed { egui::vec2(10.0, 4.0) } else { egui::vec2(2.0, 2.0) };
+    let pad = kit::press_pad(kind);
+    let mut text_font = font;
+    if kind == "TAB" && selected {
+        text_font.bold = true;
+    }
     // a row centred across takes all the height it is offered, so a press with a text gets its
     // own: its line (or its indicator) and its padding, wherever it is drawn
     let fitted = !content;
+    let mut aside = 0.0;
     if fitted {
-        let line = ui.ctx().fonts_mut(|f| f.row_height(&kit::font_id(&font))).max(if indicator { 18.0 } else { 0.0 });
         let room = ui.available_rect_before_wrap();
+        // a text longer than the press may be wide goes on another line
+        let mark = if !indicator { 0.0 } else { ui.spacing().item_spacing.x + if kind == "SWITCH" { 32.0 } else { 18.0 } };
+        let wrap = if kit::room(ui).is_finite() { (room.width() - mark - 2.0 * pad.x).max(1.0) } else { f32::INFINITY };
+        let text = ui.ctx().fonts_mut(|f| f.layout(label.clone(), kit::font_id(&text_font), ink, wrap)).size();
+        // as wide as what holds it, its text stands in the middle
+        if framed {
+            aside = kit::filled(ui).map_or(0.0, |w| ((w - text.x - 2.0 * pad.x) / 2.0).max(0.0));
+        }
+        let line = text.y.max(if indicator { 18.0 } else { 0.0 });
         b = b.max_rect(Rect::from_min_size(room.min, egui::vec2(room.width(), line + 2.0 * pad.y)));
     }
     let r = ctx.root(ui, b, |ui, ctx| {
@@ -234,7 +247,10 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
         });
         let v = ui.style().interact_selectable(&resp, selected && framed);
         let bg = kit::behind(ui);
-        ui.add_space(pad.x);
+        if kit::room(ui).is_finite() {
+            ui.set_max_width(ui.max_rect().width() - pad.x);
+        }
+        ui.add_space(pad.x + aside);
         let text_color = if disabled {
             ui.visuals().widgets.noninteractive.fg_stroke.color
         } else if framed && tone.is_some() {
@@ -286,14 +302,10 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
             a11y::edit(ui, hidden, |n| n.set_hidden());
             ctx.part(ui, hidden, "label");
         } else {
-            let mut f = font;
-            if kind == "TAB" && selected {
-                f.bold = true;
-            }
-            let l = kit::leaf(ui, ctx.sub_id("label"), kit::plain(&label, kit::font_id(&f), text_color), &label, Lay { wrap: false, ..Lay::default() });
+            let l = kit::leaf(ui, ctx.sub_id("label"), kit::plain(&label, kit::font_id(&text_font), text_color), &label, Lay::default());
             ctx.part(ui, l.response.id, "label");
         }
-        ui.add_space(pad.x);
+        ui.add_space(pad.x + aside);
         // a fitted press's area holds its padding already
         let rect = if fitted { ui.min_rect() } else { ui.min_rect().expand2(egui::vec2(0.0, pad.y)) };
         if framed {

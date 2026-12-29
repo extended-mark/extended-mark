@@ -2,7 +2,7 @@
 //! xtmd-egui-widgets gives anyone, and one of them replaced. It passes what ours does.
 
 // what the copied sources take from their crate, which is this one now
-pub use xtmd_egui_widgets::{a11y, look, rich, values, Act, Contract, Ctx, Props, Registry, Space, Widget, PAGE_WIDTH};
+pub use xtmd_egui_widgets::{a11y, frame, least, look, rich, values, Act, Contract, Ctx, Props, Registry, Space, Widget, PAGE_WIDTH};
 
 #[path = "../../../widgets/egui/src/widgets/mod.rs"]
 #[allow(dead_code)]
