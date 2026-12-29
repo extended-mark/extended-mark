@@ -183,7 +183,7 @@ jobs:
       fail-fast: false
       matrix:
         # each builds them all, and runs its share (tools/ci/rust-tests.mjs)
-        share: [1/2, 2/2]
+        share: [1/3, 2/3, 3/3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -202,7 +202,7 @@ jobs:
           workspaces: compiler
           key: tests-1
       - name: Tests
-        run: node tools/ci/rust-tests.mjs --shard ${{ matrix.share }} --least 100
+        run: node tools/ci/rust-tests.mjs --shard ${{ matrix.share }} --least 60
 
   npm:
     # on several machines at once: each builds what its packages use, and tests its own part of them
@@ -349,12 +349,27 @@ jobs:
         # the runner has one, and these parts of it may be missing
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > "$RUNNER_TEMP/sdk.log" || { tail -n 20 "$RUNNER_TEMP/sdk.log"; exit 1; }
       - name: Robolectric's Android, kept between runs
-        # by itself, and whether the tests pass or not: Maven Central doesn't always give it
         id: robolectric
-        uses: actions/cache/restore@v6
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('renderers/compose/gradle/libs.versions.toml') }}
+      - name: Robolectric's Android, fetched
+        # Robolectric would fetch it itself as the tests start, from Maven Central only, which turns GitHub's machines away
+        # at times: so from Google's copy of it first. One of another version is still Robolectric's to fetch
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        env:
+          version: 16-robolectric-13921718-i7
+          sha512: 0576318b89abb0a1c9a760a61bb68ccd2d509b33164b8265d6b1fb587a4b7629e1e805b6c7f8fbefab94fc03c8db8100b1d4856a32728803c242d2677aa7ec76
+        run: |
+          at=org/robolectric/android-all-instrumented/$version
+          name=android-all-instrumented-$version
+          mkdir -p ~/.m2/repository/$at && cd ~/.m2/repository/$at
+          for from in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+            curl -fsSL --retry 3 -O "$from/$at/$name.jar" -O "$from/$at/$name.jar.sha512" -O "$from/$at/$name.pom" -O "$from/$at/$name.pom.sha512" && echo "$sha512  $name.jar" | sha512sum -c && exit 0
+            rm -f "$name".*
+          done
+          echo "::warning::Robolectric's Android couldn't be fetched ahead: Robolectric tries it itself"
       - name: Gradle's downloads, kept between runs
         uses: actions/cache@v6
         with:
@@ -409,16 +424,6 @@ jobs:
             if [ "$try" != 3 ]; then sleep 60; fi
           done
           exit 1
-      - name: Is Robolectric's Android here?
-        id: fetched
-        if: always() && steps.robolectric.outputs.cache-hit != 'true'
-        run: if [ -n "$(find ~/.m2/repository/org/robolectric -name '*.jar' 2>/dev/null)" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Kept
-        if: always() && steps.fetched.outputs.yes == 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric.outputs.cache-primary-key }}
       - name: Not one was skipped
         working-directory: renderers/compose
         run: |

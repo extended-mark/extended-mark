@@ -27,7 +27,7 @@ export function programs(printed) {
 
 /** How long the slow programs take on CI's machine, in seconds, to share them out and to start the longest first. One that isn't
  * here counts as short: a number that is off only makes a share longer. The run names its slowest. */
-const SECONDS = { migrate_032: 148, migrate_previous: 94, decompile: 76, cli_checks: 65, migrate_032_format: 33, cli: 28, cli_rir: 26, migrate_packs: 17, check_schema: 14, migrate_032_language: 13, check_commonmark: 10, check_md_inline: 8 };
+const SECONDS = { migrate_032: 152, migrate_previous: 91, decompile: 86, cli_checks: 80, migrate_032_format: 49, cli_rir: 29, migrate_packs: 26, cli: 26, check_schema: 17, check_commonmark: 17, migrate_032_language: 16, lsp_server: 13, check_reads: 9, check_md_inline: 8 };
 const cost = (p) => SECONDS[p.name.split("/")[1]] ?? 2;
 
 /** One share of the programs, the longest first: each goes to the share that has the least so far. */
