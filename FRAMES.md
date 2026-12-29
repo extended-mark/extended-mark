@@ -1,6 +1,6 @@
 # Frames: the final plan
 
-**Status: approved on 29 December 2026, for release 0.4.1. Stage 1 is under way.** Each stage is approved before the next starts.
+**Status: approved on 29 December 2026, for release 0.4.1. The look of stage 1 was approved the same day, and stage 2 is under way.** The stages follow one another without waiting for approval, unless one misses its "done when".
 
 A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
 block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
@@ -199,7 +199,7 @@ No page in the repo uses it. `plane` and `spot` stay until stage 5.
 
 ## The stages
 
-Each stage ends in something to look at and approve, as its own merge request.
+Each stage ends in something to look at, as its own merge request.
 
 **Stage 1. Blocks you can use.** The seven blocks and the spacing rule, as a separate trial pack written in
 today's language, with no change to the compiler. Rewrite the stat tiles, the checklist and the shop page with
