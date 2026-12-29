@@ -41,7 +41,8 @@ export const PARTS = {
   android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "apps/playground/test/pages/", "tools/frames/texts.json", "tools/release/android-failures.py", "VERSION", ...CI],
 };
 
-function fits(pattern, file) {
+/** Whether a pattern of PARTS, without its `!`, fits a file. */
+export function fits(pattern, file) {
   const any = pattern.indexOf("**");
   if (any >= 0) return file.startsWith(pattern.slice(0, any)) && file.endsWith(pattern.slice(any + 2));
   return pattern.endsWith("/") ? file.startsWith(pattern) : file === pattern;

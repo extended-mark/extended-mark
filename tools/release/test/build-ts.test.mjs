@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { compilerOf, repo } from "../packages.mjs";
 
 const list = (...args) => execFileSync(process.execPath, [join(repo, "tools/release/build-ts.mjs"), "--list", ...args], { cwd: repo, encoding: "utf8" }).split("\n").filter(Boolean);
@@ -38,4 +38,23 @@ test("packages are tested with this repository's compiler, not the released one 
     if (before === undefined) delete process.env.XTMD_BINARY;
     else process.env.XTMD_BINARY = before;
   }
+});
+
+test("--needed builds every package of ours that a job's packages use, and those VS Code's extension is made with", () => {
+  const ci = readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8");
+  const built = (args) => execFileSync(process.execPath, [join(repo, "tools/release/build-ts.mjs"), "--needed", "--list-built", ...args], { cwd: repo, encoding: "utf8" }).split("\n").filter(Boolean);
+  // the folders a package.json names by `file:`, from the repository
+  const uses = (dir) => {
+    const pkg = JSON.parse(readFileSync(join(repo, dir, "package.json"), "utf8"));
+    return Object.values({ ...pkg.dependencies, ...pkg.devDependencies }).filter((v) => v.startsWith("file:")).map((v) => relative(repo, join(repo, dir, v.slice(5))));
+  };
+  const parts = [...ci.matchAll(/^\s+tests: (--(?:only|except) \S+)$/gm)].map((m) => m[1].split(" "));
+  for (const part of parts) {
+    const has = built(part);
+    for (const dir of has) for (const n of uses(dir)) assert.ok(has.includes(n), `${part.join(" ")}: ${dir} needs ${n}`);
+    assert.ok(list(...part).every((dir) => has.includes(dir)), part.join(" "));
+  }
+  const vscode = ci.match(/build-ts\.mjs (--only \S+) --needed\n/)[1].split(" ");
+  const has = built(vscode);
+  for (const n of uses("ide/vscode")) assert.ok(has.includes(n), `VS Code's extension needs ${n}`);
 });

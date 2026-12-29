@@ -2,12 +2,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PARTS, depends, hashes } from "../parts.mjs";
+import { PARTS, depends, fits, hashes } from "../parts.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const parts = Object.keys(PARTS);
@@ -26,10 +26,10 @@ test("a change reaches the parts it can break, and no other", () => {
   for (const f of [".github/workflows/ci.yml", ".github/actions/packages/action.yml", "tools/ci/parts.mjs"]) assert.deepEqual(of(f), parts, f);
 });
 
-test("every path a part names is there", () => {
+test("everything a part names fits a file there is", () => {
   const files = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 }).split("\n");
-  for (const [part, names] of Object.entries(PARTS))
-    for (const n of new Set(names.map((x) => x.replace(/^!/, "")))) assert.ok(existsSync(join(repo, n.split("**")[0])) && files.some((f) => f.startsWith(n.split("**")[0])), `${part}: ${n}`);
+  for (const [part, names] of Object.entries(PARTS)) for (const n of new Set(names.map((x) => x.replace(/^!/, "")))) assert.ok(files.some((f) => fits(n, f)), `${part}: ${n}`);
+  assert.ok(!files.some((f) => fits("apps/**.nosuch", f) || fits("VERSIO", f)), "an ending or a name that is wrong fits none");
 });
 
 test("a hash is a part's files', and `leave` leaves nothing else", () => {
@@ -99,4 +99,16 @@ test("no name in the workflows has a colon that would make it a mapping: GitHub 
     const bad = readFileSync(join(repo, ".github/workflows", f), "utf8").split("\n").filter((l) => /^\s*(- )?name: [^"'].*: /.test(l));
     assert.deepEqual(bad, [], f);
   }
+});
+
+test("when what to run can't be worked out, nothing passes for it", () => {
+  const ci = readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8");
+  // as GitHub runs a step: a failure ends it
+  const sh = (script) => spawnSync("bash", ["-e", "-c", script], { encoding: "utf8" });
+  assert.ok(ci.includes("hashes=$(node tools/ci/parts.mjs hash)\n") && !ci.includes("< <("), "a failure inside `< <( )` is not seen");
+  assert.notEqual(sh("hashes=$(false)\necho on").status, 0);
+  const part = ci.match(/^ {10}part\(\) \{\n[\s\S]*?^ {10}\}\n/m)[0];
+  const passes = (runs, result) => sh(`ok=true\n${part}part it "${runs}" "${result}"\ntest "$ok" = true`).status === 0;
+  assert.ok(passes("true", "success") && passes("false", "skipped"));
+  for (const [runs, result] of [["true", "skipped"], ["true", "failure"], ["false", "failure"], ["", "skipped"], ["", "success"]]) assert.ok(!passes(runs, result), `${runs || "nothing"}, ${result}`);
 });

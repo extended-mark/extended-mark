@@ -10,7 +10,7 @@
 // installed for the ones that need it. --only and --except (folders, comma-separated, as
 // `runtime,engines/web`) test some of the packages and build them all: CI tests them on several
 // machines at once, each naming its folders, and one taking every other, so none is left out.
-// --needed builds only the packages it tests and the ones those use.
+// --needed builds only the packages it tests and the ones those use. --list and --list-built say which it would test, and build.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, rmSync, symlinkSync } from "node:fs";
