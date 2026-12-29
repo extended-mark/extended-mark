@@ -1,6 +1,6 @@
 # Frames: the final plan
 
-**Status: approved on 29 December 2026, for release 0.4.1. The look of stage 1 was approved the same day, and stage 2 is under way.** The stages follow one another without waiting for approval, unless one misses its "done when".
+**Status: approved on 29 December 2026, for release 0.4.1. The look of stage 1 was approved the same day, stage 2 met its target, and stage 3 is next.** The stages follow one another without waiting for approval, unless one misses its "done when".
 
 A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
 block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
