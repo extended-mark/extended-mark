@@ -240,7 +240,7 @@ const SLOTS = {
                 @label(value = "no");
             }
         }`,
-  "a match on a let": `@frame(title = "f") {
+  "a match on a let": `@titled(title = "f") {
             body {
                 match (on) {
                     case true {

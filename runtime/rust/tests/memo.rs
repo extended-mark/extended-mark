@@ -11,7 +11,7 @@ use xtmd_runtime::{Drawn, Page, PageOptions};
 const SLOTS: &[(&str, &str)] = &[
     ("a let, two slots deep", "@column {\n @row {\n @label(value = \"on \\{on}\");\n }\n }"),
     ("a let's branch", "@column {\n if (on) {\n @label(value = \"yes\");\n } else {\n @label(value = \"no\");\n }\n }"),
-    ("a match on a let", "@frame(title = \"f\") {\n body {\n match (on) {\n case true {\n @label(value = \"yes\");\n }\n case false {\n @label(value = \"no\");\n }\n }\n }\n }"),
+    ("a match on a let", "@titled(title = \"f\") {\n body {\n match (on) {\n case true {\n @label(value = \"yes\");\n }\n case false {\n @label(value = \"no\");\n }\n }\n }\n }"),
     ("a let in a loop", "@column {\n for (i in 0..2) {\n let mine: text = on ? \"yes \\{i}\" : \"no \\{i}\";\n @row {\n @label(value = mine);\n }\n }\n }"),
     ("a widget that places its slot twice", "@twice {\n @label(value = \"on \\{on}\");\n }"),
 ];
