@@ -7,6 +7,8 @@
   "tidy": 30,
   "allRight": 29,
   "triesToClean": 1,
+  "spacedByHand": 124,
+  "tokensEach": 30517,
   "firstErrors": {
     "contracts.needs-proof": 2,
     "effects.for-changes-its-list": 1,
@@ -35,6 +37,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 12,
+      "tokens": 21020,
       "messages": []
     },
     {
@@ -46,6 +50,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 7,
+      "tokens": 27487,
       "messages": []
     },
     {
@@ -62,6 +68,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 0,
+      "tokens": 25587,
       "messages": [
         "prose.call-in-quote-or-item: a call, a control line, a comment or a closing `}` can't start inside a Markdown quote or list item: use `@quote`, or `@bullets` and `@item`, and write `\\@` to show an @ there",
         "prose.call-line-end: a call in prose ends with `;`, or with ` {` when a block follows"
@@ -76,6 +84,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 6,
+      "tokens": 23665,
       "messages": []
     },
     {
@@ -87,6 +97,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 2,
+      "tokens": 34099,
       "messages": []
     },
     {
@@ -98,6 +110,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 5,
+      "tokens": 22276,
       "messages": []
     },
     {
@@ -109,6 +123,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 0,
+      "tokens": 19638,
       "messages": []
     },
     {
@@ -120,6 +136,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 0,
+      "tokens": 29784,
       "messages": []
     },
     {
@@ -131,6 +149,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 4,
+      "tokens": 31795,
       "messages": []
     },
     {
@@ -142,6 +162,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 8,
+      "tokens": 30454,
       "messages": []
     },
     {
@@ -153,6 +175,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 31522,
       "messages": []
     },
     {
@@ -164,6 +188,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 26116,
       "messages": []
     },
     {
@@ -175,6 +201,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 30031,
       "messages": []
     },
     {
@@ -188,6 +216,8 @@
         "can't tick \"Order lunch\""
       ],
       "broken": [],
+      "spaced": 0,
+      "tokens": 17087,
       "messages": []
     },
     {
@@ -205,6 +235,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 5,
+      "tokens": 36341,
       "messages": [
         "effects.for-changes-its-list: a plain `for` reads: its body can't change `basket`, which it walks, with `remove_at`. Walk it with `mut for`",
         "contracts.needs-proof: `remove_at`'s `pos` is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
@@ -219,6 +251,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 4,
+      "tokens": 31741,
       "messages": []
     },
     {
@@ -230,6 +264,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 39661,
       "messages": []
     },
     {
@@ -241,6 +277,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 4,
+      "tokens": 37778,
       "messages": []
     },
     {
@@ -252,6 +290,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 2,
+      "tokens": 29365,
       "messages": []
     },
     {
@@ -263,6 +303,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 4,
+      "tokens": 24113,
       "messages": []
     },
     {
@@ -274,6 +316,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 5,
+      "tokens": 38702,
       "messages": []
     },
     {
@@ -289,6 +333,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 4,
+      "tokens": 27847,
       "messages": [
         "names.unknown-pack: there is no pack `kit` in this build"
       ]
@@ -308,6 +354,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 38200,
       "messages": [
         "syntax.keyword-as-name: `step` is a keyword, so it can't be a field's name, after a dot included",
         "prose.brace-ends-its-line: an opening brace ends its line: the block's prose starts on the next line",
@@ -323,6 +371,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 2,
+      "tokens": 23219,
       "messages": []
     },
     {
@@ -334,6 +384,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 2,
+      "tokens": 25157,
       "messages": []
     },
     {
@@ -345,6 +397,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 3,
+      "tokens": 42106,
       "messages": []
     },
     {
@@ -360,6 +414,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 8,
+      "tokens": 41788,
       "messages": [
         "contracts.needs-proof: `meter`'s `max` is a number 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`",
         "contracts.needs-proof: this place is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
@@ -374,6 +430,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 6,
+      "tokens": 35898,
       "messages": []
     },
     {
@@ -385,6 +443,8 @@
       "codes": [],
       "lacks": [],
       "broken": [],
+      "spaced": 10,
+      "tokens": 34184,
       "messages": []
     },
     {
@@ -401,6 +461,8 @@
       ],
       "lacks": [],
       "broken": [],
+      "spaced": 6,
+      "tokens": 38853,
       "messages": [
         "file.drawing-in-definitions: nothing above the `@@@` line draws: expected a declaration, found `}`",
         "contracts.needs-proof: `ratings` is a list<int>, and nothing proves this value is: an item: it may not be a whole number. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"

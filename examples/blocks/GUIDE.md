@@ -34,13 +34,15 @@ don't use `row`, `column` or `grid`.**
 
 | Block | For | Its parts |
 |---|---|---|
-| `parts` | A page with more than one part: stands around them all | children |
-| `section(title, note)` | A titled part | `body`, `buttons` |
+| `parts` | Stands around everything after the first paragraph, on any page with two blocks or more | children |
+| `section(title, note)` | A titled part | children |
+| `section_with_buttons(title, note)` | The same with buttons beside the title | `buttons`, `body` |
 | `split` | A main part with a side part beside it | `main`, `side` |
 | `card(tone)` | One group with an edge around it | children |
 | `cards` | Cards to compare, side by side and equally wide | `card`s |
 | `tiles` | Key numbers | `tile(label, value, change, note, tone)` |
 | `items(divided)` | Rows of the same kind | `entry`s, each with `body` and `end` |
+| `bar(label, value, max, shown, tone)` | How much of something: its name, a bar, and the amount in words (`shown`) | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
 | `actions` | Buttons that belong together | children |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
@@ -57,16 +59,14 @@ import blocks;
     @split {
         @slot main {
             @section(title = "This week", note = "Two jobs") {
-                @slot body {
-                    @items(divided = true) {
-                        @entry {
-                            @slot body {
-                                @label(value = "Water the beans", weight = weight.MEDIUM);
-                                @label(value = "Every evening", size = text_size.SMALL, tone = color.MUTED);
-                            }
-                            @slot end {
-                                @label(value = "Kim", tone = color.MUTED);
-                            }
+                @items(divided = true) {
+                    @entry {
+                        @slot body {
+                            @label(value = "Water the beans", weight = weight.MEDIUM);
+                            @label(value = "Every evening", size = text_size.SMALL, tone = color.MUTED);
+                        }
+                        @slot end {
+                            @label(value = "Kim", tone = color.MUTED);
                         }
                     }
                 }
@@ -81,9 +81,12 @@ import blocks;
 }
 ```
 
-What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@meter(value, max, label, tone)`,
-`@press(label, click, tone, disabled)`, `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`,
-`@code(src, lang)`, and Markdown.
+What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@press(label, click, tone, disabled)`,
+ `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`, `@code(src, lang)`, and Markdown.
+
+- An icon's `label` is read aloud and never drawn. Put a `@label` beside the icon, in a `@frame(direction = direction.ACROSS)`.
+- One button of a group is the main one: `tone = color.ACCENT`. Leave the others plain.
+- Only say what was asked for. `note` is optional: leave it out sooner than make something up.
 
 ## A page that does something
 
@@ -196,9 +199,13 @@ In all \{trips.map(fn(t) { return t.days; }).sum().or(0)} days.
 
 ## What the checker asks for most
 
-- **"nothing proves this value is"**: a number that has a range needs one that surely fits. End it with `.clamp(low, high)`.
+- **Write numbers as plain `number`**, with no range and not `int`: `mut n: number = 0;`, `fn total(): number {`. Then
+  `n = n + 1` just works. A range, as in `int 0..10`, is a promise: everything put there has to end in `.clamp(0, 10)`.
+  A slider's value is the one that wants a range.
+- **A button that changes the list it stands in** (removes its own row, ticks it) needs `@mut for`, not `@for`.
+- **Names are small letters with `_`**: `done_count`, never `doneCount`.
 - **A list item may not be there**: `list.at(0)`, `.first()`, `.find(…)` and `.sum()` give an `opt`. Say what else: `.or(0)`.
 - **"is a keyword"**: `step`, `type`, `record`, `token`, `slot`, `view`, `event`, `only` and `any` can't be names.
-- Lists have `len at first last add remove count some all find filter map sum sorted reversed join`. Numbers have
-  `round floor abs min max clamp fmt(places)`. Text has `len trim lower upper has starts ends like replace split`.
+- A list has `len at first last add remove count some all find filter map sum sorted reversed join`. A number has
+  `round floor abs min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
 - `cond ? a : b` picks a value. There is no `+=`, no `null` and no `while`.

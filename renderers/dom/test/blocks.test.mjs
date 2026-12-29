@@ -67,6 +67,18 @@ test("cards are equally wide and high on a line, and one under another on a phon
   }
 });
 
+test("a bar shows its name and its amount, and takes any number", async () => {
+  const text = `import blocks;\n\nfn n(x: number): number {\n    return x;\n}\n@@@\n@bar(label = "Half", value = n(2), max = n(4), shown = "2 of 4");\n@bar(label = "Over", value = n(9), max = n(4));\n@bar(label = "Of nothing", value = n(0), max = n(0));\n@bar(label = "Under", value = n(-3));\n`;
+  const page = await at(360, text);
+  assert.deepEqual(page.errors, []);
+  assert.ok(await page.getByText("Half", { exact: true }).isVisible() && await page.getByText("2 of 4", { exact: true }).isVisible());
+  const drawn = await page.locator(".xtmd-root [role=group]").evaluateAll((all) => all.map((el) => Math.round(100 * (el.firstElementChild?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width)));
+  assert.deepEqual(drawn, [50, 100, 0, 0]);
+  assert.match(await xtmd(page, "markdown"), /- Half: 2 of 4\n[\s\S]*- Over: 9 of 4/);
+  assert.deepEqual(await broken(page), []);
+  await page.close();
+});
+
 test("no page says anything about spacing, sizes or the width it is read at", () => {
   assert.ok(pages.length >= 5);
   for (const name of pages) {
@@ -98,7 +110,7 @@ test("long words, long titles and many buttons fold too", async () => {
     @tile(label = "B", value = "2");
 }
 
-@section(title = "${word} and a title that goes on for longer than a phone is wide", note = "${word}") {
+@section_with_buttons(title = "${word} and a title that goes on for longer than a phone is wide", note = "${word}") {
     @slot body {
         @items(divided = true) {
             @entry {

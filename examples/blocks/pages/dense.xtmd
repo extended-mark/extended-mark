@@ -29,7 +29,7 @@ let runs: list<run> = [
 
     @split {
         @slot main {
-            @section(title = "Last runs", note = "Newest first") {
+            @section_with_buttons(title = "Last runs", note = "Newest first") {
                 @slot body {
                     @items(divided = true) {
                         @for (r in runs) {
@@ -55,20 +55,16 @@ let runs: list<run> = [
         @slot side {
             @card(tone = color.WARN) {
                 @section(title = "Needs you") {
-                    @slot body {
-                        Two suites failed twice in a row on the same branch.
+                    Two suites failed twice in a row on the same branch.
 
-                        @actions {
-                            @press(label = "Open the log", tone = color.ACCENT);
-                            @press(label = "Mute for today");
-                        }
+                    @actions {
+                        @press(label = "Open the log", tone = color.ACCENT);
+                        @press(label = "Mute for today");
                     }
                 }
             }
             @section(title = "Queue") {
-                @slot body {
-                    @empty(title = "Nothing is waiting", note = "The next run starts at 18:00.", icon = glyph.CHECK);
-                }
+                @empty(title = "Nothing is waiting", note = "The next run starts at 18:00.", icon = glyph.CHECK);
             }
         }
     }

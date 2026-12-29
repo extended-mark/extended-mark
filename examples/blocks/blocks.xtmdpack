@@ -13,7 +13,7 @@ package blocks;
 
 pack blocks@1 {
     uses core@2;
-    provides direction, align_to, room, narrow, frame, card, cards, parts, section, tile, tiles, entry, items, form, actions, split, empty;
+    provides direction, align_to, room, narrow, frame, card, cards, parts, section, section_with_buttons, bar, badge, tile, tiles, entry, items, form, actions, split, empty;
 }
 
 //@about How wide a block's parts like to be before they go on a line of their own.
@@ -155,11 +155,41 @@ widget parts() {
     }
 }
 
-//@about A part of a page: its title, its buttons at the end of that line, and its content.
+//@about A part of a page: its title and its content.
 //@param note a sentence under the title
 widget section(title: text[1...], note: text = "") {
+    slot children: view;
+
+    view {
+        @flex(gap = space.L) {
+            @flex(gap = space.XS) {
+                @label(value = title, size = text_size.LARGE, weight = weight.BOLD);
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                }
+            }
+            @flex(gap = space.L) {
+                @children;
+            }
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        @if (note != "") {
+            \{note}
+        }
+
+        \{children}
+    }
+}
+
+//@about A section whose title has buttons at the end of its line.
+//@param note a sentence under the title
+widget section_with_buttons(title: text[1...], note: text = "") {
+    slot buttons: view;
     slot body: view;
-    slot buttons: opt<view>;
 
     view {
         @flex(gap = space.L) {
@@ -172,10 +202,8 @@ widget section(title: text[1...], note: text = "") {
                         }
                     }
                 }
-                if (let a: view = buttons) {
-                    @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
-                        @a;
-                    }
+                @flex(axis = axis.X, wrap = true, align = align.CENTER, gap = space.M) {
+                    @buttons;
                 }
             }
             @flex(gap = space.L) {
@@ -195,11 +223,51 @@ widget section(title: text[1...], note: text = "") {
     }
 }
 
+//@about How much of something, with its name before it and the amount in words after it.
+//@param value how much there is, of max; what is outside is drawn as the nearest end
+//@param shown the amount in words: "4 votes", "80%"
+widget bar(label: text, value: number, max: number = 100, shown: text = "", tone: opt<color> = opt.NONE) {
+    view {
+        let most: number = max.max(0.001);
+        @flex(gap = space.S) {
+            @flex(axis = axis.X, wrap = true, align = align.BASELINE, gap = space.M) {
+                @sizing(grow = 1, basis = size.ROW) {
+                    @label(value = label);
+                }
+                if (shown != "") {
+                    @label(value = shown, size = text_size.SMALL, tone = color.MUTED);
+                }
+            }
+            @meter(value = (value / most * 100).clamp(0, 100), label = label, tone = tone);
+        }
+    }
+
+    markdown {
+        - \{label}: \{shown == "" ? "\{value} of \{max}" : shown}
+    }
+}
+
+//@about A state in a word, with its symbol and colour: the word is always there for those who can't tell the others.
+widget badge(value: text, icon: opt<glyph> = opt.NONE, tone: color = color.MUTED) {
+    view {
+        @flex(axis = axis.X, align = align.CENTER, gap = space.S) {
+            if (let i: glyph = icon) {
+                @icon(name = i, tone = tone, size = text_size.SMALL);
+            }
+            @label(value = value, size = text_size.SMALL, weight = weight.MEDIUM, tone = tone);
+        }
+    }
+
+    markdown {
+        \{value}
+    }
+}
+
 //@about One key number: what it is, the number large, how it changed.
 //@param tone the colour of the change
 widget tile(
-    label: text[1...],
-    value: text[1...],
+    label: text,
+    value: text,
     change: text = "",
     note: text = "",
     tone: color = color.MUTED,

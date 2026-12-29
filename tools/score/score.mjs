@@ -104,11 +104,10 @@ const HAS = {
 };
 
 /** What the page doesn't do of what was asked, in words. */
-async function lacks(page, xtmd, request) {
+async function lacks(page, request) {
   const out = [];
   const shown = async () => plain(`${await page.locator("#app").innerText()}\n${(await page.locator("#app input, #app textarea").evaluateAll((all) => all.map((e) => e.value))).join("\n")}`);
-  // what is there from the start may also be said by the page's Markdown, which is what a reader without a screen gets
-  const start = `${await shown()} ${plain(await xtmd(page, "markdown"))}`;
+  const start = await shown();
   for (const s of request.says ?? []) if (!start.includes(plain(s))) out.push(`doesn't say "${s}"`);
   for (const [what, n] of Object.entries(request.has ?? {})) {
     const m = await page.locator(`#app :is(${HAS[what]})`).count();
@@ -211,7 +210,7 @@ async function report(folder, name) {
       r.broken.push(...(await broken(p)).map((b) => `at ${width}: ${b}`));
       if ([360, 1280].includes(width)) await p.screenshot({ path: join(root, "seen", `${request.id}-${width}.png`), fullPage: true });
     }
-    r.lacks = await lacks(p, dom.xtmd, request);
+    r.lacks = await lacks(p, request);
     if (p.errors.length > 0) r.lacks.push(`fails: ${p.errors[0]}`);
     await p.close();
     return r;

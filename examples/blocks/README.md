@@ -17,7 +17,9 @@ import blocks;
 
 | Block | For |
 |---|---|
-| `section` | A title, its buttons and its content |
+| `section`, `section_with_buttons` | A title and its content, with buttons beside the title or without |
+| `bar` | How much of something: its name, a bar and the amount in words |
+| `badge` | A state in a word, with its symbol and colour |
 | `tiles`, `tile` | Key numbers, side by side and equally wide |
 | `items`, `entry` | Rows of the same kind, each with something at its end |
 | `form` | Fields, and the buttons that send them |
