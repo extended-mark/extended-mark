@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const NAMES = ["home", "playground", "live", "built", "embedded"];
+const NAMES = ["home", "playground", "live", "built", "embedded", "chat"];
 
 // One copy of each: the packages of ours are linked from their own folders, which may have others. Found from here, by
 // each package's own exports, wherever it is asked for.
@@ -32,6 +32,7 @@ const PAGES = {
   live: { title: "Live · Extended Mark", about: "An Extended Mark page compiled in the browser as its text is typed." },
   built: { title: "Built ahead · Extended Mark", about: "An Extended Mark page turned into HTML before anybody opens it." },
   embedded: { title: "In an app · Extended Mark", about: "An Extended Mark page as part of a React app, which holds its state and hears what it calls." },
+  chat: { title: "Chat · Extended Mark", about: "A model answers in Extended Mark, and the page is drawn while it writes." },
 };
 
 export async function buildBundle({ minify = true, sourcemap = !minify } = {}) {
@@ -156,7 +157,7 @@ ${given === undefined ? "" : `<script type="application/json" id="given">${JSON.
   write("built", { ...ahead.built(facts), given: facts });
 
   writeFileSync(join(outdir, "basket.ir.json"), JSON.stringify(ir("basket")));
-  for (const name of ["playground", "live", "embedded"]) write(name);
+  for (const name of ["playground", "live", "embedded", "chat"]) write(name);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

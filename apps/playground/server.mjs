@@ -25,6 +25,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
+import { chatWith } from "./chat.mjs";
 
 const gzipAsync = promisify(gzip);
 
@@ -39,7 +40,7 @@ const SERVICE = "xtmd-playground";
 export const PACKS = { graphs: join(repo, "examples/graphs") };
 
 /** The pages, each a file in dist/ (build.mjs), as everything they load is. */
-const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html" };
+const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/chat": "chat.html" };
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -265,6 +266,7 @@ export async function startServer(options = {}) {
   const port = options.port ?? Number(env.PORT ?? 8080);
   const host = options.host ?? env.HOST ?? "0.0.0.0";
   const examplesDir = options.examplesDir ?? join(here, "examples");
+  const chat = chatWith({ key: env.AGENT_TEST, blocks: join(repo, "examples/blocks"), log, ...options.chat });
   const distDir = options.distDir ?? (env.PLAYGROUND_DIST || join(here, "dist"));
   const files = fileCache();
   const alerter =
@@ -311,7 +313,9 @@ export async function startServer(options = {}) {
         await handleReport(req, res, id);
         return;
       }
+      if (path === "/api/chat" && req.method === "POST") return void (await chat.answer(req, res));
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "only GET here");
+      if (path === "/api/chat/pack") return void (await send(req, res, 200, await chat.pack()));
       if (path === "/healthz") {
         const missing = ["home.html", "playground.js", "compiler.worker.js", "xtmd.wasm"].filter((f) => !existsSync(join(distDir, f)));
         const ok = !missing.length;

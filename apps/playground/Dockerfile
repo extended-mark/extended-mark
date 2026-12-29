@@ -70,7 +70,9 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # the packs a page may import (server.mjs: PACKS), where they are in the repo
 COPY examples/graphs ./examples/graphs
-COPY --from=ui /src/apps/playground/server.mjs /src/apps/playground/package.json ./apps/playground/
+# what /chat writes with, and the guide its model reads
+COPY examples/blocks/blocks.xtmdpack examples/blocks/GUIDE.md ./examples/blocks/
+COPY --from=ui /src/apps/playground/server.mjs /src/apps/playground/chat.mjs /src/apps/playground/package.json ./apps/playground/
 COPY --from=ui /src/apps/playground/examples ./apps/playground/examples
 COPY --from=ui /src/apps/playground/dist ./apps/playground/dist
 USER node
