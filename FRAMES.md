@@ -240,6 +240,25 @@ and `spot` keep working as they do today.
 - **Rows can fold differently in one list**, when one row's end is much wider than the others'. A frame checks itself,
   not its neighbours. Stage 2 should say whether that counts as broken.
 
+## What stage 2 found
+
+The check holds. The trial is `tools/frames`; its README says how frames are made, drawn and measured.
+
+| Run | Frames | Got past and broke | Good ones refused |
+|---|---|---|---|
+| Text at its usual size, 320 to 1920 | 3,000 | 0 | 17 of 1,913 (0.9%) |
+| Text at 200%, 640 to 1920 | 1,000 | 0 | 31 of 685 (4.5%) |
+| Three other fonts | 1,200 | 0 | 11 of 771 (1.4%) |
+
+- **The widths have to be drawn too, not only checked.** The browser presses a child below its smallest usable width
+  as soon as another wants the room. So the compiler writes each width into the page, as `min-width`.
+- **It isn't enough on a phone with text at 200%.** Of 172 frames the check allowed, 50 broke at 320 to 390 wide.
+  Text twice as big needs a page twice as wide. The promise is for a page 640 wide or more at 200%.
+- **A list of any length can't be kept on one line.** That is an error of its own: let it wrap, or scroll.
+- **Text is within the check's widths on egui and Android**, in their own fonts. Only text was measured there: how
+  frames are laid out on them is stage 3's.
+- **What a widget draws has to hold as well.** A word longer than a button ran out over its edge, in 0.4.0 too.
+
 ## Risks
 
 | Risk | What we do |

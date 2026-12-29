@@ -26,10 +26,10 @@ export const ICON = 1.25;
 export const SCROLLED = 20;
 
 // The widest each letter is in the fonts pages are read in, in em: DejaVu Sans's and Verdana's, which are
-// wider than the systems' own. A letter that isn't here counts as WIDE.
+// wider than the systems' own, and Roboto's with Material's room between letters where that is more. A letter that isn't here counts as WIDE.
 const WIDE = 1.4;
 const LETTERS = [
-  ["il'|jI.,:;!", 0.41], [" frt()[]/\\-\"", 0.46], ["cksvxyzJL", 0.65], ["abdeghnopquEFT?*_", 0.7],
+  ["il'|jI.,:;!", 0.41], [" frt()[]-\"", 0.46], ["/\\", 0.5], ["cksvxyzJL", 0.65], ["abdeghnopquEFT?*_", 0.7],
   ["0123456789$ABCKPRSVXYZ€", 0.78], ["DGHNOQU+=<>~^#", 0.86], ["mMWw%@&…–—", 1.1],
 ];
 const LETTER = new Map(LETTERS.flatMap(([ls, w]) => [...ls].map((l) => [l, w])));
