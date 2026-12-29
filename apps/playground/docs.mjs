@@ -1,7 +1,7 @@
 // The docs (docs/**/*.xtmd) as pages of the site: which there are, in the order they are read, and where their links lead.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -56,11 +56,11 @@ export function sourceOf(doc, base = "") {
         return line;
       }
       return line.replace(/\]\(([^)\s#]+)(#[^)\s]*)?\)/g, (all, to, at = "") => {
-        if (/^([a-z]+:|\/)/.test(to)) return all;
+        // a path as the docs write it, and no `](url)` that shows how a link looks. That the file is there is tools/docs' to test
+        if (!/^\.\.?\//.test(to) && !/^[\w./-]+\.md$/.test(to)) return all;
         const file = resolve(dirname(from), to);
-        if (!existsSync(file)) return all;
         const other = DOCS.find((d) => join(repo, "docs", `${d.file}.md`) === file);
-        return `](${other ? base + pathOf(other.slug) : `${SOURCE}/${statSync(file).isDirectory() ? "tree" : "blob"}/main/${relative(repo, file)}`}${at})`;
+        return `](${other ? base + pathOf(other.slug) : `${SOURCE}/${extname(file) ? "blob" : "tree"}/main/${relative(repo, file)}`}${at})`;
       });
     })
     .join("\n");

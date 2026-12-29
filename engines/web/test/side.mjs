@@ -37,15 +37,18 @@ export function irOf(file, packs = []) {
   return JSON.parse(readFileSync(out, "utf8")).ir;
 }
 
-/** The same, while other work goes on. */
-async function irLater(file, packs) {
-  const out = join(dir, `${n++}.ir.json`);
-  try {
-    await promisify(execFile)(xtmd(), ["compile", file, ...packs.flatMap((p) => ["--pack", p]), "--out", out]);
-  } catch {
-    return undefined;
-  }
-  return JSON.parse(readFileSync(out, "utf8")).ir;
+/** The IR of every document under the folders that compiles, by its path: one run of xtmd, which compiles core once and not a time a
+ * document. */
+async function irsOf(folders, packs) {
+  const out = join(dir, `all${n++}`);
+  const args = ["compile", ...folders.map((f) => join(repo, f)), ...packs.flatMap((p) => ["--pack", p]), "--out", out, "--format", "json"];
+  // it exits with 1 when a document has errors, as some have on purpose
+  const said = await promisify(execFile)(xtmd(), args, { maxBuffer: 1 << 28 }).catch((e) => {
+    if (e.code !== 1) throw e;
+    return e;
+  });
+  const lines = said.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  return new Map(lines.filter((l) => l.result === "written").map((l) => [l.file, JSON.parse(readFileSync(l.out, "utf8")).ir]));
 }
 
 /** Each of them through `run`, as many at once as there are processors. */
@@ -62,15 +65,14 @@ export async function each(all, run) {
 /** Every document under the folders, with its IR: one that needs none of the packs has none, one with errors is left out, and of
  * those that are the same page the first. */
 export async function pages(folders, packs) {
-  const files = folders.flatMap((d) => documents(join(repo, d)));
-  const irs = [];
-  await each(files, async (f, k) => (irs[k] = (await irLater(f, packs)) ?? (await irLater(f, []))));
+  const [withPacks, without] = await Promise.all([irsOf(folders, packs), irsOf(folders, [])]);
   const was = new Set();
-  return files.flatMap((f, k) => {
-    const same = JSON.stringify(irs[k]);
-    if (!irs[k] || was.has(same)) return [];
+  return folders.flatMap((d) => documents(join(repo, d))).flatMap((f) => {
+    const ir = withPacks.get(f) ?? without.get(f);
+    const same = JSON.stringify(ir);
+    if (!ir || was.has(same)) return [];
     was.add(same);
-    return [{ id: f.slice(repo.length + 1), ir: irs[k] }];
+    return [{ id: f.slice(repo.length + 1), ir }];
   });
 }
 

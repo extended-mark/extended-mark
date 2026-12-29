@@ -219,12 +219,12 @@ jobs:
         include:
           - part: compiler and runtime
             tests: --only compiler/npm,runtime
-          - part: widgets
-            tests: --only widgets
+          - part: widgets and the plain web
+            tests: --only widgets,renderers/dom
           - part: engines
             tests: --only engines
-          - part: renderers and live
-            tests: --except compiler/npm,runtime,widgets,engines,apps/playground
+          - part: frameworks and live
+            tests: --except compiler/npm,runtime,widgets,renderers/dom,engines,apps/playground
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
@@ -251,6 +251,9 @@ jobs:
       - name: Built, in order
         run: node tools/release/build-ts.mjs $tests --needed
       - name: Tested
+        env:
+          # the site as the step before built it: each file of its browser tests would build it again
+          XTMD_SITE_DIST: ${{ github.workspace }}/apps/playground/dist
         run: node tools/release/build-ts.mjs --test-only $tests
 
   repository:
@@ -345,13 +348,19 @@ jobs:
       - name: The Android SDK the project builds with
         # the runner has one, and these parts of it may be missing
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > "$RUNNER_TEMP/sdk.log" || { tail -n 20 "$RUNNER_TEMP/sdk.log"; exit 1; }
-      - name: Gradle's downloads, and Robolectric's Android, kept between runs
+      - name: Robolectric's Android, kept between runs
+        # by itself, and whether the tests pass or not: Maven Central doesn't always give it
+        id: robolectric
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('renderers/compose/gradle/libs.versions.toml') }}
+      - name: Gradle's downloads, kept between runs
         uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ~/.m2/repository/org/robolectric
           key: android-${{ hashFiles('**/*.gradle.kts', 'renderers/compose/gradle/**') }}
           restore-keys: |
             android-
@@ -400,6 +409,16 @@ jobs:
             if [ "$try" != 3 ]; then sleep 60; fi
           done
           exit 1
+      - name: Is Robolectric's Android here?
+        id: fetched
+        if: always() && steps.robolectric.outputs.cache-hit != 'true'
+        run: if [ -n "$(find ~/.m2/repository/org/robolectric -name '*.jar' 2>/dev/null)" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Kept
+        if: always() && steps.fetched.outputs.yes == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
       - name: Not one was skipped
         working-directory: renderers/compose
         run: |
