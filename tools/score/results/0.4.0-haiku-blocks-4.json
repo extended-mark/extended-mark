@@ -3,9 +3,9 @@
   "requests": 30,
   "firstTime": 27,
   "inTheEnd": 30,
-  "doesWhatWasAsked": 26,
+  "doesWhatWasAsked": 28,
   "tidy": 30,
-  "allRight": 26,
+  "allRight": 28,
   "triesToClean": 1,
   "spacedByHand": 0,
   "tokensEach": 12385,
@@ -340,9 +340,7 @@
       "compiles": true,
       "firstCodes": [],
       "codes": [],
-      "lacks": [
-        "doesn't come to say \"3 of 3 are on\""
-      ],
+      "lacks": [],
       "broken": [],
       "spaced": 0,
       "tokens": 10370,
@@ -394,10 +392,7 @@
       "compiles": true,
       "firstCodes": [],
       "codes": [],
-      "lacks": [
-        "still says \"Lunch on Friday?\"",
-        "doesn't come to say \"Nothing left to read\""
-      ],
+      "lacks": [],
       "broken": [],
       "spaced": 0,
       "tokens": 11198,

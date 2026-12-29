@@ -28,6 +28,12 @@ test("the innermost frame that needs too much is named, with the way out, and no
   assert.deepEqual(errors.map((e) => [e.at, e.gets, e.fix]), [["frame.1.0", 288 - 34, "leave out what keeps them on one line, so that they wrap"]]);
 });
 
+test("boxes held too narrow by their shares are the shares' fault, and not each box's", () => {
+  const box = { dir: "down", card: true, kids: [text] };
+  assert.deepEqual(check({ dir: "across", shares: [1, 1, 1, 1], kids: [box, box, box, box] }).map((e) => [e.at, e.fix]), [["frame", "leave the shares out, so that they wrap"]]);
+  assert.deepEqual(check({ dir: "down", columns: 4, kids: [box] }).map((e) => [e.at, e.fix]), [["frame", "take fewer columns"]]);
+});
+
 test("a short text needs no more than its own width, and one that isn't known the least that can be read", () => {
   assert.ok(need({ kind: "text", text: "12" }) < 2 * EM);
   assert.equal(need({ kind: "text", text: "a sentence that goes on" }), 5 * EM);

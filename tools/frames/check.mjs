@@ -98,6 +98,8 @@ function visit(n, room, at, out) {
     else if (n.dir === "across" && n.narrow === "scroll") gets = Number.isFinite(need(k)) ? Math.max(SCROLLED * EM, need(k)) : SCROLLED * EM;
     // one that breaks by itself is named itself, and not only what holds it
     const where = `${at}.${i}`;
+    // one that would fit if it weren't for its share or its column is this frame's fault, not its own
+    if ((n.columns || (n.dir === "across" && n.shares)) && need(k) <= inside) gets = Math.max(gets, need(k));
     if (k.kids) visit(k, gets, where, out);
     else if (need(k) > gets + 0.01 && n.dir === "across" && n.narrow === "scroll") out.push({ at: where, needs: need(k), gets, fix: "let its text wrap" });
   });
