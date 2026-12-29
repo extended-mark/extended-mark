@@ -132,8 +132,8 @@ class FrameTest {
         val grid = frame(press("A"), press("B"), press("C"), props = mapOf("columns" to V.num(2)))
         drawn(300, grid) { at ->
             assertEquals(at("A").left.value, at("C").left.value, 0.6f)
-            assertEquals(at("A").width.value, at("B").width.value, 1f)
-            assertEquals(146f, at("A").width.value, 1f)
+            assertEquals((at("A").right - at("A").left).value, (at("B").right - at("B").left).value, 1f)
+            assertEquals(146f, (at("A").right - at("A").left).value, 1f)
             assertTrue(at("C").top >= at("A").bottom)
         }
     }
