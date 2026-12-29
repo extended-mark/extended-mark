@@ -5,10 +5,11 @@
 //   PI=<pi's cli> node tools/score/agent.mjs --prompt        the system prompt as it reaches the model, with no key
 //
 // PI_NODE is the Node that runs pi, when it wants a newer one than this. Writes a folder `score.mjs report /tmp/run <name>`
-// reads, in /tmp/run/said what each agent said and ran, and /tmp/run/system.md, the prompt.
+// reads, in /tmp/run/said what each agent said and ran, and /tmp/run/system.md, the prompt. The same line again asks only
+// what was broken off, as by a server that was down.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -32,7 +33,14 @@ function between(url, key, onSystem) {
     if (body) onSystem(systemOf(JSON.parse(body)));
     if (!url) return void res.writeHead(400).end("{}");
     try {
-      const got = await fetch(url + req.url, { method: req.method, headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: body || undefined });
+      const ask = () => fetch(url + req.url, { method: req.method, headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: body || undefined });
+      let got = await ask();
+      // too many at once is the server's limit, not the agent's failure: it waits, and doesn't learn of it
+      for (let k = 0; got.status === 429 && k < 12; k++) {
+        await got.body?.cancel();
+        await new Promise((ok) => setTimeout(ok, 5000 + Math.random() * 5000));
+        got = await ask();
+      }
       res.writeHead(got.status, { "content-type": got.headers.get("content-type") ?? "application/json" });
       if (got.body) for await (const chunk of got.body) res.write(chunk);
       res.end();
@@ -72,7 +80,9 @@ export function took(events) {
 
 async function run(url, model, into, { which = "requests", only = Infinity, prompt = false, effort } = {}) {
   const root = resolve(into);
-  if (!prompt) prepare(root, { xtmd: process.env.XTMD ?? join(repo, "compiler/target/release/xtmd"), version: "0.4.0", guide: true, which });
+  // a run in the folder already is gone on with: what has no answer yet, or was broken off, is asked afresh
+  const on = existsSync(join(root, "said"));
+  if (!prompt && !on) prepare(root, { xtmd: process.env.XTMD ?? join(repo, "compiler/target/release/xtmd"), version: "0.4.0", guide: true, which });
   const home = mkdtempSync(join(tmpdir(), "pi-"));
   let system;
   const server = await between(url, process.env.KEY, (s) => (system ??= s));
@@ -82,15 +92,22 @@ async function run(url, model, into, { which = "requests", only = Infinity, prom
       await agent(root, home, model, "Hello");
       return system;
     }
-    mkdirSync(join(root, "said"));
-    const queue = (which === "held" ? held : requests).slice(0, only);
-    const tokens = {};
+    mkdirSync(join(root, "said"), { recursive: true });
+    const done = ({ id }) => {
+      const f = join(root, "said", `${id}.json`);
+      return existsSync(f) && !JSON.parse(readFileSync(f, "utf8")).failed;
+    };
+    const queue = (which === "held" ? held : requests).slice(0, only).filter((q) => !done(q));
+    const tokens = on ? JSON.parse(readFileSync(join(root, "tokens.json"), "utf8")) : {};
     const all = [];
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let q = queue.shift(); q; q = queue.shift()) {
         const cwd = join(root, "asked", q.id);
         // the language is in the prompt, and the request is what the agent is told
         for (const f of ["GUIDE.md", "README.md", "docs", "request.md"]) rmSync(join(cwd, f), { recursive: true, force: true });
+        rmSync(join(cwd, "page.xtmd"), { force: true });
+        rmSync(join(root, "tries", q.id), { recursive: true });
+        mkdirSync(join(root, "tries", q.id));
         const began = Date.now();
         const { events, code, err } = await agent(cwd, home, model, q.ask, effort);
         const t = { ...took(events), seconds: (Date.now() - began) / 1000, checks: readdirSync(join(root, "tries", q.id)).length };

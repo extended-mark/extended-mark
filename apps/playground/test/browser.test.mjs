@@ -734,9 +734,10 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       const hint = t.getByRole("group", { name: "The 70 answers", includeHidden: true });
       await t.getByText("Click a dot to open its test").waitFor();
       // once the page has seen that they are in view
-      await t.locator("[data-hint=moving]").waitFor();
+      const moving = t.locator('[aria-label="The 70 answers"][data-hint=moving]');
+      await moving.waitFor();
       await dots.first().click();
-      await t.locator("[data-hint=moving]").waitFor({ state: "detached" });
+      await moving.waitFor({ state: "detached" });
       const answer = t.getByTestId("answer");
       await answer.getByRole("heading", { name: "One shot" }).waitFor();
       assert.ok(await answer.getByText(all[0].ask).isVisible());

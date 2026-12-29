@@ -37,7 +37,7 @@ fn left(): number {
 - The page starts with its `# Title`, always.
 - The page is Markdown, with `@calls` on lines of their own. A call ends in `;`, or opens with ` {` and is closed by one `}` on its own line. Count them: a `}` too many is an error.
 - Inputs are named: `@tile(label = "Trips", value = "2");`.
-- `\{…}` puts a value into prose or into a `"text"`. Text can't be joined with `+`.
+- `\{…}` puts a value into prose or into a `"text"`, and stands nowhere else: an input takes the value itself, `label = p.name`. Text can't be joined with `+`.
 - Calls can't stand inside a Markdown list, table or quote.
 - Colours, sizes and symbols are names: `color.OK WARN BAD INFO ACCENT MUTED`, `text_size.SMALL LARGE`, `weight.MEDIUM BOLD`, `glyph.CHECK CROSS ALERT INFO STAR CART MAIL CLOCK USER SEARCH TRASH PLUS`.
 
@@ -223,7 +223,7 @@ widget trip_card(t: trip) {
 - **Numbers are plain `number`.** Only a slider's value has a range, `int 0..10`, and whatever a button puts there ends in `.clamp(0, 10)`.
 - **These words can't be names, not even of a field:** `step`, `type`, `record`, `token`, `slot`, `view`, `event`, `only`, `any`. Take another word, such as `stage` or `sort`, and use it everywhere.
 - Names are small letters with `_`: `done_count`. The fields of a record end in `;` where it is defined, and stand between commas where one is made.
-- `.at(0)`, `.first()`, `.find(…)`, `.sum()`, `.min()` and `.max()` of a list may have nothing to give. Say what then: `.sum().or(0)`.
+- `.at(0)`, `.first()`, `.last()`, `.find(…)` and `.sum()` of a list may have nothing to give. Say what then: `.sum().or(0)`. A list has no `max`: the largest is `.sorted().last().or(0)`.
 - A list has `len at first last add remove count some all find filter map sum sorted reversed join`. A number has `round() floor() abs() min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
 - A function in a call: `list.count(fn(p) { return p.watered; })`. `cond ? a : b` picks a value. There is no `+=`, `null` or `while`.
 
