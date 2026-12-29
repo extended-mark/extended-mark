@@ -55,7 +55,7 @@ createServer((req, res) => {
 }).listen(Number(process.env.PORT ?? 8080), "0.0.0.0", () => console.log("the site, as it changes"));
 
 // asked for, not listened to: a file system tells of a new folder's files on some machines only
-const newest = () => Math.max(...["src", "pages", "build.mjs"].flatMap((d) => [d, ...(d === "build.mjs" ? [] : readdirSync(join(here, d), { recursive: true }).map((f) => join(d, f)))]).map((f) => { try { return statSync(join(here, f)).mtimeMs; } catch { return 0; } }));
+const newest = () => Math.max(...["src", "pages", "examples", "../../docs", "build.mjs", "docs.mjs"].flatMap((d) => [d, ...(d.endsWith(".mjs") ? [] : readdirSync(join(here, d), { recursive: true }).map((f) => join(d, f)))]).map((f) => { try { return statSync(join(here, f)).mtimeMs; } catch { return 0; } }));
 let seen = newest();
 setInterval(() => {
   const now = newest();

@@ -2,9 +2,11 @@ APPS AND EXAMPLES
 
 apps/playground      the site, in Material UI: Home, the editor, and a page live, built ahead and in an app
   server.mjs           files and examples, reports from the browser
-  build.mjs            a script a page (src/pages/), their HTML; /, /built whole in it (src/pages/ahead.tsx)
+  build.mjs            a script a page (src/pages/); /, /built, /demos, /docs whole in HTML (ahead.tsx)
+  docs.mjs             the docs as pages: which, in what order, and where their links lead
   pages.mjs            the site as plain files in a folder, for GitHub Pages
   src/site/            the pages: shell.tsx, theme.ts, home, playground (state.tsx), live, built, embedded;
+                       demos (the examples, working), docs (docs/, built ahead, their menu);
                        Home's sections: agent (an answer as it is written), unbroken (layout errors), ways,
                        answers (an agent's 60, src/recorded/); boxes.tsx (the one card, the one code box);
                        steps/ (what its steps show); code.tsx (a file, a terminal), motion.tsx; libraries.tsx:

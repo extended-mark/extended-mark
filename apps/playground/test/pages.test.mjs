@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -32,7 +32,7 @@ test("the site as files in a folder: every page works, and nothing leads out of 
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url, "http://x");
     const name = pathname === `${BASE}/` ? "index.html" : pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length + 1) : undefined;
-    const file = name && [name, `${name}.html`].map((f) => join(dir, f)).find((f) => existsSync(f));
+    const file = name && [name, `${name}.html`, `${name}/index.html`].map((f) => join(dir, f)).find((f) => existsSync(f) && statSync(f).isFile());
     if (!file || req.method !== "GET") {
       lost.push(`${req.method} ${pathname}`);
       return void res.writeHead(404).end();
@@ -60,11 +60,11 @@ test("the site as files in a folder: every page works, and nothing leads out of 
     await open("/playground?example=plans");
     await t.waitForFunction(() => document.querySelector("[data-testid=status]")?.dataset.state === "ok");
     assert.equal(await t.getByTestId("example-picker").inputValue(), "plans");
-    for (const page of ["/live", "/built", "/embedded"]) {
+    for (const page of ["/live", "/built", "/embedded", "/demos", "/docs", "/docs/start"]) {
       await open(page);
       await t.locator("[data-xtmd-root]").first().waitFor();
     }
-    assert.ok(links.size >= 5, [...links].join());
+    assert.ok(links.size >= 20, [...links].join());
     for (const l of links) assert.ok(l.startsWith(`${BASE}/`) && (await fetch(root + l)).ok, `${l} leads nowhere`);
     assert.deepEqual([lost, errors], [[], []]);
   } finally {

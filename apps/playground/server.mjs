@@ -6,6 +6,8 @@
 //   GET  /built            a page built ahead (dist/built.html)
 //   GET  /embedded         a page in a React app (dist/embedded.html)
 //   GET  /live             a page compiled as its text changes (dist/live.html)
+//   GET  /demos            the demos, and the examples working (dist/demos.html)
+//   GET  /docs, /docs/<x>  the docs, built ahead from docs/ (dist/docs/)
 //   GET  /api/examples     the example pages, and the packs a page may import with their files' text
 //   POST /api/report       {kind, message, bytes?, agent?}: a failure in the browser (the compiler
 //                          couldn't load, or stopped on a page), logged and told to the team
@@ -39,7 +41,7 @@ const SERVICE = "xtmd-playground";
 export const PACKS = { blocks: join(repo, "examples/blocks"), graphs: join(repo, "examples/graphs") };
 
 /** The pages, each a file in dist/ (build.mjs), as everything they load is. */
-const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html" };
+const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/demos": "demos.html", "/docs": "docs/index.html", "/docs/": "docs/index.html" };
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -54,6 +56,8 @@ const TYPES = {
 
 /** A file in dist/ is named by one path segment: nothing outside it is reachable. */
 const DIST_NAME = /^\/([A-Za-z0-9][A-Za-z0-9._-]*)$/;
+/** A doc's page: /docs/<name>. */
+const DOC = /^\/(docs\/[a-z][a-z-]*)$/;
 /** esbuild's `[name]-[hash]` files (the fonts, what the pages share) never change under their name. */
 const HASHED = /-[A-Z0-9]{8}\.[a-z0-9]+$/;
 
@@ -333,7 +337,8 @@ export async function startServer(options = {}) {
         res.writeHead(302, { location: `/playground?example=${encodeURIComponent(example)}` }).end();
         return;
       }
-      const name = PAGES[path] ?? DIST_NAME.exec(path)?.[1];
+      const doc = DOC.exec(path)?.[1];
+      const name = PAGES[path] ?? (doc ? `${doc}.html` : DIST_NAME.exec(path)?.[1]);
       if (name) {
         const found = await files.get(join(distDir, name));
         if (!found) {

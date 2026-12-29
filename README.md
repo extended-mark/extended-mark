@@ -33,7 +33,7 @@ understands of it, and documents to the versions of the packs they use
 
 ## In this repository
 
-- `docs/specs`: the language, below. Every rule in it is held to a case in `checks/`.
+- `docs/`: the docs, below. `docs/specs` is the language: every rule in it is held to a case in `checks/`.
 - `compiler/`: `xtmd`, the compiler, in Rust, and its npm packages (`extended-mark`, with the `xtmd` command, and `@extended-mark/wasm`).
 - `runtime/`: runs a page from its IR, in TypeScript and in Rust.
 - `widgets/`: a widget set for each platform: the web, egui, Compose.
@@ -43,7 +43,11 @@ understands of it, and documents to the versions of the packs they use
 - `ide/`: `xtmd lsp`, the language server, and the VS Code extension.
 - `apps/playground`: the playground. `apps/example-host`: a host written from the spec alone. `brand/`: the logo and icons.
 
-## The syntax
+## Docs
+
+Begin with [Get started](docs/guides/start.md); [docs](docs/README.md) has every page. They are written in Extended Mark (`docs/**/*.xtmd`): the site builds its docs from those files, and the `.md` beside each is made from it by `node tools/docs/md.mjs`.
+
+### The language
 
 | Page | What it covers |
 |---|---|
@@ -57,7 +61,7 @@ understands of it, and documents to the versions of the packs they use
 | [8 Open questions](docs/specs/08-open-questions.md) | What this version decided, and what was left for later |
 | [9 Grammar](docs/specs/09-grammar.md) | The grammar of files, documents and prose |
 
-## Guides
+### Guides
 
 - [Writing a host](docs/guides/host.md): drawing a page with code of your own, from its tree.
 - [Writing a runtime](docs/guides/runtime.md): running the IR on another platform.

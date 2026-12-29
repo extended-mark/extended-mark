@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../server.mjs";
+import { DOCS, pathOf } from "../docs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, "..");
@@ -626,8 +627,8 @@ describe("the site in Chromium", { skip }, () => {
           await t.getByRole("button", { name: "Pages" }).click();
           const nav = t.getByRole("navigation", { name: "Pages" });
           await nav.getByText("Get started").waitFor();
-assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href")))).slice(0, 3), ["/playground", "/#start", "/#demos"]);
-          for (const to of ["start", "demos"]) assert.ok(path !== "/" || (await t.locator(`section#${to}`).count()) === 1, `Home has #${to}`);
+assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href")))).slice(0, 3), ["/playground", "/#start", "/demos"]);
+          for (const to of ["start", "ways"]) assert.ok(path !== "/" || (await t.locator(`section#${to}`).count()) === 1, `Home has #${to}`);
           if (path !== "/") assert.deepEqual(await t.getByRole("navigation", { name: "Demos", includeHidden: true }).locator("a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/live", "/built", "/embedded"]);
         },
         { viewport: { width: 390, height: 844 } },
@@ -635,9 +636,75 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     }
   });
 
+  test("Demos: the three ways to it, and every example works", async () => {
+    await opened("/demos", async (t) => {
+      const ways = await t.getByRole("region", { name: "Three ways to use it" }).locator("a").evaluateAll((l) => l.map((a) => a.getAttribute("href")));
+      assert.deepEqual(ways, ["/live", "/built", "/embedded"]);
+      const examples = JSON.parse(readFileSync(join(app, "examples/index.json"), "utf8"));
+      for (const { id } of examples) {
+        assert.equal(await t.locator(`section#${id} [data-xtmd-root]`).count(), 1, id);
+        assert.equal(await t.locator(`section#${id} a[href="/playground?example=${id}"]`).count(), 1, id);
+      }
+      const launch = t.locator("section#launch");
+      assert.ok(await launch.getByRole("button", { name: "Launch" }).isDisabled());
+      for (const what of ["The rollback was tried", "Support knows"]) await launch.getByRole("checkbox", { name: what }).click();
+      await launch.getByText("4 of 4 done").waitFor();
+      assert.ok(await launch.getByRole("button", { name: "Launch" }).isEnabled());
+    });
+  });
+
+  test("Docs: whole before any script runs, and every link in them leads somewhere", async () => {
+    const seen = new Map();
+    for (const { slug } of DOCS) {
+      const path = pathOf(slug);
+      const html = await (await fetch(server.url + path)).text();
+      assert.match(html, /<h1 id="[^"]+"[^>]*data-part="heading"/, path);
+      seen.set(path, html);
+      assert.doesNotMatch(html, /href="(?!https:)[^"]*\.md[#"]/, `${path} links to a file`);
+    }
+    for (const [path, html] of seen)
+      for (const [, to] of html.matchAll(/href="(\/docs[^"]*)"/g)) {
+        const [page, at] = to.split("#");
+        assert.ok(seen.has(page), `${path}: ${to}`);
+        if (at) assert.ok(seen.get(page).includes(`id="${at}"`), `${path}: ${to}`);
+      }
+    assert.equal((await fetch(`${server.url}/docs/nothing`)).status, 404);
+  });
+
+  test("Docs: a way to install is chosen by its tab, code is copied, and the pages follow each other", async () => {
+    await opened("/docs/start", async (t) => {
+      await t.getByText("npm i -g extended-mark", { exact: true }).waitFor();
+      await t.waitForLoadState("networkidle");
+      await t.getByRole("tab", { name: "Windows" }).or(t.getByRole("button", { name: "Windows" })).first().click();
+      await t.locator("#doc pre", { hasText: "install.ps1" }).waitFor();
+      assert.equal(await t.locator("#doc pre", { hasText: "npm i -g" }).count(), 0);
+      await t.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      const check = t.locator("#doc [data-part=code]", { hasText: "xtmd check party.xtmd" });
+      await check.getByRole("button", { name: "Copy" }).click();
+      await check.getByRole("button", { name: "Copied" }).waitFor();
+      assert.equal(await t.evaluate(() => navigator.clipboard.readText()), "xtmd check party.xtmd");
+      assert.equal(await t.getByRole("navigation", { name: "On this page" }).locator("a").count(), 6);
+      await t.getByRole("navigation", { name: "Before and after" }).getByRole("link", { name: /Overview/ }).click();
+      await t.waitForURL("**/docs/overview");
+    });
+  });
+
+  test("Docs: on a phone nothing is wider than it, and the menu opens", async () => {
+    for (const { slug } of DOCS)
+      await opened(
+        pathOf(slug),
+        async (t) => {
+          assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${slug} is wider than a phone`);
+          await t.locator("details > summary").click();
+          assert.ok(await t.getByRole("navigation", { name: "All docs" }).getByRole("link", { name: "Grammar" }).isVisible());
+        },
+        { viewport: { width: 360, height: 800 } },
+      );
+  });
+
   test("the console says which xtmd it is, once on every page", async () => {
     const { version } = JSON.parse(readFileSync(join(app, "node_modules/@extended-mark/wasm/package.json"), "utf8"));
-    for (const path of ["/", "/playground", "/live", "/built", "/embedded"]) {
+    for (const path of ["/", "/playground", "/live", "/built", "/embedded", "/demos", "/docs"]) {
       const t = await browser.newPage();
       const said = [];
       t.on("console", (m) => said.push(m.text()));
@@ -946,7 +1013,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       assert.deepEqual((await there("Live editing")).map((x) => x.trim()), ["Text", "Compiled", "Drawn", "Used"]);
       assert.equal(await t.getByRole("link", { name: "Open the playground" }).getAttribute("href"), "/playground");
       const foot = t.getByRole("contentinfo");
-      assert.deepEqual(await foot.getByRole("navigation", { name: "See it work" }).getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
+      assert.deepEqual(await foot.getByRole("navigation", { name: "See it work" }).getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/demos", "/live", "/built", "/embedded"]);
       assert.ok(await foot.getByRole("link", { name: "Source on GitHub" }).isVisible());
     });
   });
@@ -964,7 +1031,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
   });
 
   test("light only, whatever the reader's system says, and white words on the band that can be read", async () => {
-    for (const path of ["/", "/playground", "/live", "/built", "/embedded"]) {
+    for (const path of ["/", "/playground", "/demos", "/live", "/built", "/embedded"]) {
       await opened(
         path,
         async (t) => {

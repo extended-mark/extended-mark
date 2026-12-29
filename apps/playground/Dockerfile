@@ -45,6 +45,8 @@ COPY live ./live
 COPY compiler/npm/wasm ./compiler/npm/wasm
 COPY --from=compiler /src/xtmd.wasm ./compiler/npm/wasm/xtmd.wasm
 COPY apps/playground ./apps/playground
+# the docs, which are pages of the site
+COPY docs ./docs
 # the pack the answer on Home is written with
 COPY examples/blocks/blocks.xtmdpack ./examples/blocks/blocks.xtmdpack
 # each package installed, then built, in the order they need each other: npm copies a file:
@@ -62,7 +64,7 @@ RUN set -e; \
     cd /src/compiler/npm/wasm && node -e "import('./dist/index.js').then(async ({ Compiler }) => { const b = (await Compiler.load()).build('page.xtmd', '# Hello\\n'); if (b.errors || !b.ir) throw new Error(JSON.stringify(b.diagnostics)); })"; \
     cd /src/apps/playground && rm -rf node_modules dist && npm ci && npm run build \
  && test -s dist/home.html && test -s dist/playground.html && test -s dist/playground.js && test -s dist/editor.worker.js && test -s dist/compiler.worker.js && test -s dist/xtmd.wasm \
- && test -s dist/built.html && test -s dist/embedded.html && test -s dist/live.html && test -s dist/basket.ir.json && ls dist/codicon-*.ttf
+ && test -s dist/built.html && test -s dist/embedded.html && test -s dist/live.html && test -s dist/demos.html && test -s dist/docs/index.html && test -s dist/basket.ir.json && ls dist/codicon-*.ttf
 
 # ---- 3. what runs
 

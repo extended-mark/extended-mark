@@ -17,7 +17,7 @@ import { link } from "../link.js";
 import "../version.js";
 
 /** A page of each way to use a document. */
-const DEMOS = [
+export const DEMOS = [
   { to: "/live", words: "Live editing", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },
   { to: "/built", words: "Ready-made page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
   { to: "/embedded", words: "Inside a React app", about: "A page as one part of an app", Icon: WidgetsOutlinedIcon },
@@ -26,8 +26,8 @@ const SOURCE = "https://github.com/extended-mark/extended-mark";
 /** What somebody who has never been here looks for. */
 const PAGES = [
   { to: "/#start", words: "Get started", about: "Five steps, from installing it to your first page", Icon: RocketLaunchOutlinedIcon },
-  { to: "/#demos", words: "Demos", about: "It at work: typed live, ready made, and inside an app", Icon: PlayCircleOutlinedIcon },
-  { to: `${SOURCE}/tree/main/docs/specs`, words: "Docs", about: "The whole language, page by page", Icon: MenuBookOutlinedIcon },
+  { to: "/demos", words: "Demos", about: "It at work: typed live, ready made, and inside an app", Icon: PlayCircleOutlinedIcon },
+  { to: "/docs", words: "Docs", about: "Getting started, guides and the whole language", Icon: MenuBookOutlinedIcon },
   { to: SOURCE, words: "GitHub", about: "The source, and where to report a problem", Icon: GitHubIcon },
 ];
 const TRY = { to: "/playground", words: "Playground", about: "Write a page and watch it appear", Icon: EditOutlinedIcon };
@@ -69,7 +69,7 @@ export function Bar({ path }: { path: string }) {
       {/* by the stylesheet, so that a page written ahead is right at any width before its script runs */}
       <Stack component="nav" aria-label="Pages" direction="row" sx={{ display: { xs: "none", md: "flex" }, gap: 0.5, alignItems: "center" }}>
         {PAGES.map(({ to, words, Icon }) => (
-          <Button key={to} href={link(to)} color="inherit" startIcon={<Icon />} aria-current={words === "Demos" && DEMOS.some((d) => d.to === path) ? "page" : undefined} sx={{ px: { md: 1.5, lg: 2 }, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" }, ...(to === SOURCE ? { textDecoration: "underline", textUnderlineOffset: "5px", "&:hover": { textDecoration: "underline", bgcolor: "var(--band-tint)" } } : {}) }}>
+          <Button key={to} href={link(to)} color="inherit" startIcon={<Icon />} aria-current={to === path || (words === "Docs" && path.startsWith("/docs/")) || (words === "Demos" && DEMOS.some((d) => d.to === path)) ? "page" : undefined} sx={{ px: { md: 1.5, lg: 2 }, height: 44, fontSize: "1rem", "&:hover, &[aria-current]": { bgcolor: "var(--band-tint)" }, ...(to === SOURCE ? { textDecoration: "underline", textUnderlineOffset: "5px", "&:hover": { textDecoration: "underline", bgcolor: "var(--band-tint)" } } : {}) }}>
             {words}
           </Button>
         ))}
@@ -105,6 +105,7 @@ export function Site({ children }: { children: ReactNode }) {
 }
 
 const ELSEWHERE = [
+  { to: "/docs", words: "Docs" },
   { to: SOURCE, words: "Source on GitHub" },
   { to: `${SOURCE}/issues`, words: "Report a problem" },
   { to: "https://www.npmjs.com/package/extended-mark", words: "The compiler on npm" },
@@ -140,7 +141,7 @@ export function Footer() {
             Markdown with typed widgets, checked before anybody reads it.
           </Box>
         </Box>
-        {list("See it work", [TRY, ...DEMOS])}
+        {list("See it work", [TRY, { to: "/demos", words: "All demos" }, ...DEMOS])}
         {list("Take it along", ELSEWHERE)}
       </Box>
     </Box>
@@ -148,7 +149,7 @@ export function Footer() {
 }
 
 /** A page with a band that says what it is, and its content over the band's edge. */
-export function Page({ path, title, about, children }: { path: string; title: string; about: string; children: ReactNode }) {
+export function Page({ path, title, about, nav = true, children }: { path: string; title: string; about: string; nav?: boolean; children: ReactNode }) {
   return (
     <Site>
       <Band>
@@ -160,7 +161,7 @@ export function Page({ path, title, about, children }: { path: string; title: st
           <Box component="p" sx={{ typography: "body1", m: 0, mt: 1.5, maxWidth: "60ch", fontWeight: 500 }}>
             {about}
           </Box>
-          <Stack component="nav" aria-label="Demos" direction="row" sx={{ mt: 3, gap: 1, flexWrap: "wrap" }}>
+          <Stack component="nav" aria-label="Demos" direction="row" hidden={!nav} sx={{ mt: 3, gap: 1, flexWrap: "wrap", "&[hidden]": { display: "none" } }}>
             {DEMOS.map(({ to, words, Icon }) => (
               <Button key={to} href={link(to)} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={{ px: 2, height: 44, border: "1px solid #ffffff66", "&:hover": { bgcolor: "var(--band-tint)" }, "&[aria-current]": { bgcolor: "#fff", color: "primary.main" } }}>
                 {words}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { codeHtml, proseLines } from "../highlight.js";
+import { codeHtml, escapeHtml, proseLines } from "../highlight.js";
 import { LIGHT } from "../themes.js";
 import { CodeBox, EDGE } from "./boxes.js";
 import { Mark } from "./shell.js";
@@ -34,7 +34,7 @@ function documentHtml(text: string): string {
 
 const TEXT = { m: 0, overflow: "auto", fontFamily: MONO, fontSize: "0.84375rem", lineHeight: 1.65, tabSize: 4 } as const;
 
-export function Code({ text, document = false, label, sx }: { text: string; document?: boolean; label: string; sx?: SxProps<Theme> }) {
+export function Code({ text, document = false, plain = false, label, sx }: { text: string; document?: boolean; plain?: boolean; label: string; sx?: SxProps<Theme> }) {
   return (
     <Box
       component="pre"
@@ -42,7 +42,7 @@ export function Code({ text, document = false, label, sx }: { text: string; docu
       aria-label={label}
       tabIndex={0}
       sx={[TEXT, colours, ...(Array.isArray(sx) ? sx : [sx])]}
-      dangerouslySetInnerHTML={{ __html: document ? documentHtml(text) : codeHtml(text) }}
+      dangerouslySetInnerHTML={{ __html: plain ? escapeHtml(text) : document ? documentHtml(text) : codeHtml(text) }}
     />
   );
 }

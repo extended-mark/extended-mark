@@ -19,3 +19,20 @@ declare module "#coffee" {
   const Coffee: ComponentType<Pick<XtmdDocProps, "components" | "page">>;
   export default Coffee;
 }
+// The docs of docs/ and the examples as the same engine makes them components: each by its name. On the site a doc comes
+// only if something in it can be pressed, when it is asked for.
+declare module "#docs" {
+  import type { Doc } from "./site/docs.js";
+  const docs: Record<string, Doc>;
+  export default docs;
+}
+declare module "#docs/live" {
+  import type { Doc } from "./site/docs.js";
+  const live: Record<string, (() => Promise<{ default: Doc }>) | undefined>;
+  export default live;
+}
+declare module "#demos" {
+  import type { Doc } from "./site/docs.js";
+  const examples: Record<string, Doc>;
+  export default examples;
+}

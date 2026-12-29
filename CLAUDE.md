@@ -66,6 +66,7 @@ How to use them:
 5. **Two runtimes, one behaviour.** A change to what a page does is made in TypeScript and in Rust, and
    tested in both.
 6. **Generated files aren't edited.** Change the schema in `schemas/`, then run `xtmd-schemagen`.
+   `docs/**/*.md` are made too: change the `.xtmd` beside it, then run `node tools/docs/md.mjs`.
 7. **A bug is shown before it is fixed**, with a test that fails, and checked against the spec first:
    what looks wrong may be a rule.
 8. **Nothing skipped.** A test that can't run is reported; it is never turned off to pass.

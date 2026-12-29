@@ -389,7 +389,7 @@ function Landing({ ir, party, broken }: Given) {
           <Steps ir={party} />
         </Section>
 
-        <Section id="demos" title="Three ways to put it on the web" words="The page and your list stay the same. What differs is where the work is done.">
+        <Section id="ways" title="Three ways to put it on the web" words="The page and your list stay the same. What differs is where the work is done.">
           <Ways />
         </Section>
       </Box>

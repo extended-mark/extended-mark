@@ -1,4 +1,5 @@
 WRITING THE SPEC
+Write in docs/specs/*.xtmd, then run `node tools/docs/md.mjs`: the .md beside it is made, for GitHub.
 A decision is written as the rule itself, in its place, self-contained. No dates, no "changed in".
 Every rule has a case, and checks/rules.json says which. Every code block is read and formatted by a
 test (compiler/xtmd/tests/syntax_spec_examples.rs); checks/spec-examples.json says how each is read.

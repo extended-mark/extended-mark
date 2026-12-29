@@ -233,10 +233,11 @@ in code     code spans, fenced code and indented code have no escapes and no hol
 - **State** (pass): No `mut` at the top of a document or a file. At most one `$state` block, above a document's `@@@` line, each field with a starting value. No `$state` and no `expose` in a pack's files.
 - **Documents and prose** (pass): Front matter, the `@@@` divider, no drawing above it, calls, control lines, slot lines, block ends, `$$` maths blocks, holes and `\@`, and no call inside a quote or a list item.
 - **Types, proofs, effects** (skipped): Not checked by a program. A type checker is the next step, and these rules were checked by hand.
-
 - **Code blocks read**: 56 (all pass)
 - **Widget calls checked**: 209 (against 66 declared widgets)
 - **Cases and tokens checked**: 302
 - **Broken examples caught**: 97 of 97 (one rule broken in each)
 
 The second number matters as much as the first. A checker that passes everything proves nothing, so `tests/negative.md` holds 97 small examples that each break one rule, and the parser has to report every one.
+
+<!-- Made from 09-grammar.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

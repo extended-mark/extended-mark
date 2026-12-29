@@ -1,8 +1,9 @@
 // Bundles the site into dist/: a script for each page (src/pages/), and what they share; the fonts; the playground's
 // Monaco with its web worker, editor.worker.js (src/monaco.ts finds it through MonacoEnvironment.getWorkerUrl); and the
 // compiler: compiler.worker.js, which runs xtmd.wasm (@extended-mark/wasm's, copied beside it).
-// Then the pages' HTML. Home and /built are whole in it, drawn here by src/pages/ahead.tsx; /built's document is the
-// component the React engine makes of pages/coffee.xtmd. The others are drawn in the browser.
+// Then the pages' HTML. Home, /built, /demos and the docs are whole in it, drawn here by src/pages/ahead.tsx; their
+// documents (pages/coffee.xtmd, examples/, docs/) are the components the React engine makes of them. The others are drawn
+// in the browser.
 // `npm run build` runs it; the server runs it at startup when dist/ isn't built.
 // `node build.mjs --dev` leaves the code readable and writes source maps.
 
@@ -13,9 +14,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { DOCS, isLive, pathOf, sourceOf } from "./docs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const NAMES = ["home", "playground", "live", "built", "embedded"];
+const NAMES = ["home", "playground", "live", "built", "embedded", "demos", "docs"];
 
 // One copy of each: the packages of ours are linked from their own folders, which may have others. Found from here, by
 // each package's own exports, wherever it is asked for.
@@ -57,6 +59,7 @@ const PAGES = {
   playground: { title: "Playground · Extended Mark", about: "Edit an Extended Mark page and see it drawn, with its Markdown, its problems and its $state, live." },
   live: { title: "Live · Extended Mark", about: "An Extended Mark page compiled in the browser as its text is typed." },
   built: { title: "Built ahead · Extended Mark", about: "An Extended Mark page turned into HTML before anybody opens it." },
+  demos: { title: "Demos · Extended Mark", about: "Extended Mark pages that work: typed live, ready made, inside a React app, and five to try." },
   embedded: { title: "In an app · Extended Mark", about: "An Extended Mark page as part of a React app, which holds its state and hears what it calls." },
 };
 
@@ -74,21 +77,34 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
   copyFileSync(wasm, join(outdir, "xtmd.wasm"));
   const { Compiler } = await import("@extended-mark/wasm");
   const compiler = await Compiler.load(pathToFileURL(wasm));
-  const ir = (name) => {
-    const made = compiler.build(`${name}.xtmd`, readFileSync(join(here, "pages", `${name}.xtmd`), "utf8"));
-    if (!made.ir) throw new Error(`pages/${name}.xtmd doesn't compile: ${JSON.stringify(made.diagnostics)}`);
+  const compiled = (path, text, packs) => {
+    const made = compiler.build(path, text, packs);
+    if (!made.ir) throw new Error(`${path} doesn't compile: ${JSON.stringify(made.diagnostics)}`);
     return made.ir;
   };
+  const ir = (name) => compiled(`pages/${name}.xtmd`, readFileSync(join(here, "pages", `${name}.xtmd`), "utf8"));
+  const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(join(here, "../../examples/blocks/blocks.xtmdpack"), "utf8") }];
+  const examples = JSON.parse(readFileSync(join(here, "examples/index.json"), "utf8"));
+  const documents = [
+    { name: "coffee", ir: ir("coffee").ir },
+    ...examples.map((e) => ({ name: `demo-${e.id}`, ir: compiled(`examples/${e.file}`, readFileSync(join(here, "examples", e.file), "utf8"), packs).ir })),
+    ...DOCS.map((d) => ({ name: `doc-${d.slug}`, ir: compiled(`docs/${d.file}.xtmd`, sourceOf(d, base)).ir })),
+  ];
 
   const work = mkdtempSync(join(tmpdir(), "xtmd-site-"));
   try {
     const { build: engine } = await import("@extended-mark/react/engine");
     const { drawn } = await import("@extended-mark/mui");
-    const { files } = await engine({ version: 1, documents: [{ name: "coffee", ir: ir("coffee").ir }] }, { components: drawn });
+    const { files } = await engine({ version: 1, documents }, { components: drawn });
     for (const f of files) {
       mkdirSync(dirname(join(work, f.path)), { recursive: true });
       writeFileSync(join(work, f.path), f.text);
     }
+    // the docs and the examples, each by its name; the browser asks for a doc only if something in it can be pressed
+    const named = (all) => `${all.map(([, file], k) => `import a${k} from "./${file}.js";`).join("\n")}\nexport default { ${all.map(([id], k) => `${JSON.stringify(id)}: a${k}`).join(", ")} };\n`;
+    writeFileSync(join(work, "docs.js"), named(DOCS.map((d) => [d.slug, `doc-${d.slug}`])));
+    writeFileSync(join(work, "demos.js"), named(examples.map((e) => [e.id, `demo-${e.id}`])));
+    writeFileSync(join(work, "docs-live.js"), `export default { ${DOCS.filter(isLive).map((d) => `${JSON.stringify(d.slug)}: () => import("./doc-${d.slug}.js")`).join(", ")} };\n`);
     const shared = {
       absWorkingDir: here,
       bundle: true,
@@ -100,7 +116,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
       assetNames: "[name]-[hash]",
       // the folder of the address the site stands in, and whether our server is behind it (pages.mjs)
       define: { "process.env.NODE_ENV": '"production"', SITE_BASE: JSON.stringify(base), SITE_SERVER: String(server), XTMD_VERSION: JSON.stringify(JSON.parse(readFileSync(join(dirname(wasm), "package.json"), "utf8")).version) },
-      alias: { "#coffee": join(work, "coffee.js") },
+      alias: { "#coffee": join(work, "coffee.js"), "#docs/live": join(work, "docs-live.js"), "#docs": join(work, "docs.js"), "#demos": join(work, "demos.js") },
       plugins: [one, shadcn, asText],
     };
     const browser = { ...shared, outdir, platform: "browser", minify, sourcemap, legalComments: "linked" };
@@ -123,7 +139,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
         banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
       }),
     ]);
-    await writePages(outdir, base, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir, (path, text) => compiler.build(path, text));
+    await writePages(outdir, base, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir, (path, text) => compiler.build(path, text), examples);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -159,11 +175,11 @@ function broken(compile) {
   });
 }
 
-async function writePages(outdir, base, metafile, ahead, ir, compile) {
+async function writePages(outdir, base, metafile, ahead, ir, compile, examples) {
   const icon = `data:image/svg+xml,${encodeURIComponent(readFileSync(join(here, "src/site/icon.svg"), "utf8"))}`;
   const css = readdirSync(outdir).filter((f) => f.endsWith(".css"));
-  const page = (name, { html = "", styles = "", given } = {}) => {
-    const { title, about } = PAGES[name];
+  const page = (name, { html = "", styles = "", given, says = PAGES[name] } = {}) => {
+    const { title, about } = says;
     const [own, ...more] = scripts(metafile, name);
     return `<!doctype html>
 <html lang="en">
@@ -197,6 +213,16 @@ ${given === undefined ? "" : `<script type="application/json" id="given">${JSON.
     ["Script, zipped", kb(script)],
   ];
   write("built", { ...ahead.built(facts), given: facts });
+
+  const shown = examples.map(({ id, title, description }) => ({ id, title, description }));
+  write("demos", { ...ahead.demos(shown), given: shown });
+
+  mkdirSync(join(outdir, "docs"));
+  const all = DOCS.map(({ slug, name, group }) => ({ slug, name, group, path: pathOf(slug) }));
+  for (const { slug, name } of DOCS) {
+    const says = { title: `${slug === "index" ? "Docs" : name} · Extended Mark`, about: `Extended Mark's docs: ${name}.` };
+    writeFileSync(join(outdir, "docs", `${slug}.html`), page("docs", { ...ahead.doc({ slug, all }), says }));
+  }
 
   writeFileSync(join(outdir, "basket.ir.json"), JSON.stringify(ir("basket")));
   for (const name of ["playground", "live", "embedded"]) write(name);
