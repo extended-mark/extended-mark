@@ -9,6 +9,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -220,6 +221,7 @@ fun XtmdPress(p: Props, ctx: WidgetContext) {
     val content = p.slot("content")
     val tone = color(p["tone"])
     val bubble = LocalAnchorClick.current
+    val pad = if (LocalInFrame.current) PaddingValues(horizontal = 16.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
     val click = {
         ctx.event("click")
         bubble?.invoke()
@@ -263,17 +265,17 @@ fun XtmdPress(p: Props, ctx: WidgetContext) {
         "TOGGLE", "OPTION" -> {
             val m = root.semantics { this.selected = selected }
             if (selected) {
-                FilledTonalButton(click, m, enabled = enabled, colors = tone?.let { ButtonDefaults.filledTonalButtonColors(containerColor = it.copy(alpha = 0.24f)) } ?: ButtonDefaults.filledTonalButtonColors()) { inside() }
+                FilledTonalButton(click, m, contentPadding = pad, enabled = enabled, colors = tone?.let { ButtonDefaults.filledTonalButtonColors(containerColor = it.copy(alpha = 0.24f)) } ?: ButtonDefaults.filledTonalButtonColors()) { inside() }
             } else {
-                OutlinedButton(click, m, enabled = enabled) { inside() }
+                OutlinedButton(click, m, contentPadding = pad, enabled = enabled) { inside() }
             }
         }
         "PLAIN" -> TextButton(click, root.semantics { this.selected = false }, enabled = enabled, colors = tone?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()) { inside() }
         // a press is an outlined button, as @extended-mark/dom's is a bordered one; one with a tone is filled with it
         else -> if (tone != null) {
-            Button(click, root.semantics { this.selected = false }, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = tone)) { inside() }
+            Button(click, root.semantics { this.selected = false }, contentPadding = pad, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = tone)) { inside() }
         } else {
-            OutlinedButton(click, root.semantics { this.selected = false }, enabled = enabled) { inside() }
+            OutlinedButton(click, root.semantics { this.selected = false }, contentPadding = pad, enabled = enabled) { inside() }
         }
     }
 }

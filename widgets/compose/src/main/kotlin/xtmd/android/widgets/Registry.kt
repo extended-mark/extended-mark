@@ -24,6 +24,7 @@ val registry: Map<String, Widget> = mapOf(
     "core/slider" to Widget { p, c -> XtmdSlider(p, c) },     // writes go through ctx.write("value", …)
     "core/overlay" to Widget { p, c -> XtmdOverlay(p, c) },
     // layout
+    "core/frame" to Widget { p, c -> XtmdFrame(p, c) },
     "core/flex" to Widget { p, c -> XtmdFlex(p, c) },
     "core/grid" to Widget { p, c -> XtmdGrid(p, c) },
     "core/cell" to Widget { p, c -> XtmdCell(p, c) },

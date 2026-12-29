@@ -10,15 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,6 +164,51 @@ fun XtmdFlex(p: Props, ctx: WidgetContext) {
         }
         Column(m, verticalArrangement = v, horizontalAlignment = h) {
             CompositionLocalProvider(LocalFlexItem provides FlexItem({ w -> Modifier.weight(w) }, false)) { ctx.Children(kids) }
+        }
+    }
+}
+
+/** Those that are as wide as what holds them: the others stand at its start. */
+private val FILLS = setOf("core/frame", "core/flex", "core/grid", "core/cell", "core/sizing", "core/press", "core/label")
+
+/** A press in a frame keeps no more room beside its text than its `least` says. */
+internal val LocalInFrame = compositionLocalOf { false }
+
+/** What belongs together, with the room between worked out (page 5, "Frames"): each child at its place, as
+ * [FrameSums] works it out. */
+@Composable
+fun XtmdFrame(p: Props, ctx: WidgetContext) {
+    val kids = p.slot("children")
+    val sums = frameSums(p.node)
+    val pad = length(p["pad"]) ?: 0.dp
+    val least = ArrayList<Float>(kids.size)
+    for (k in kids) least += leastOf(k)
+    var m = Modifier.site(ctx, "frame")
+    if (grouped(kids)) m = m.selectableGroup()
+    if (sums.scrolls) m = m.horizontalScroll(rememberScrollState())
+    Layout(
+        content = {
+            CompositionLocalProvider(LocalFlexItem provides null, LocalInFrame provides true) {
+                // each in a box of its own, so that there is one for each child whatever it draws
+                for (k in kids) key(k.id) { Box(propagateMinConstraints = k.widget in FILLS && k.failed == null) { ctx.Child(k) } }
+            }
+        },
+        modifier = m.padding(pad),
+    ) { measurables, constraints ->
+        val own = measurables.mapIndexed { k, it ->
+            Child(least[k], if (canSay(kids[k])) it.maxIntrinsicWidth(Constraints.Infinity).toDp().value else SCROLLED)
+        }
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth.toDp().value else sums.likes(own)
+        val at = sums.widths(room, own, SCROLLED * fontScale)
+        val placeables = measurables.mapIndexed { k, it ->
+            val w = at[k].width.dp.roundToPx()
+            it.measure(Constraints(minWidth = w, maxWidth = w))
+        }
+        val (places, high) = sums.heights(at, placeables.map { it.height.toDp().value })
+        val wide = if (sums.scrolls) at.lastOrNull()?.let { it.x + it.width } ?: 0f else room
+        val width = if (sums.scrolls || !constraints.hasBoundedWidth) wide.dp.roundToPx() else constraints.maxWidth
+        layout(width.coerceAtLeast(constraints.minWidth), high.dp.roundToPx().coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            placeables.forEachIndexed { k, it -> it.placeRelative(at[k].x.dp.roundToPx(), places[k].y.dp.roundToPx()) }
         }
     }
 }
