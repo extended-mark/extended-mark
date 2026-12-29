@@ -233,7 +233,12 @@ open class XtmdPageTest {
             fun find(ns: List<xtmd.android.ffi.Node>): xtmd.android.ffi.Node? = ns.firstNotNullOfOrNull { n -> if (n.widget == "core/shade") n else find(n.slots.flatMap { it.nodes }) }
             find(t)!!
         }
-        val holder = Thread { page.native.shade(shade.id, 160u, 160u) }
+        // for about two seconds on this machine, measured: a size of its own that was long enough on one was over
+        // before the finger lifted on a faster one
+        val began = System.nanoTime()
+        page.native.shade(shade.id, 64u, 64u)
+        val rows = (64 * 2_000_000_000.0 / (System.nanoTime() - began)).toInt().coerceIn(160, 20_000)
+        val holder = Thread { page.native.shade(shade.id, 64u, rows.toUInt()) }
         send(android.view.MotionEvent.ACTION_DOWN, start)
         send(android.view.MotionEvent.ACTION_MOVE, start + Offset(20f, -10f))
         holder.start()
