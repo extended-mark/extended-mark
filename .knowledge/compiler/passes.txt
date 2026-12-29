@@ -8,5 +8,6 @@ bodies     (compiler/xtmd/src/check/passes.rs) fns, records' defaults and rules,
 constants  worked out by the evaluator; proofs settled with them
 check_versions    a pack against its released surfaces and migrations
 module_ir  the IR, only when nothing is an error
+frames     over that IR: a frame that would break on a narrow page (.knowledge/drawing/frames.txt)
 
 compile_core once, then compile_on for each build: `from` marks where the build's own things start.

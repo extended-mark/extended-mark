@@ -17,16 +17,17 @@ function App() {
   const [theme, setTheme] = useState("LIGHT");
   const [unit, setUnit] = useState("items");
   const [state, setState] = useState(undefined);
+  const [mine, setMine] = useState(!!window.__mine);
   const [shown, setShown] = useState(true);
   const ref = useRef(null);
-  controls = { setIr, setTheme, setUnit, setState, unmount: () => setShown(false), ref };
+  controls = { setIr, setTheme, setUnit, setState, setMine, unmount: () => setShown(false), ref };
   if (!shown) return null;
   const { of, props } = page(which);
   return h(of, {
     ref,
     ...props,
     state,
-    components: window.__mine ? components : undefined,
+    components: mine ? components : undefined,
     page: { theme },
     externs: { app: { unit: { text: unit } } },
     onStateChange: (s) => {
@@ -45,6 +46,7 @@ window.__test = {
   handle: () => controls.ref.current,
   setState: (s) => controls.setState(s),
   setTheme: (t) => controls.setTheme(t),
+  setMine: (m) => controls.setMine(m),
   setIr: (w) => controls.setIr(w),
   setUnit: (u) => controls.setUnit(u),
   unmount: () => controls.unmount(),

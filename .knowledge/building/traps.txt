@@ -1,5 +1,7 @@
 TRAPS
 - npm tests pass against an old dist or an old xtmd binary: rebuild what you changed.
+- Until VERSION is raised, npm brings the RELEASED binary under its number, and the npm packages prefer it:
+  tools/release/build-ts.mjs names compiler/target/release/xtmd in XTMD_BINARY; by hand, set it yourself.
 - cargo's workspace is in compiler/: from the root use --manifest-path compiler/Cargo.toml.
 - Adding lines to a spec page moves the lines in checks/rules.json.
 - Svelte and Angular ship or compile their own sources: run their tests, not only React's.

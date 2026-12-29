@@ -1,0 +1,52 @@
+$state {
+    guests: int 1..12 = 4;
+    room: text = "Barn";
+    name: text = "";
+    cake: bool = true;
+    booked: bool = false;
+}
+
+fn price(): number {
+    return $state.guests * 28 + ($state.cake ? 35 : 0);
+}
+
+frame place(name: text) {
+    view {
+        @press(label = name, kind = press_kind.OPTION, selected = $state.room == name, click = fn() { $state.room = name; });
+    }
+}
+
+frame booking() {
+    view {
+        @frame {
+            @frame(columns = 3) {
+                @place(name = "Barn");
+                @place(name = "Hall");
+                @place(name = "Roof");
+            }
+            @slider(value = $state.guests, label = "Guests");
+            @press(label = "A cake at nine", kind = press_kind.SWITCH, selected = $state.cake, click = fn() { $state.cake = !$state.cake; });
+            @field(value = $state.name, label = "Your name");
+            @frame(direction = direction.ACROSS, room = room.BETWEEN, align = align.CENTER) {
+                @label(value = "€\{price()} for \{$state.guests}", size = text_size.LARGE, weight = weight.BOLD);
+                @press(label = "Book the \{$state.room}", tone = color.ACCENT, disabled = $state.name == "", click = fn() { $state.booked = true; });
+            }
+            if ($state.booked) {
+                @frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+                    @icon(name = glyph.CHECK, tone = color.OK);
+                    @label(value = "The \{$state.room} is yours, \{$state.name}.");
+                }
+            }
+        }
+    }
+
+    markdown {
+        The \{$state.room} for \{$state.guests}: €\{price()}.
+    }
+}
+@@@
+# A birthday dinner
+
+Three courses, one long table. Pick a room, and say how many of you there are.
+
+@booking;

@@ -43,9 +43,10 @@
   overflow-wrap: break-word;
 }
 
-.xtmd-root *,
-.xtmd-root *::before,
-.xtmd-root *::after {
+/* weaker than any class, so that a host's component keeps its own library's */
+:where(.xtmd-root) *,
+:where(.xtmd-root) *::before,
+:where(.xtmd-root) *::after {
   box-sizing: border-box;
 }
 
@@ -77,6 +78,15 @@
 }
 
 :is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + :is(h1, h2, h3) {
+  margin-block-start: 1.25em;
+}
+
+/* a host's component stands in an element that lays out nothing: the room before it is before what it draws */
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body, .xtmd-overlay-body) > :where(:not(style)) + xtmd-widget > :not(style) {
+  margin-block-start: var(--xtmd-flow);
+}
+
+:is(.xtmd-root, .xtmd-quote, .xtmd-item-body, .xtmd-footnote-body) > :where(:not(style)) + xtmd-widget > :is(h1, h2, h3) {
   margin-block-start: 1.25em;
 }
 
@@ -242,6 +252,7 @@ div.xtmd-math {
 .xtmd-label {
   display: block;
   min-width: 0;
+  max-width: 100%;
 }
 
 .xtmd-sentence .xtmd-label {
@@ -304,8 +315,12 @@ div.xtmd-math {
   line-height: 1.25;
   cursor: pointer;
   text-align: center;
+  max-width: 100%;
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
+
+/* a word longer than the room breaks inside the edge, as it does in a paragraph */
+.xtmd-press > :not(.xtmd-press-indicator, .xtmd-icon) { min-width: 0; }
 
 .xtmd-press:hover:not(:disabled) {
   background: color-mix(in srgb, var(--xtmd-color-ink) 6%, var(--xtmd-color-surface));
@@ -368,6 +383,7 @@ div.xtmd-math {
   background: transparent;
   padding-inline: 0.2em;
   justify-content: flex-start;
+  text-align: start;
 }
 
 .xtmd-press-indicator {
@@ -569,6 +585,20 @@ dialog.xtmd-overlay-body::backdrop {
 .xtmd-clickable {
   cursor: pointer;
 }
+
+.xtmd-frame {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+}
+
+.xtmd-frame-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
 
 .xtmd-grid {
   display: grid;

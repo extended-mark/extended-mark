@@ -137,22 +137,28 @@ Each release carries the front end of the release before it, and one step from i
 1. **The front end.** At the release, the release tool copies the release before's front end into
    `compiler/xtmd/previous/`, replacing the one there: the repository always holds exactly one older
    front end, built into the command line only.
+
 2. **The schema.** A change to what the resolved IR holds raises its version (`rir` in
    `schemas/rir.schema.json`). Keep the old schema: `schemas/rir-history/<old version>/`, and a copy in
    `compiler/xtmd/src/migrate/rir/`.
+
 3. **The step**, in `compiler/xtmd/src/migrate/rir/`: a function over the JSON, from the release
    before's resolved IR to this one's, by names and types. A release whose files need moving has one
    even when the version stays. It is given `Asked`:
+
    - `asked.ask(id, question, options)` gives the answer, or keeps the question open, and then
      nothing is written;
    - `asked.todo(node, file, why)` leaves a TODO above a node.
+
 4. **Test it** the way `compiler/xtmd/tests/migrate_pipeline.rs` tests a made-up release: a tree read
    by the release before, the step, the files printed and compiled back to what the step made. And on
    every file the release before shipped: `checks/migrate-<x.y>/` holds them, and
    `compiler/xtmd/tests/migrate_032.rs` migrates each and holds the result to `expected.tsv`.
+
 5. **core's version.** A release that changes what core provides raises core's version
    (`pack core@N` in `core/pack.xtmdpack`), keeps the older version's surface in `core/surfaces/`, and
    writes `core/migrations/core@N.xtmdpack`, which `xtmd check` holds to every difference, as any pack's.
+
 6. **On.** `rir::READY` says the step is whole. The release check (`tools/release/preflight.mjs`, in the
    release dry run and the pre-commit checks) refuses a release without the release before's front
    end, its step on, and its corpus.
@@ -161,3 +167,5 @@ A change to a command or a flag works the same way, one release at a time: the r
 keeps the old name only to say where it went, and the next one removes it. The table in
 `.github/pre-commit/Pre Commit checks.md` lists each one and when it goes, and its check fails once
 `VERSION` reaches that release.
+
+<!-- Made from migration.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

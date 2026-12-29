@@ -17,7 +17,7 @@ const CORE = [
   "paragraph", "heading", "bullets", "item", "quote", "code", "math", "table", "footnote", "divider",
   "label", "image", "icon", "press", "field", "slider", "overlay",
   "canvas", "layer", "circle", "path", "place", "handle", "shade",
-  "flex", "grid", "cell", "sizing", "plane", "spot",
+  "frame", "flex", "grid", "cell", "sizing", "plane", "spot",
 ];
 
 // what a sentence is made of: words are text, and the rest inline elements
@@ -60,6 +60,9 @@ widget controls() {
             @row {
                 @press(label = "Small", kind = press_kind.RADIO, selected = true);
                 @press(label = "Large", kind = press_kind.RADIO);
+            }
+            @frame {
+                @label(value = "In a frame");
             }
             @column {
                 @press(label = "Apple", kind = press_kind.OPTION, selected = true);

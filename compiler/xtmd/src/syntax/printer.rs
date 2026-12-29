@@ -594,7 +594,7 @@ impl<'a> Printer<'a> {
         if external {
             self.w("extern ");
         }
-        self.w("widget ");
+        self.w(if w.frame { "frame " } else { "widget " });
         self.w(&w.name.name);
         self.generics(&w.generics);
         self.group(&w.inputs, "(", ")", false, |p, f| p.field(f));
@@ -631,6 +631,11 @@ impl<'a> Printer<'a> {
                 self.block(b);
             }
             WidgetMember::Tokens(refs) => self.tokens_line(refs),
+            WidgetMember::Least(l) => {
+                self.w("least ");
+                self.w(&least_text(l));
+                self.w(";");
+            }
             WidgetMember::Uses(refs) => {
                 self.w("uses ");
                 for (k, u) in refs.iter().enumerate() {
@@ -1344,4 +1349,11 @@ fn simple(s: &Stmt) -> bool {
         Stmt::Expr(e) => !matches!(&e.kind, ExprKind::View(v) if v.block.is_some()),
         _ => true,
     }
+}
+
+/// What `least` says, as it is written: `5 for value + 2`.
+pub(crate) fn least_text(l: &Least) -> String {
+    let of = l.of.as_ref().map_or(String::new(), |n| format!(" for {}", n.name));
+    let beside = l.beside.as_ref().map_or(String::new(), |n| format!(" + {}", n));
+    format!("{}{}{}", l.width, of, beside)
 }

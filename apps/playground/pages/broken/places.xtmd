@@ -1,0 +1,11 @@
+$state {
+    tags: list<text> = ["Quiet", "By the sea"];
+}
+@@@
+# Find a place
+
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+    @for (t in $state.tags) {
+        @press(label = t, kind = press_kind.TOGGLE);
+    }
+}

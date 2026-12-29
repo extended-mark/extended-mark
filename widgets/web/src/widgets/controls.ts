@@ -122,8 +122,10 @@ export const press: ViewWidget = (d, ctx) => {
       const ke = e as KeyboardEvent;
       const me = e.currentTarget as HTMLButtonElement;
       const step = ke.key === "ArrowRight" || ke.key === "ArrowDown" ? 1 : ke.key === "ArrowLeft" || ke.key === "ArrowUp" ? -1 : 0;
-      if (!step || !me.parentElement) return;
-      const group = [...me.parentElement.querySelectorAll<HTMLButtonElement>(`:scope > [data-kind="${kind.toLowerCase()}"]:not(:disabled)`)];
+      // its group: a frame holds each of its children in an element of its own
+      const around = me.closest("[role=tablist], [role=listbox], [role=radiogroup]") ?? me.parentElement;
+      if (!step || !around) return;
+      const group = [...around.querySelectorAll<HTMLButtonElement>(`[data-kind="${kind.toLowerCase()}"]:not(:disabled)`)];
       const next = group[(group.indexOf(me) + step + group.length) % group.length];
       if (next && next !== me) {
         e.preventDefault();
@@ -170,7 +172,7 @@ export const field: ViewWidget = (d, ctx) => {
 
 // ---- slider
 
-interface Ends {
+export interface Ends {
   low: Num;
   high: Num;
   step: Num;

@@ -1,0 +1,560 @@
+{
+  "id": "runtime.a-call-held-as-a-value-writes-its-mut-input",
+  "about": "a widget in a slot that is a list, or held in a variable, shows and writes the variable its mut input was given, as one placed straight on the page does",
+  "source": "runtime-a-call-held-as-a-value-writes-its-mut-input.xtmd",
+  "expect": {
+    "diagnostics": [],
+    "tree": {
+      "s3/s1[0]/s3": {
+        "props": {
+          "value": {
+            "text": "Mia"
+          }
+        }
+      },
+      "s3/s1[2]/s3/s0": {
+        "props": {
+          "value": {
+            "text": "Mia"
+          }
+        }
+      },
+      "s8/s0": {
+        "props": {
+          "value": {
+            "text": "Mia"
+          }
+        }
+      },
+      "s8/s1/s1[0]/s3": {
+        "props": {
+          "value": {
+            "text": ""
+          }
+        }
+      },
+      "s3/s1[1]/s3": {
+        "props": {
+          "value": {
+            "num": "5"
+          }
+        }
+      },
+      "s7/s1[0]/s3": {
+        "props": {
+          "value": {
+            "text": "Ana"
+          }
+        }
+      },
+      "s7/s1[1]/s3": {
+        "props": {
+          "value": {
+            "text": "Ben"
+          }
+        }
+      }
+    },
+    "markdown": "Name: Mia\n\nLevel: 5\n\nNamed: Mia\n\nOne of them: Ana\n\nOne of them: Ben\n\nKept: Mia, \n"
+  },
+  "steps": [
+    {
+      "do": {
+        "write": {
+          "site": "s3/s1[0]/s3",
+          "input": "value",
+          "value": {
+            "text": "Zoe"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "name": {
+            "text": "Zoe"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "5"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Ben"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Zoe\n\nLevel: 5\n\nNamed: Zoe\n\nOne of them: Ana\n\nOne of them: Ben\n\nKept: Zoe, \n"
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s3/s1[1]/s3",
+          "input": "value",
+          "value": {
+            "num": "7"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "level": {
+            "num": "7"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Ben"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Zoe\n\nLevel: 7\n\nNamed: Zoe\n\nOne of them: Ana\n\nOne of them: Ben\n\nKept: Zoe, \n"
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s3/s1[1]/s3",
+          "input": "value",
+          "value": {
+            "num": "11"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "level": {
+            "num": "7"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Zoe"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Ben"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Zoe\n\nLevel: 7\n\nNamed: Zoe\n\nOne of them: Ana\n\nOne of them: Ben\n\nKept: Zoe, \n",
+        "outcome": {
+          "refused": [
+            {
+              "code": "contracts.outside",
+              "site": "s1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s3/s1[2]/s3/s0",
+          "input": "value",
+          "value": {
+            "text": "Noah"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "name": {
+            "text": "Noah"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Ben"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Noah\n\nLevel: 7\n\nNamed: Noah\n\nOne of them: Ana\n\nOne of them: Ben\n\nKept: Noah, \n"
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s7/s1[1]/s3",
+          "input": "value",
+          "value": {
+            "text": "Bo"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "name": {
+            "text": "Noah"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Noah"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Bo"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Noah\n\nLevel: 7\n\nNamed: Noah\n\nOne of them: Ana\n\nOne of them: Bo\n\nKept: Noah, \n"
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s8/s0",
+          "input": "value",
+          "value": {
+            "text": "Ida"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "name": {
+            "text": "Ida"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": ""
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Bo"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Ida\n\nLevel: 7\n\nNamed: Ida\n\nOne of them: Ana\n\nOne of them: Bo\n\nKept: Ida, \n"
+      }
+    },
+    {
+      "do": {
+        "write": {
+          "site": "s8/s1/s1[0]/s3",
+          "input": "value",
+          "value": {
+            "text": "mine"
+          }
+        }
+      },
+      "expect": {
+        "state": {
+          "name": {
+            "text": "Ida"
+          }
+        },
+        "tree": {
+          "s3/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s3/s1[2]/s3/s0": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s8/s0": {
+            "props": {
+              "value": {
+                "text": "Ida"
+              }
+            }
+          },
+          "s8/s1/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "mine"
+              }
+            }
+          },
+          "s3/s1[1]/s3": {
+            "props": {
+              "value": {
+                "num": "7"
+              }
+            }
+          },
+          "s7/s1[0]/s3": {
+            "props": {
+              "value": {
+                "text": "Ana"
+              }
+            }
+          },
+          "s7/s1[1]/s3": {
+            "props": {
+              "value": {
+                "text": "Bo"
+              }
+            }
+          }
+        },
+        "markdown": "Name: Ida\n\nLevel: 7\n\nNamed: Ida\n\nOne of them: Ana\n\nOne of them: Bo\n\nKept: Ida, mine\n"
+      }
+    }
+  ]
+}

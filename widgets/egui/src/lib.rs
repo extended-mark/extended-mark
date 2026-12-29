@@ -13,6 +13,8 @@
 
 pub mod a11y;
 pub mod fns;
+pub mod frame;
+pub mod least;
 pub mod look;
 pub mod rich;
 pub mod values;
@@ -535,6 +537,11 @@ impl<'a> Ctx<'a> {
     /// A length token, in points.
     pub fn length(&self, v: Option<&Value>) -> Option<f32> {
         self.frame.look.number(self.host, v)
+    }
+
+    /// One of core's spaces by name: `M`, `L`.
+    pub fn space_step(&self, name: &str) -> f32 {
+        self.frame.look.space(self.host, name)
     }
 
     /// The root of one of our widgets: a ui with this widget's id, named as its root for the

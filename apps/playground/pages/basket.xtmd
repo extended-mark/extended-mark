@@ -38,14 +38,12 @@ fn count(): number {
 }
 
 //@about One thing on the shelf, and how many to take.
-widget shelf_row(mut l: line) {
+frame shelf_row(mut l: line) {
     view {
-        @row(gap = space.M, align = align.CENTER, wrap = false) {
-            @grow {
-                @column(gap = space.XS) {
-                    @label(value = l.name, weight = l.count > 0 ? weight.BOLD : weight.REGULAR);
-                    @label(value = "\{l.note}, \{l.price} \{shop.currency}", size = text_size.SMALL, tone = color.MUTED);
-                }
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, room = room.TO(1), align = align.CENTER) {
+            @frame {
+                @label(value = l.name, weight = l.count > 0 ? weight.BOLD : weight.REGULAR);
+                @label(value = "\{l.note}, \{l.price} \{shop.currency}", size = text_size.SMALL, tone = color.MUTED);
             }
             @press(label = "Fewer \{l.name}", disabled = l.count == 0, click = fn() { l.count = (l.count - 1).clamp(0, 9); }) {
                 @label(value = "−");
@@ -63,9 +61,9 @@ widget shelf_row(mut l: line) {
 }
 
 //@about The shelf, the budget, and the order.
-widget basket() {
+frame basket() {
     view {
-        @column(gap = space.L) {
+        @frame {
             mut for (l in $state.lines) {
                 if (mut x: line = l) {
                     @shelf_row(l = x);
@@ -73,7 +71,7 @@ widget basket() {
             }
             @slider(value = $state.budget, label = "Budget, \{shop.currency}");
             @meter(value = total(), max = $state.budget, label = "Budget used", tone = total() == $state.budget ? color.WARN : color.OK);
-            @row(justify = justify.BETWEEN, align = align.CENTER) {
+            @frame(direction = direction.ACROSS, room = room.BETWEEN, align = align.CENTER) {
                 @label(value = "\{total()} \{shop.currency}, \{count()} in the basket", weight = weight.BOLD);
                 @press(
                     label = shop.open ? "Order" : "The shop is closed",

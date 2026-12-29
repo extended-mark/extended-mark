@@ -41,6 +41,7 @@ pub fn defaults() -> Registry {
     r.set("core/field", controls::Field::default);
     r.set("core/slider", controls::Slider::default);
     r.set("core/overlay", controls::Overlay::default);
+    r.set("core/frame", layout::Frame::default);
     stateless(&mut r, "core/flex", layout::flex);
     r.set("core/grid", layout::Grid::default);
     stateless(&mut r, "core/cell", layout::cell);

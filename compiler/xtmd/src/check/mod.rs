@@ -10,6 +10,7 @@ mod decl;
 mod declared;
 mod effects;
 mod fit;
+mod frames;
 pub mod levels;
 mod passes;
 pub mod proof;
@@ -109,6 +110,12 @@ pub mod codes {
     pub const MARKDOWN_PIECE: &str = "widget.markdown-piece";
     pub const EXTERN_TOKENS: &str = "widget.extern-tokens";
     pub const EXTERN_USES: &str = "widget.extern-uses";
+    pub const EXTERN_LEAST: &str = "widget.extern-least";
+    pub const TOO_NARROW: &str = "frames.too-narrow";
+    pub const LIST_ON_ONE_LINE: &str = "frames.list-on-one-line";
+    pub const SHARES: &str = "frames.shares";
+    pub const ROOM_TO: &str = "frames.room-to-a-child";
+    pub const COLUMNS_ALONE: &str = "frames.columns-alone";
     pub const HTML_COMMENT: &str = "prose.html-comment";
     pub const SURFACE: &str = "pack.surface";
     pub const VERSION_BREAK: &str = "pack.version-break";
@@ -1355,6 +1362,7 @@ pub(crate) fn compile_with(mut c: Checker, packs: &[Vec<Source>], main: &[Source
     }
     let failed = c.diags.iter().any(|d| d.diagnostic.is_error());
     let module = if failed { None } else { Some(c.module_ir()) };
+    let module = module.filter(|m| c.check_frames(m));
     let diagnostics = c.diags.take();
     let constants = std::mem::take(&mut c.constants);
     let sites = c.sites.iter().filter(|s| s.file >= c.from.files).map(|s| CallSite { template: s.template.clone(), site: s.site.clone(), file: c.files[s.file].path.clone(), span: s.span }).collect();

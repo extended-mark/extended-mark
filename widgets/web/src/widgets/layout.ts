@@ -8,6 +8,7 @@ import type { ViewContext, ViewWidget } from "../draw.js";
 import type { Act } from "../act.js";
 import { attr, cls, css, h, on, type VNode } from "../vnode.js";
 import { claim, isClaimed } from "./controls.js";
+import { EM, SCROLLED, gapOf, need } from "../least.js";
 
 const ALIGN: Record<string, string> = { START: "flex-start", CENTER: "center", END: "flex-end", STRETCH: "stretch", BASELINE: "baseline" };
 const JUSTIFY: Record<string, string> = { START: "flex-start", CENTER: "center", END: "flex-end", BETWEEN: "space-between", AROUND: "space-around" };
@@ -84,6 +85,83 @@ export const flex: ViewWidget = (d, ctx) => {
   css(el, "justify-content", JUSTIFY[kase(p("justify")) ?? "START"]);
   box(el, d, ctx);
   clickable(el, d, ctx);
+  return el;
+};
+
+const em = (px: number) => `calc(${+(px / EM).toFixed(3)} * var(--xtmd-font-body-size))`;
+
+/** The narrowest a frame's child is pressed to. A label that is short, or can't wrap, is as wide as it is: that needs
+ * no guess at the reader's font. */
+function held(d: Drawn): string {
+  if (d.widget === "core/label" && d.failed === undefined && !flag(d.inputs.clip)) {
+    const size = { SMALL: 0.875, LARGE: 1.25 }[kase(d.inputs.size) ?? ""] ?? 1;
+    if (!flag(d.inputs.wrap, true) || need(d) < 5 * size * EM) return "max-content";
+  }
+  return em(need(d));
+}
+
+/** What belongs together, with the room between worked out. The browser lays it out; each child is held to its
+ * smallest usable width, so that none is pressed below it while another has room to give. */
+export const frame: ViewWidget = (d, ctx) => {
+  const p = (k: string) => d.inputs[k];
+  const kids = nodes(p("children"));
+  const role = groupRole(kids);
+  const across = kase(p("direction")) === "ACROSS";
+  const narrow = kase(p("narrow")) ?? "WRAP";
+  const columns = num(p("columns"));
+  const shares = list(p("shares")).map((s) => num(s) ?? 1);
+  const align = ALIGN[kase(p("align")) ?? "START"];
+  const room = kase(p("room"));
+  const to = room === "TO" ? num(field(p("room"), "child")) : undefined;
+  const step = gapOf(d);
+  // each in an element of its own, so that whatever draws the child, its width is the frame's to say
+  const items = kids.map((k) => ({ ...h("div", "frame.item", {}, ctx.children([k])), key: k.id }));
+  const el = h("div", "frame", {
+    role,
+    "aria-orientation": role ? (across ? "horizontal" : "vertical") : undefined,
+  }, items);
+  css(el, "gap", ctx.tokens.length({ token: `core/space.${step}` }));
+  css(el, "padding", ctx.tokens.length(p("pad")));
+  const least = (k: number, most: boolean) => {
+    const w = held(kids[k]);
+    css(items[k], "min-width", most && w !== "max-content" ? `min(100%, ${w})` : w);
+  };
+  if (columns || (across && shares.length)) {
+    css(el, "display", "grid");
+    css(el, "grid-template-columns", columns ? `repeat(${columns}, minmax(0, 1fr))` : shares.map((s) => `minmax(0, ${s}fr)`).join(" "));
+    css(el, "align-items", align);
+    return el;
+  }
+  if (!across) {
+    css(el, "flex-direction", "column");
+    css(el, "align-items", align === "flex-start" ? "stretch" : align);
+    // one in the middle or at the end is as wide as it likes to be, which can be less than is of use
+    items.forEach((i, k) => {
+      css(i, "max-width", "100%");
+      if (align !== "flex-start" && align !== "stretch") least(k, true);
+    });
+    return el;
+  }
+  css(el, "align-items", align);
+  css(el, "justify-content", room === "BETWEEN" ? "space-between" : undefined);
+  if (narrow === "SCROLL") {
+    css(el, "overflow-x", "auto");
+    attr(el, "tabindex", "0");
+    items.forEach((i, k) => {
+      css(i, "flex", "none");
+      css(i, "max-width", em(Math.max(SCROLLED * EM, need(kids[k]))));
+      least(k, false);
+    });
+    return el;
+  }
+  if (narrow !== "KEEP") css(el, "flex-wrap", "wrap");
+  // beside one another while each of them, equally wide, has what it needs; else all under one another
+  const all = narrow === "STACK" ? `calc((${em(kids.length * kids.reduce((w, k) => Math.max(w, need(k)), 0))} + ${kids.length - 1} * var(--xtmd-space-${step.toLowerCase()}) - 100%) * 999)` : undefined;
+  items.forEach((i, k) => {
+    css(i, "flex", all ? `1 1 ${all}` : `${to === k + 1 ? 1 : 0} 1 auto`);
+    css(i, "max-width", "100%");
+    least(k, narrow !== "KEEP");
+  });
   return el;
 };
 

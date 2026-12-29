@@ -1,0 +1,19 @@
+{
+  "id": "frames.a-list-is-not-kept-on-one-line",
+  "about": "a list of any length wraps, stacks or scrolls, and one written out has a length",
+  "source": "a-list-is-not-kept-on-one-line.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.list-on-one-line",
+        "line": 5,
+        "column": 1
+      },
+      {
+        "code": "frames.list-on-one-line",
+        "line": 11,
+        "column": 1
+      }
+    ]
+  }
+}

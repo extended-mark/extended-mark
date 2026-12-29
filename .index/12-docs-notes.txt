@@ -1,5 +1,11 @@
 DOCS AND NOTES
 
+Each doc is docs/**/*.xtmd; the .md beside it is made from it by tools/docs/md.mjs: never edit the .md.
+The site draws the same .xtmd files at /docs (apps/playground/docs.mjs: its menu, and where links lead).
+
+docs/README.xtmd                  the docs' first page
+docs/guides/start.xtmd            install, a first page, that page in an app
+
 docs/specs/                                the language; every rule has a case
   01-overview.md                  rules, keywords, names, files, how a document is read
   02-values-and-types.md          records, enums, mut, opt, numbers, contracts and proofs, effects
@@ -17,3 +23,4 @@ docs/guides/migration.md          moving a tree to a new release; making a relea
 
 notes/<version>.md                what a release changed; notes/README.md has the form
 README.md                         install, what is where
+FRAMES.md                         a plan, not the spec: UI blocks, frames, and a layout check

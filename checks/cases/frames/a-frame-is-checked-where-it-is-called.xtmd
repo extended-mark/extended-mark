@@ -1,0 +1,38 @@
+$state {
+    names: list<text> = ["Ana"];
+    said: text = "";
+}
+
+frame line_of(gap: opt<space> = opt.NONE) {
+    slot children: list<view>;
+
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, gap = gap) {
+            for (c in children) {
+                @c;
+            }
+        }
+    }
+}
+@@@
+@line_of {
+    @icon(name = glyph.CHECK);
+    @label(value = $state.said);
+}
+
+@line_of {
+    @field(value = $state.said, label = "One");
+    @field(value = $state.said, label = "Two");
+    @field(value = $state.said, label = "Three");
+}
+
+@line_of {
+    @for (n in $state.names) {
+        @label(value = n);
+    }
+}
+
+@line_of(gap = space.XL) {
+    @field(value = $state.said, label = "One");
+    @field(value = $state.said, label = "Two");
+}

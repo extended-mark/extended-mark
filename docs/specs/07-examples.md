@@ -441,7 +441,7 @@ widget slope() {
 
 Front matter, then the definitions, `$state` among them, the `@@@` line, and the document.
 
-````markdown
+```markdown
 ---
 title: Release week
 ---
@@ -470,4 +470,6 @@ It is \{$state.celsius}°C right now.
     ]);
 
 }
-````
+```
+
+<!-- Made from 07-examples.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

@@ -2,12 +2,15 @@ package core;
 
 //@about A paragraph: a sentence on its own.
 extern widget paragraph(value: rich_text, tone: opt<color> = opt.NONE, align: align = align.START) {
+    least 5 for value;
+
     markdown #paragraph;
 }
 
 //@about A heading, level 1 to 6.
 extern widget heading(level: int 1..6, value: rich_text) {
     tokens font.HEADING, color.MUTED;
+    least 10;
 
     markdown #heading;
 }
@@ -15,6 +18,7 @@ extern widget heading(level: int 1..6, value: rich_text) {
 //@about A list: bulleted, or numbered from start.
 extern widget bullets(ordered: bool = false, start: int 0... = 1) {
     slot items: list<item>[1...];
+    least 5 + 1.5;
 
     markdown #bullets;
 }
@@ -23,6 +27,7 @@ extern widget bullets(ordered: bool = false, start: int 0... = 1) {
 extern widget item(done: opt<bool> = opt.NONE) {
     slot body: view;
     tokens color.ACCENT;
+    least 5;
 
     markdown #item;
 }
@@ -31,6 +36,7 @@ extern widget item(done: opt<bool> = opt.NONE) {
 extern widget quote() {
     slot body: view;
     tokens color.LINE, color.MUTED;
+    least 5 + 1.2;
 
     markdown #quote;
 }
@@ -38,6 +44,7 @@ extern widget quote() {
 //@about A block of literal text, such as code, in the mono font.
 extern widget code(src: text, lang: text = "") {
     tokens font.MONO, color.LINE, color.SURFACE, radius.CARD;
+    least 8;
 
     markdown #code;
 }
@@ -45,6 +52,7 @@ extern widget code(src: text, lang: text = "") {
 //@about Maths on a line of its own, drawn from TeX.
 extern widget math(tex: latex) {
     tokens font.MONO;
+    least 8;
 
     markdown #math;
 }
@@ -52,6 +60,7 @@ extern widget math(tex: latex) {
 //@about A table: a header row, rows of cells, and how each column is aligned.
 extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, align: list<cell_align> = []) {
     tokens color.LINE;
+    least 8;
 
     markdown #table;
 }
@@ -60,6 +69,7 @@ extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, al
 extern widget footnote(mark: text) {
     slot body: view;
     tokens color.MUTED;
+    least 5 + 1.5;
 
     markdown #footnote;
 }

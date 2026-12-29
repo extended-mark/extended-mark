@@ -59,6 +59,41 @@ fn opening_with_a_contract_opens_only_a_value_that_fits() {
 }
 
 #[test]
+fn a_call_held_as_a_value_writes_its_mut_input() {
+    // the page of @extended-mark/runtime's case of the same name
+    let source = std::fs::read_to_string(repo().join("runtime/typescript/test/cases/runtime-a-call-held-as-a-value-writes-its-mut-input.xtmd")).unwrap();
+    let mut p = page(&source);
+    let shown = |p: &Page, at: &str| p.observe_tree()[at].props["value"].clone();
+    let text = |s: &str| Expr::Text(s.into());
+    let write = |p: &mut Page, at: &str, value: Expr| {
+        let id = p.at(at).unwrap().id.clone();
+        let value = v(p, value);
+        p.write(&id, "value", value).unwrap();
+    };
+    for at in ["s3/s1[0]/s3", "s3/s1[2]/s3/s0", "s8/s0"] {
+        assert_eq!(shown(&p, at), text("Mia"), "{at}");
+    }
+    // a widget of the renderer's, one written in Extended Mark, and one held in a variable
+    for (at, name) in [("s3/s1[0]/s3", "Zoe"), ("s3/s1[2]/s3/s0", "Noah"), ("s8/s0", "Ida")] {
+        write(&mut p, at, text(name));
+        assert_eq!(state(&p, "name"), text(name), "{at}");
+        assert_eq!(shown(&p, at), text(name), "{at}");
+    }
+    // checked against the variable's own type
+    write(&mut p, "s3/s1[1]/s3", num("7"));
+    write(&mut p, "s3/s1[1]/s3", num("11"));
+    assert_eq!(state(&p, "level"), num("7"));
+    assert_eq!(p.take_outcome().refused.len(), 1);
+    // an item of a list, and a widget's own variable
+    write(&mut p, "s7/s1[1]/s3", text("Bo"));
+    write(&mut p, "s8/s1/s1[0]/s3", text("mine"));
+    assert_eq!(p.markdown().unwrap(), "Name: Ida\n\nLevel: 7\n\nNamed: Ida\n\nOne of them: Ana\n\nOne of them: Bo\n\nKept: Ida, mine\n");
+    // writing the Markdown enters the widgets again, and leaves them what they write to
+    write(&mut p, "s3/s1[2]/s3/s0", text("Eva"));
+    assert_eq!(state(&p, "name"), text("Eva"));
+}
+
+#[test]
 fn a_widgets_write_goes_to_the_callers_variable_checked_against_its_contract() {
     let mut p = page("$state {\n    n: int 0..10 = 3;\n}\n@@@\n@slider(value = $state.n, label = \"N\");\n");
     p.write("s0", "value", v(&p, num("7"))).unwrap();

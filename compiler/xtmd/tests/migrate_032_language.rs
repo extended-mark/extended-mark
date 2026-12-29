@@ -70,7 +70,7 @@ fn b2_a_field_written_is_mut_and_one_of_another_packs_record_is_left_for_a_perso
 fn a1_a_plain_block_for_a_widget_with_several_slots_fills_its_first_by_name() {
     let (code, said, doc) = one("a1", "@@@\n@frame(title = \"Build\") {\n    It passed.\n}\n");
     assert_eq!(code, 0, "{}", said);
-    assert!(doc.contains("@frame(title = \"Build\") {\n    @slot body {\n        It passed.\n    }\n}"), "{}", doc);
+    assert!(doc.contains("@titled(title = \"Build\") {\n    @slot body {\n        It passed.\n    }\n}"), "{}", doc);
 }
 
 #[test]

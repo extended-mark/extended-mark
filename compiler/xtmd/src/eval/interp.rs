@@ -381,12 +381,18 @@ impl<'p> Machine<'p> {
                         Node::Use(u) => (&u.name, &u.args, &u.slots, &u.events, &u.site),
                         _ => unreachable!(),
                     };
+                    // a variable given to a `mut` input is its place, for a widget of the renderer's as for one
+                    // written in Extended Mark
+                    let mut given = given.clone();
+                    if let Node::Extern(x) = n {
+                        given.extend(x.writes.iter().map(|(k, p)| (k.clone(), Expr::Place(p.clone()))));
+                    }
                     let mut args = std::collections::BTreeMap::new();
-                    for (k, e) in given {
+                    for (k, e) in &given {
                         args.insert(k.clone(), self.eval(e)?);
                     }
                     let captured = self.frame().vars.clone();
-                    out.push(Value::View(Rc::new(ViewValue { widget: Rc::from(name.as_str()), args, slots: slots.clone(), events: events.clone(), exprs: given.clone(), captured, owner: self.owner(), at: Some(Rc::from(at(site))) })));
+                    out.push(Value::View(Rc::new(ViewValue { widget: Rc::from(name.as_str()), args, slots: slots.clone(), events: events.clone(), exprs: given, captured, owner: self.owner(), at: Some(Rc::from(at(site))) })));
                 }
                 Node::For(f) => {
                     let (vars, owner) = (self.frame().vars.clone(), self.owner());

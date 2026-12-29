@@ -114,7 +114,7 @@ export class Page {
         writes: writes.flatMap((w) => {
           const d = this.drawn(w.id);
           const value = d && this.core.given(fromInput(w.value), d.key);
-          return d && value ? [{ path: d.path, input: w.input, value }] : [];
+          return d && value ? [{ path: d, input: w.input, value }] : [];
         }),
       };
     });
@@ -155,14 +155,14 @@ export class Page {
   event(id: string, name: string, args: Input[] = []): void {
     const d = this.drawn(id);
     const given = d && this.core.givenAll(args.map(fromInput), id);
-    if (d && given) this.core.event(d.path, name, given);
+    if (d && given) this.core.event(d, name, given);
   }
 
   /** A widget writing one of its `mut` inputs, as a slider does: checked, then one change. */
   write(id: string, input: string, value: Input): void {
     const d = this.drawn(id);
     const given = d && this.core.given(fromInput(value), id);
-    if (d && given) this.core.write(d.path, input, given);
+    if (d && given) this.core.write(d, input, given);
   }
 
   /** A fn input called, as a shade calls its shader. */

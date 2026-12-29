@@ -47,6 +47,8 @@ function tokenizer(start: "code" | "prose"): Monarch {
         [/@[a-z_][a-z0-9_]*/, "call"],
         [/"/, { token: "string", next: "@string" }],
         [/\d[\d_]*(?:\.\d[\d_]*)?(?:ms|s)?(?![a-z0-9_])/, "number"],
+        // `frame` starts a declaration, and is a name anywhere else
+        [/^(\s*)(frame)(\s+)([a-z_][a-z0-9_]*)/, ["", "keyword", "", "function"]],
         // the name a declaration gives, and a type named after a colon or before its arguments
         [/(record|enum|interface|type|token|tokens)(\s+)([a-z_][a-z0-9_]*)/, ["keyword", "", "type"]],
         [/(:)(\s*)([a-z_][a-z0-9_]*)(?!\s*\()/, ["delimiter", "", { cases: { "@keywords": "keyword", "@default": "type" } }]],
@@ -187,7 +189,7 @@ export function registerXtmd(monaco: typeof Monaco): void {
   }
 }
 
-const CODE_FIRST = /^\s*(?:package|import|\$state|widget|record|enum|fn|let|extern|expose|token|tokens|type|interface|pack)\b/;
+const CODE_FIRST = /^\s*(?:package|import|\$state|widget|record|enum|fn|let|extern|expose|token|tokens|type|interface|pack)\b|^\s*frame\s+[a-z_]\w*\s*[(<]/;
 
 /**
  * The language a source is read in: code then prose when it has a `@@@` line; with none, prose,

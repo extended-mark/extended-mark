@@ -774,7 +774,7 @@ impl<'a> Writer<'a> {
         if external {
             self.w("extern ");
         }
-        self.w(&format!("widget {}", name));
+        self.w(&format!("{} {}", if o["frame"] == true { "frame" } else { "widget" }, name));
         self.generics(o);
         let inputs: Vec<Value> = o["inputs"].as_array().into_iter().flatten().filter(|i| i["param"] != true).cloned().collect();
         self.list("(", ")", &inputs, |w, f| w.field(f));
@@ -783,7 +783,7 @@ impl<'a> Writer<'a> {
         let lists = ["slots", "events", "requires", "own", "lets", "fns", "tokens", "uses", "comment_items"];
         let params = o["inputs"].as_array().into_iter().flatten().any(|i| i["param"] == true);
         let written = |m: &str| !o[m].is_null();
-        if external && !params && lists.iter().all(|m| o[*m].as_array().map_or(true, |a| a.is_empty())) && !written("view") && !written("markdown") && !written("piece") {
+        if external && !params && lists.iter().all(|m| o[*m].as_array().map_or(true, |a| a.is_empty())) && !written("least") && !written("view") && !written("markdown") && !written("piece") {
             self.w(";");
             return;
         }
@@ -800,6 +800,7 @@ impl<'a> Writer<'a> {
         items.sort_by_key(|(at, _, _)| *at);
         let tokens = o["tokens"].as_array().cloned();
         let uses = o["uses"].as_array().cloned();
+        let least = o["least"].as_str().map(str::to_string);
         let mut looks_written = false;
         let write_looks = |w: &mut Self| {
             if let Some(t) = &tokens {
@@ -809,6 +810,10 @@ impl<'a> Writer<'a> {
             if let Some(u) = &uses {
                 w.part_above(o, "uses");
                 w.w(&format!("uses {};\n", u.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")));
+            }
+            if let Some(l) = &least {
+                w.part_above(o, "least");
+                w.w(&format!("least {};\n", l));
             }
         };
         let mut last = "";

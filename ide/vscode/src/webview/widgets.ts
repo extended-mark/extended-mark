@@ -1,4 +1,4 @@
-// The vscode renderer's widgets: core's 40 extern widgets, drawn as VS Code draws its own UI. The
+// The vscode renderer's widgets: core's 41 extern widgets, drawn as VS Code draws its own UI. The
 // controls are VS Code's components: its buttons, checkboxes, switches, toggles, tabs and radio
 // lists, its input boxes, a slider drawn from its switch, and its hover and dialog widgets, in the
 // editor's theme colours and with its focus ring, and `icon` is a codicon. They keep the web

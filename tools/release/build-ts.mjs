@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { packages, repo } from "./packages.mjs";
+import { compilerOf, packages, repo } from "./packages.mjs";
 
 const only = process.argv.includes("--test-only");
 const test = only || process.argv.includes("--test");
@@ -26,7 +26,7 @@ const folders = (flag) => {
 const [chosen, left] = [folders("--only"), folders("--except")];
 const inside = (p, fs) => fs.some((f) => relative(repo, p.dir) === f || relative(repo, p.dir).startsWith(`${f}/`));
 const tested = (p) => (!chosen || inside(p, chosen)) && !(left && inside(p, left));
-const run = (cwd, args) => execFileSync("npm", args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+const run = (p, args) => execFileSync("npm", args, { cwd: p.dir, env: { ...process.env, ...compilerOf(p.pkg.name) }, stdio: ["ignore", "inherit", "inherit"] });
 // every package with something to install, build or test
 const all = packages({ published: false }).filter((p) => p.pkg.scripts?.build || p.pkg.scripts?.test || Object.keys({ ...p.pkg.dependencies, ...p.pkg.devDependencies }).length);
 const byName = new Map(packages({ published: false }).map((p) => [p.pkg.name, p]));
@@ -39,7 +39,7 @@ if (process.argv.includes("--list")) {
 /** Each framework a neighbour expects of `p`, installed in both, becomes a link to the
  * neighbour's: two copies of React in one page don't share hooks. */
 function shareFrameworks(p) {
-  for (const dep of Object.keys(p.pkg.dependencies ?? {})) {
+  for (const dep of Object.keys({ ...p.pkg.dependencies, ...p.pkg.peerDependencies })) {
     const n = byName.get(dep);
     for (const peer of Object.keys(n?.pkg.peerDependencies ?? {})) {
       const mine = join(p.dir, "node_modules", peer);
@@ -54,9 +54,9 @@ function shareFrameworks(p) {
 // behind its package.json (a neighbour added since) would stop `ci`
 for (const p of only ? [] : all) {
   console.log(`== ${p.pkg.name} (${relative(repo, p.dir)}): install, build`);
-  run(p.dir, ["install", "--no-audit", "--no-fund"]);
+  run(p, ["install", "--no-audit", "--no-fund"]);
   shareFrameworks(p);
-  if (p.pkg.scripts?.build) run(p.dir, ["run", "build"]);
+  if (p.pkg.scripts?.build) run(p, ["run", "build"]);
 }
 if (test) {
   // every package's tests, then the ones that failed
@@ -71,7 +71,7 @@ if (test) {
   for (const p of testing) {
     console.log(`== ${p.pkg.name} (${relative(repo, p.dir)}): test`);
     try {
-      run(p.dir, ["test"]);
+      run(p, ["test"]);
     } catch {
       failed.push(p.pkg.name);
     }

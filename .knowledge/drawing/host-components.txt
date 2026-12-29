@@ -1,6 +1,12 @@
 A HOST'S OWN WIDGETS
 Given by full name (`acme/chart`, `core/press`), they replace ours: `widgets` or `own` in dom's mount, a
 component in a framework's XtmdDoc, XtmdPage::widget in egui, the registry on Android.
+What a widget holds is placed by input name; in a list, by place: `rows.1.0` (slotsOf,
+widgets/web/src/vnode.ts). A component stands in <xtmd-widget>, which lays out nothing: style.css gives
+what it draws the flow's room, and sets box-sizing weaker than any class, so a library's own rules hold.
+widgets/mui is a whole library as an adapter: `material`, and `Material`, which gives core's tokens the
+theme's. A second copy of React, Material UI or Emotion breaks it: a bundler aliases each to one
+(apps/playground/build.mjs).
 An extern nobody supplies is drawn as its Markdown and told by missing(). A fn or value
 nobody gives is told by lacking().
 A whole set may be copied as a starting point, and runs the widgets' own tests as a copy: copied.test.mjs

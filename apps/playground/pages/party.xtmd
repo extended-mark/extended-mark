@@ -1,0 +1,12 @@
+$state {
+    guests: number = 4;
+}
+@@@
+# A birthday dinner
+
+A table for \{$state.guests}.
+
+@press(
+    label = "One more guest",
+    click = fn() { $state.guests = $state.guests + 1; },
+);

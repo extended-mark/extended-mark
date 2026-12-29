@@ -3,14 +3,13 @@ as part of a React app, and compiled in the browser as its text is typed.
 
 Recorded with: devbench video record pages
 
-The pages' own ids (apps/playground/build.mjs, src/embedded.ts) anchor the selectors; what Extended Mark draws is
+The pages' own ids (apps/playground/src/site) anchor the selectors; what Extended Mark draws is
 found by its data-part names and labels.
 """
 
 TITLE = "Three ways to show an Extended Mark page"
 
 FACTS = "[data-testid='facts']"
-CUPS = "main input[aria-valuenow]"
 MORE = "button[aria-label='More Forest honey']"
 SOURCE = "[data-testid='source']"
 STATUS = "[data-testid='status']"
@@ -39,7 +38,7 @@ def take(t):
     t.release_caption()
     t.beat(FACTS, "No compiler and no IR is on this page.", 3.4)
 
-    t.click("a[href='/embedded']", after=1.6)
+    t.click("header a[href='/embedded']", after=1.6)
     t.say("A page in an app: React draws it, and the app around it holds what is in it.", 4.0)
     t.hold_caption("Two jars of honey...")
     t.click(MORE, after=0.9)
@@ -56,8 +55,9 @@ def take(t):
     t.release_caption()
     t.beat("[data-testid='orders']", "What an order does is the app's: the page only says it was made.", 3.4)
 
-    t.click("a[href='/live']", after=2.4)
+    t.click("header a[href='/live']", after=2.4)
     t.say("A live page: this text is compiled in the browser every time it changes.", 3.8)
+    t.page.get_by_test_id("picker").select_option("triangle")
     box = t.page.locator(SOURCE).first
     box.click()
     box.press("Control+End")

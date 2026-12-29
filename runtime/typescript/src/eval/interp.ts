@@ -245,7 +245,7 @@ export class Machine extends Ops {
       const here = this.frame().vars.length;
       if ("extern" in n || "use" in n) {
         const x = ("extern" in n ? n.extern : n.use) as ir.NodeExtern & ir.NodeUse;
-        const given = ("extern" in n ? n.extern.props : n.use.args) as Record<string, ir.Expr>;
+        const given = givenOf(n);
         const args = new Map<string, Value>();
         for (const [k, e] of V.sortedEntries(given)) args.set(k, this.eval(e));
         out.push({ kind: "view", widget: x.name, args, slots: x.slots ?? {}, events: x.events ?? {}, exprs: given, captured: this.frame().vars.slice(), owner: this.owner(), at: at(x.site) });
@@ -1119,3 +1119,21 @@ export class Machine extends Ops {
   }
 }
 
+const givens = new WeakMap<object, Record<string, ir.Expr>>();
+
+/** What a call gives its widget, by input: a variable given to a `mut` input is its place, for a widget of
+ * the renderer's as for one written in Extended Mark. The same one each time, so that a call is known again. */
+function givenOf(n: { extern: ir.NodeExtern } | { use: ir.NodeUse }): Record<string, ir.Expr> {
+  if ("use" in n) return n.use.args ?? NOTHING;
+  const { props, writes } = n.extern;
+  if (!writes) return props ?? NOTHING;
+  let all = givens.get(n.extern);
+  if (!all) {
+    all = { ...props };
+    for (const k in writes) all[k] = { place: writes[k] };
+    givens.set(n.extern, all);
+  }
+  return all;
+}
+
+const NOTHING: Record<string, ir.Expr> = {};

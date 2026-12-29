@@ -1,0 +1,167 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 10,
+  "firstTime": 8,
+  "inTheEnd": 10,
+  "doesWhatWasAsked": 9,
+  "tidy": 10,
+  "allRight": 9,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": null,
+  "firstErrors": {
+    "syntax.missing-type": 1,
+    "types.mismatch": 1
+  },
+  "errors": {
+    "syntax.missing-type": 1,
+    "types.mismatch": 1
+  },
+  "results": [
+    {
+      "id": "weather",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "types.mismatch"
+      ],
+      "codes": [
+        "types.mismatch"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "types.mismatch: expected number, found opt<number>",
+        "types.mismatch: `/` works on numbers, or on a type that fits numeric or scaled; not on opt<number>"
+      ]
+    },
+    {
+      "id": "job",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't say \"build pipelines\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "budget",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "timer",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "guests",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.missing-type"
+      ],
+      "codes": [
+        "syntax.missing-type"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "syntax.missing-type: every `let` and `mut` writes its type: `typed: type = value;`"
+      ]
+    },
+    {
+      "id": "profile",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "versions",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "incident",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "votes",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "help",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    }
+  ]
+}

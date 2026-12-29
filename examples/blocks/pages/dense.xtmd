@@ -1,0 +1,65 @@
+import blocks;
+
+record run {
+    name: text[1...];
+    branch: text;
+    took: text;
+    passed: bool = true;
+}
+
+let runs: list<run> = [
+    run { name = "compiler / cases", branch = "staging", took = "1 min 12 s" },
+    run { name = "runtime / TypeScript", branch = "staging", took = "48 s" },
+    run { name = "renderers / Chromium, every framework", branch = "devbench/release/frames", took = "6 min 3 s", passed = false },
+    run { name = "engines / web", branch = "devbench/release/frames", took = "2 min 40 s" },
+    run { name = "android / unit", branch = "staging", took = "4 min 9 s" },
+    run { name = "egui / widgets", branch = "staging", took = "55 s", passed = false },
+];
+@@@
+# Builds today
+
+@parts {
+    @tiles {
+        @tile(label = "Runs", value = "148");
+        @tile(label = "Failed", value = "9", change = "+4", tone = color.BAD);
+        @tile(label = "Median", value = "3 min 5 s", change = "-20 s", tone = color.OK);
+        @tile(label = "Waiting", value = "2");
+        @tile(label = "Machines", value = "6", note = "1 is offline");
+    }
+
+    @split {
+        @slot main {
+            @section_with_buttons(title = "Last runs", note = "Newest first") {
+                @slot body {
+                    @items {
+                        @for (r in runs) {
+                            @entry(title = r.name, note = r.branch) {
+                                @label(value = r.took, size = text_size.SMALL, tone = color.MUTED);
+                                @badge(value = r.passed ? "Passed" : "Failed", icon = r.passed ? glyph.CHECK : glyph.CROSS, tone = r.passed ? color.OK : color.BAD);
+                            }
+                        }
+                    }
+                }
+                @slot buttons {
+                    @press(label = "Run again");
+                    @press(label = "Stop all");
+                }
+            }
+        }
+        @slot side {
+            @card(tone = color.WARN) {
+                @section(title = "Needs you") {
+                    Two suites failed twice in a row on the same branch.
+
+                    @actions {
+                        @press(label = "Open the log", tone = color.ACCENT);
+                        @press(label = "Mute for today");
+                    }
+                }
+            }
+            @section(title = "Queue") {
+                @empty(title = "Nothing is waiting", note = "The next run starts at 18:00.", icon = glyph.CHECK);
+            }
+        }
+    }
+}

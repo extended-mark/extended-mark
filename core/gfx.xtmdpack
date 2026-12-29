@@ -11,6 +11,7 @@ extern widget canvas(
     slot layers: list<layer>[1...];
     event click(at: point); // a click on empty space, in the canvas's units
     uses core.gfx;
+    least 8;
 
     markdown {
         \{label}

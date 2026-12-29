@@ -1,0 +1,16 @@
+frame line_of(gap: opt<space> = opt.NONE) {
+    slot children: list<view>;
+
+    view {
+        @frame(direction = direction.ACROSS, room = room.TO(1), gap = gap) {
+            for (c in children) {
+                @c;
+            }
+        }
+    }
+}
+@@@
+@line_of {
+    @label(value = "Hello");
+    @label(value = "World");
+}

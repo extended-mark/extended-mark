@@ -1,0 +1,8 @@
+{
+  "id": "frames.frame-is-a-name-elsewhere",
+  "about": "frame is a word where a declaration starts, and a name everywhere else",
+  "source": "frame-is-a-name-elsewhere.xtmd",
+  "expect": {
+    "diagnostics": []
+  }
+}

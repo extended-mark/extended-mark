@@ -174,7 +174,7 @@
       }
     },
     "decl-fn": {
-      "match": "\\b(widget|fn)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)?)",
+      "match": "\\b(widget|frame|fn)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)?)",
       "captures": {
         "1": {
           "name": "storage.type.xtmd"

@@ -1,0 +1,98 @@
+# The site (apps/playground) on GitHub Pages, as plain files: on a merge into main that changes what it is made of, and by
+# hand on main. The page compiles in the reader's browser, so Pages needs no server of ours (apps/playground/pages.mjs).
+# Pages has to be on for the repository, once: Settings, Pages, Source: GitHub Actions. Until then configure-pages fails and
+# says so. A failure before the last step leaves the site as it was.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - apps/playground/**
+      - checks/rules.json
+      - compiler/**
+      - core/**
+      - docs/**
+      - engines/**
+      - examples/**
+      - live/**
+      - renderers/**
+      - runtime/**
+      - tools/release/**
+      - widgets/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # one at a time, and one that has begun to publish is let finish
+  group: pages
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+  ZIGLANG: "0.17.1"
+  CARGO_NET_RETRY: "10"
+  npm_config_fetch_retries: "5"
+
+jobs:
+  build:
+    name: The site's files
+    # by hand on another branch, nothing is published
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Where it will stand
+        id: pages
+        uses: actions/configure-pages@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - name: Rust, for wasm32-wasip1
+        run: rustup toolchain install stable --profile minimal --target wasm32-wasip1 && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: compiler
+          key: wasm
+      - name: xtmd.wasm
+        run: pip install "ziglang==$ZIGLANG" && XTMD_ZIG="python3 -m ziglang" compiler/wasm/build.sh
+      - name: The compiler, which some packages are built with
+        working-directory: compiler
+        run: cargo build --release -p xtmd
+      - name: The packages it is made of
+        run: node tools/release/build-ts.mjs
+      - name: The site, tried in a browser as Pages will have it
+        working-directory: apps/playground
+        run: XTMD_CHROMIUM="$(command -v google-chrome || command -v chromium)" node --test test/pages.test.mjs
+      - name: Its files
+        working-directory: apps/playground
+        env:
+          BASE: ${{ steps.pages.outputs.base_path }}
+        run: node pages.mjs "$RUNNER_TEMP/site" --base "$BASE"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    name: Published
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

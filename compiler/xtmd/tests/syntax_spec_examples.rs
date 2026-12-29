@@ -100,6 +100,6 @@ fn every_spec_example_reads_and_prints_back_unchanged() {
             }
         }
     }
-    assert_eq!(count, 58, "the spec has 58 Extended Mark code blocks");
+    assert_eq!(count, 59, "the spec has 59 Extended Mark code blocks");
     assert!(failures.is_empty(), "{} of {} examples failed:\n{}", failures.len(), count, failures.join("\n"));
 }

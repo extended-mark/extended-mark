@@ -1,0 +1,33 @@
+$state {
+    said: text = "";
+}
+
+widget tile(label: text, value: text) {
+    view {
+        @flex(gap = space.S, pad = space.L, stroke = color.LINE) {
+            @label(value = label);
+            @label(value = value, size = text_size.LARGE);
+        }
+    }
+}
+@@@
+@frame(direction = direction.ACROSS, shares = [1, 1, 1, 1]) {
+    @tile(label = "Orders today", value = "1,284");
+    @tile(label = "Waiting", value = "36");
+    @tile(label = "Returns", value = "12");
+    @tile(label = "Revenue", value = "8,410");
+}
+
+@frame(gap = space.L) {
+    @frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+        @field(value = $state.said, label = "One");
+        @field(value = $state.said, label = "Two");
+        @field(value = $state.said, label = "Three");
+    }
+}
+
+@frame(columns = 7) {
+    @for (day in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]) {
+        @press(label = day);
+    }
+}

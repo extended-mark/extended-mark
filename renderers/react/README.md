@@ -39,7 +39,7 @@ The same in every framework (`DocProps`, in @extended-mark/widgets/doc):
 | `onCalls` | The host's extern fns the page called. |
 | `externs`, `fns` | Each channel's values, by its name in the document or in full; the host's value fns, by full name. |
 | `page`, `widgets`, `measure` | The page's width and theme; a pack's own extern widgets, drawn the way core's are; how the plane's spots are measured. |
-| `components` | React components as widgets, by full name. Each is given `node` (its inputs, events and writes: docs/specs/06, The host's side), `event`, `write` and `call`, and `slot("body")`, an input's widgets. |
+| `components` | React components as widgets, by full name. Each is given `node` (its inputs, events and writes: docs/specs/06, The host's side), `event`, `write` and `call`, and `slot("body")`, an input's widgets (in a list, by place: `slot("rows.1.0")` is a table's second row's first cell). |
 | `failed` | What is drawn where a widget failed, in place of our notice. |
 
 `id`, `className`, `style` go on the root. The handle is `ref`: `{ doc, set, state, markdown, expose, snapshot, restore }` (`XtmdDocHandle`). A snapshot is opaque JSON: with the same IR, `restore` puts all of

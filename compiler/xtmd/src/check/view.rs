@@ -615,6 +615,7 @@ impl Checker {
                     let tokens = self.extern_tokens(file, refs);
                     self.out.extern_tokens.entry_or_default(d).extend(tokens);
                 }
+                ast::WidgetMember::Least(l) => self.check_least(file, &w, l),
                 ast::WidgetMember::Uses(refs) => {
                     let levels = self.extern_uses(file, refs);
                     self.out.extern_uses.entry_or_default(d).extend(levels);

@@ -1,11 +1,12 @@
 CHECKS AND TESTS
 
 checks/cases/<pass>/<name>.json + .xtmd or .xtmdpack    compiler cases: expected diagnostics, Markdown
-  contracts effects graphs markdown names packs prose read types versions views widgets
+  contracts effects frames graphs markdown names packs prose read types versions views widgets
 checks/rules.json             every error and warning: spec line, pass, codes, cases
 checks/spec-examples.json     how each code block of the spec is read
 checks/spec-markdown/         what the spec's documents write as Markdown, by hand
 checks/commonmark/            CommonMark's and GitHub's examples; xtmd-readings.json (ours)
+checks/frames/layout.json     where a frame puts its children, on every platform (Chromium's answer)
 checks/core/                  core's own tests, in Extended Mark
 checks/pages/                 pages both runtimes are held to: outside (values from outside), parts
 checks/packs/badge/           a pack whose externs each platform supplies
@@ -32,5 +33,5 @@ Who runs what
   runtime, widgets, renderers, engines, live    */test: node --test, some in Chromium
                                                 */tests: cargo
   renderers/compose                             Gradle, testDebugUnitTest, every module
-  ide/vscode/test     apps/*/test     tools/release/test, tools/llm/test
+  ide/vscode/test     apps/*/test     tools/release/test, tools/{llm,score,frames}/test
 How to run them: .knowledge/testing/.

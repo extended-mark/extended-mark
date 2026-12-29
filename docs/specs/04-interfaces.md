@@ -81,10 +81,10 @@ interface literal<T> {
 ```
 
 | Type | Fits |
-|---|---|
+| --- | --- |
 | `number`, `duration` | shown, same, ordered, numeric, scaled. `number`'s `*`, `/` and `%` are built in |
 | `text`, `bool` | shown, same, ordered |
-| `point`, `date` (core) | `point`: shown, same, numeric, scaled. `date`: shown, same, ordered, literal&lt;text> |
+| `point`, `date` (core) | `point`: shown, same, numeric, scaled. `date`: shown, same, ordered, literal\<text\> |
 | Enums | same, when every value they carry does. Enums whose cases carry nothing also fit ordered, in the order written |
 | Tokens | same, like enum cases: by case, never by value. Not ordered: packs may add cases, so they have no order |
 | Records | same, when all their fields do, compared field by field, unless their pack writes a `same` fn for them, which is then what `==` and `!=` mean. Anything else, they get from fns written in their pack |
@@ -92,14 +92,14 @@ interface literal<T> {
 | `view`, widgets, fns | none of the six |
 
 - **Tokens compare as cases.** `color.OK == color.OK`, and `color.C1 != color.ACCENT` even when a theme gives them one value. A case that carries a value equals the same case with the same value, and never a named case: `stroke.PX(2) == stroke.PX(2)`, and `stroke.PX(2) != stroke.BOLD`.
-- **`==` stays strict**: both sides are the same type. So `stroke.BOLD == 2` is false, because the `2` becomes `stroke.PX(2)`. To compare values, take them out first: for a `stroke` called `w`, `let a: number = w;` and `let b: number = stroke.BOLD;`, then `a == b`.
+- `==` **stays strict**: both sides are the same type. So `stroke.BOLD == 2` is false, because the `2` becomes `stroke.PX(2)`. To compare values, take them out first: for a `stroke` called `w`, `let a: number = w;` and `let b: number = stroke.BOLD;`, then `a == b`.
 
 ### Operators on your own types
 
 There is no operator overloading. An operator is shorthand for an interface's fn.
 
 | Written | Means | Needs |
-|---|---|---|
+| --- | --- | --- |
 | `a == b`, `a != b` | `a.same(b)`, `!a.same(b)` | same |
 | `a < b`, `a > b` | `a.before(b)`, `b.before(a)` | ordered |
 | `a <= b`, `a >= b` | `!b.before(a)`, `!a.before(b)` | ordered |
@@ -210,8 +210,8 @@ A literal with holes, where a type that fits `literal<template>` is wanted, reac
 // latex.from gets template { pieces = ["x^", ""], holes = [hole.TEXT(power.show())] }
 ```
 
-- **A hole that holds an `opt`** makes the literal an `opt` of its type, and `opt.NONE` when the hole is `NONE`. With page 2's `stat`, `"Note: \{s.note}"` where a `rich_text` is wanted is an `opt<rich_text>`, which `paragraph` doesn't take. A fallback in the hole, `\{s.note.or("none")}`, makes it a plain `rich_text` again.
-- **A hole that `from` would have to read** is a compile error that names the hole and says to build the record instead. A type that takes no `template` would get the hole glued into the text and parsed again, so in `let start: date = "2026-\{month}-01";` even a month of 7 would fail, as "2026-7-01". The fix is `date { year = 2026, month = month, day = 1 }`, where `month` is proved to fit `date`'s field like any value given to a contract (page 2).
+- **A hole that holds an** `opt` makes the literal an `opt` of its type, and `opt.NONE` when the hole is `NONE`. With page 2's `stat`, `"Note: \{s.note}"` where a `rich_text` is wanted is an `opt<rich_text>`, which `paragraph` doesn't take. A fallback in the hole, `\{s.note.or("none")}`, makes it a plain `rich_text` again.
+- **A hole that** `from` **would have to read** is a compile error that names the hole and says to build the record instead. A type that takes no `template` would get the hole glued into the text and parsed again, so in `let start: date = "2026-\{month}-01";` even a month of 7 would fail, as "2026-7-01". The fix is `date { year = 2026, month = month, day = 1 }`, where `month` is proved to fit `date`'s field like any value given to a contract (page 2).
 - **Only holes that are placed, never read, stay in literals**: those of `text`, `rich_text` and `latex`. For a literal, `from` runs only at compile time, where a hole is a value it can place but not see.
 
 That covers every piece of syntax a type can join: literals, holes, `==`, `<` and sorting, ranges, and arithmetic. New symbols are left out on purpose: a pack can't add an operator, a literal form like `250ms`, or `for` and `xs[i]` on its own types (it gives them a fn that returns a list instead). Every file then reads the same way, and every symbol in it is one the reader already knows.
@@ -357,8 +357,10 @@ The parent can read what the interface promises: `c.title` works for every chart
 
 A bare interface name is never a type on its own, so it can't be confused with a generic bound. There are two ways to use one, and they mean different things.
 
-- **`any chart`** is read as "any type that fits chart". A list of them can mix a bar_chart and a line_chart, and code can use only what the interface promises. A constant can hold one: `let pick: any chart = @bar_chart(title = "Latency", items = bars);`.
-- **`<T: chart>`** is read as "one type T, which fits chart". Every item is the same kind, and the compiler knows which, so a fn that takes a `T` and returns a `T` gives back the exact type it was given.
-- **`chart` alone** as a type is a compile error that points to both.
-- **Where `any` works**: For an interface that uses `self` only in front of the dot or as a return type. `any shown` and `any chart` are fine. `any same`, `any ordered` and `any numeric` are compile errors, because comparing or adding two values needs both to be the same type. Use `<T: same>` there.
+- `any chart` is read as "any type that fits chart". A list of them can mix a bar\_chart and a line\_chart, and code can use only what the interface promises. A constant can hold one: `let pick: any chart = @bar_chart(title = "Latency", items = bars);`.
+- `<T: chart>` is read as "one type T, which fits chart". Every item is the same kind, and the compiler knows which, so a fn that takes a `T` and returns a `T` gives back the exact type it was given.
+- `chart` **alone** as a type is a compile error that points to both.
+- **Where** `any` **works**: For an interface that uses `self` only in front of the dot or as a return type. `any shown` and `any chart` are fine. `any same`, `any ordered` and `any numeric` are compile errors, because comparing or adding two values needs both to be the same type. Use `<T: same>` there.
 - **Drawing**: Only a `view`, a widget type, `any` of a widget interface, or a type parameter bounded by a widget interface (`<T: chart>`, as in `compare`) can be placed with `@`.
+
+<!-- Made from 04-interfaces.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

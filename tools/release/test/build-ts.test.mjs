@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { repo } from "../packages.mjs";
+import { compilerOf, repo } from "../packages.mjs";
 
 const list = (...args) => execFileSync(process.execPath, [join(repo, "tools/release/build-ts.mjs"), "--list", ...args], { cwd: repo, encoding: "utf8" }).split("\n").filter(Boolean);
 
@@ -23,4 +23,19 @@ test("--only and --except choose by folder, and a folder that names no package s
   assert.ok(list("--except", "engines").every((f) => !f.startsWith("engines/")));
   assert.ok(!list("--only", "renderers").includes("renderers-x"), "a folder is a whole name");
   assert.throws(() => execFileSync(process.execPath, [join(repo, "tools/release/build-ts.mjs"), "--test-only", "--only", "nosuch"], { cwd: repo, stdio: "pipe" }), /no package to test: nosuch/);
+});
+
+test("packages are tested with this repository's compiler, not the released one npm brings under the same version", () => {
+  const before = process.env.XTMD_BINARY;
+  delete process.env.XTMD_BINARY;
+  try {
+    assert.match(compilerOf("@extended-mark/wasm", () => true).XTMD_BINARY, /compiler[\\/]target[\\/]release[\\/]xtmd(\.exe)?$/);
+    assert.deepEqual(compilerOf("@extended-mark/wasm", () => false), {}, "not built: what npm brings");
+    assert.deepEqual(compilerOf("extended-mark", () => true), {}, "its own tests look for the binary");
+    process.env.XTMD_BINARY = "/some/xtmd";
+    assert.deepEqual(compilerOf("@extended-mark/wasm", () => true), {}, "one named already stays");
+  } finally {
+    if (before === undefined) delete process.env.XTMD_BINARY;
+    else process.env.XTMD_BINARY = before;
+  }
 });

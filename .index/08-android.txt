@@ -5,7 +5,8 @@ ANDROID  built and tested, never published. renderers/compose is the Gradle proj
                    src/lib.rs, convert.rs (values), diff.rs (only what changed crosses), fns.rs
                    build.sh (host | android): the library and its Kotlin bindings, into ../native
   widgets/compose/      xtmd-android-widgets: the widget set, which knows no page: Widgets.kt (Widget,
-                        Host, DrawNodes), widgets/ (Blocks, Controls, Gfx, Layout, Plane), Values.kt,
+                        Host, DrawNodes), widgets/ (Blocks, Controls, Gfx, Layout, Plane;
+                        FrameSums, Least: a frame's sums), Values.kt,
                         Rich.kt, Math.kt, Theme.kt, FrameWriter.kt (a drag's writes)
   live/compose/         xtmd-android-live: XtmdLiveDoc.kt
     rust/        Rust crate xtmd-android-live: the compiler behind UniFFI; build.sh
