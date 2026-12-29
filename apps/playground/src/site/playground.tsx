@@ -2,7 +2,7 @@
 // live. It compiles here, in the browser (compiler.ts), and Material UI draws it. On a phone the text is a tab as well.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
-import { Alert, Badge, Box, Button, CircularProgress, Snackbar, Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Snackbar, Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { XtmdDoc } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
@@ -394,9 +394,14 @@ function Workspace() {
                 aria-controls="panel-problems"
                 data-testid="tab-diagnostics"
                 label={
-                  <Badge badgeContent={errors} color={status.kind === "warnings" ? "warning" : "error"} sx={{ "& .MuiBadge-badge": { right: -10 } }}>
+                  <span>
                     Problems
-                  </Badge>
+                    {errors ? (
+                      <Box component="span" sx={{ ml: 0.75, color: status.kind === "warnings" ? "warning.main" : "error.main" }}>
+                        {errors}
+                      </Box>
+                    ) : null}
+                  </span>
                 }
               />
               <Tab value="state" id="tab-state" aria-controls="panel-state" label="State" data-testid="tab-state" />
