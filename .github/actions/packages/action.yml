@@ -1,0 +1,37 @@
+# What a part of the npm packages' tests starts with (.github/workflows/ci.yml): only the files the part depends on
+# (tools/ci/parts.mjs), Node, the compiler this run built, and a browser.
+name: The packages' tests, made ready
+description: The files of a part, Node, xtmd, xtmd.wasm and a browser
+
+inputs:
+  part:
+    description: A part of tools/ci/parts.mjs; left out, every file stays
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        # npm's downloads, kept between runs while the lock files stay the same
+        cache: npm
+        cache-dependency-path: "**/package-lock.json"
+    - if: inputs.part != ''
+      shell: bash
+      env:
+        PART: ${{ inputs.part }}
+      run: node tools/ci/parts.mjs leave "$PART"
+    - uses: actions/download-artifact@v8
+      with:
+        name: checks-xtmd
+        path: compiler/target/release
+    - uses: actions/download-artifact@v8
+      with:
+        name: checks-xtmd-wasm
+        path: compiler/npm/wasm
+    - shell: bash
+      # every browser test reads XTMD_CHROMIUM; the runner has Chrome
+      run: |
+        chmod +x compiler/target/release/xtmd
+        echo "XTMD_CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"

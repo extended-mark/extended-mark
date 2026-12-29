@@ -1,0 +1,80 @@
+// CI skips a part whose files are the ones it passed with: what depends on what, and that ci.yml keeps to it.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PARTS, depends, hashes } from "../parts.mjs";
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const parts = Object.keys(PARTS);
+const of = (file) => parts.filter((p) => depends(p, file));
+
+test("a change reaches the parts it can break, and no other", () => {
+  assert.deepEqual(of("apps/playground/src/site/home.tsx"), ["site"]);
+  assert.deepEqual(of("docs/guides/start.xtmd"), ["rust", "site"]);
+  assert.deepEqual(of("apps/playground/examples/loan.xtmd"), ["rust", "site"], "Rust's tests compile every page of the apps");
+  assert.deepEqual(of("compiler/xtmd/src/lib.rs"), parts);
+  assert.deepEqual(of("core/layout.xtmdpack"), parts);
+  assert.deepEqual(of("compiler/xtmd/tests/cli.rs"), ["rust"]);
+  assert.deepEqual(of("widgets/compose/src/main/kotlin/xtmd/android/FrameWriter.kt"), ["android"]);
+  assert.deepEqual(of("widgets/web/src/index.ts"), ["npm", "site"]);
+  assert.deepEqual(of("FRAMES.md"), []);
+  for (const f of [".github/workflows/ci.yml", ".github/actions/packages/action.yml", "tools/ci/parts.mjs"]) assert.deepEqual(of(f), parts, f);
+});
+
+test("every path a part names is there", () => {
+  const files = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 }).split("\n");
+  for (const [part, names] of Object.entries(PARTS))
+    for (const n of new Set(names.map((x) => x.replace(/^!/, "")))) assert.ok(existsSync(join(repo, n.split("**")[0])) && files.some((f) => f.startsWith(n.split("**")[0])), `${part}: ${n}`);
+});
+
+test("a hash is a part's files', and `leave` leaves nothing else", () => {
+  const dir = mkdtempSync(join(tmpdir(), "parts-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const write = (file, text) => {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  };
+  const commit = () => (git("add", "-A"), git("commit", "-qm", "x"), hashes(dir));
+  try {
+    git("init", "-q");
+    write("core/a.xtmdpack", "a");
+    write("apps/playground/a.ts", "a");
+    write("docs/a.md", "a");
+    write("README.md", "a");
+    const first = commit();
+    write("README.md", "b");
+    assert.deepEqual(commit(), first, "nothing depends on it");
+    write("apps/playground/a.ts", "b");
+    const second = commit();
+    assert.deepEqual(parts.filter((p) => second[p] !== first[p]), ["site"]);
+    write("apps/playground/a.ts", "a");
+    assert.deepEqual(commit(), first, "the same files again are the same hash");
+    const leave = (env, ...more) => execFileSync(process.execPath, [join(repo, "tools/ci/parts.mjs"), "leave", "rust", ...more], { cwd: dir, env: { ...process.env, CI: env }, stdio: "pipe" });
+    assert.throws(() => leave(""), /say --yes/);
+    assert.ok(existsSync(join(dir, "README.md")));
+    leave("true");
+    assert.deepEqual(["core/a.xtmdpack", "docs/a.md", "README.md", "apps/playground/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("in ci.yml a part's job deletes what it doesn't depend on, and is skipped only for its own files", () => {
+  const ci = readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8");
+  const jobs = Object.fromEntries([...ci.slice(ci.indexOf("\njobs:\n")).matchAll(/^  (\w+):\n([\s\S]*?)(?=^  \w+:\n|(?![\s\S]))/gm)].map((m) => [m[1], m[2]]));
+  for (const part of parts.filter((p) => p !== "compiler")) {
+    assert.ok(jobs[part].includes(`if: needs.gate.outputs.${part} == 'true'`), `${part} runs when it has to`);
+    assert.match(jobs[part], new RegExp(`parts\\.mjs leave ${part}\\n|part: ${part}\\n`), `${part} has only its files`);
+    assert.ok(jobs.checks.includes(`name: passed-${part}-\${{ needs.gate.outputs.${part}-files }}`), `${part} is remembered by its files`);
+    assert.ok(jobs.checks.includes(`needs.${part}.result == 'success'\n`), `${part} is remembered only when it passed`);
+    assert.ok(jobs.checks.includes(`"\${{ needs.gate.outputs.${part} }}" "\${{ needs.${part}.result }}"`), `the check main requires asks for ${part}`);
+  }
+  assert.match(jobs.checks, /name: Types, tests and conformance\n/, "main's ruleset names it");
+  const every = jobs.checks.match(/needs: \[(.*)\]/)[1].split(", ");
+  assert.deepEqual(every.sort(), Object.keys(jobs).filter((j) => j !== "checks").sort(), "it waits for every job");
+});
