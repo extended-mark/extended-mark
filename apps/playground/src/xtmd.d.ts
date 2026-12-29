@@ -3,6 +3,10 @@ declare module "*.xtmd" {
   const text: string;
   export default text;
 }
+declare module "*.xtmdpack" {
+  const text: string;
+  export default text;
+}
 // pages/coffee.xtmd as the React engine makes it a component (build.mjs).
 declare module "#coffee" {
   import type { ComponentType } from "react";

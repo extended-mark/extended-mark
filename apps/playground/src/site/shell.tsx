@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { Box, Button, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemText, ListSubheader, Popover, Stack, Tooltip } from "@mui/material";
 import { ThemeProvider, useColorScheme } from "@mui/material/styles";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -17,7 +16,6 @@ import { BAND, theme } from "./theme.js";
 /** What there is to do here, in a newcomer's words. */
 const PAGES = [
   { to: "/playground", words: "Try it", about: "Write a page and watch it appear", Icon: EditOutlinedIcon },
-  { to: "/chat", words: "Ask an AI", about: "Say what you want, and it writes the page", Icon: AutoAwesomeOutlinedIcon },
 ];
 const WAYS = [
   { to: "/live", words: "While you type", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },

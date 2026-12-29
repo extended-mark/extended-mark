@@ -4,9 +4,8 @@ A site written in React and [Material UI](https://mui.com/material-ui/), where e
 
 | Page | What it is |
 |---|---|
-| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by Extended Mark's own widgets: the reader changes which, and what they filled in stays. Under it, a model's recorded answer drawn as it came. Written as HTML when the site is built. |
+| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by Extended Mark's own widgets: the reader changes which, and what they filled in stays. Under it, a model's recorded answer drawn as it came (`src/stream.ts`: what of an unfinished document can be drawn). Written as HTML when the site is built. |
 | `/playground` | The editor, below. |
-| `/chat` | A model answers in Extended Mark, and each answer is drawn while it is written (`src/stream.ts`: what of an unfinished document can be drawn). An answer that doesn't compile goes back to the model once. `chat.mjs` asks the model; its key, `AGENT_TEST`, stays on the server, and without one there is no chat. |
 | `/live` | A page compiled where it is read: `@extended-mark/react-live`'s `XtmdLiveDoc`, from the text in a box. |
 | `/built` | A page built ahead: `pages/coffee.xtmd` as the React engine makes it a component, written as HTML with Material UI's styles. The browser gets no compiler and no IR. |
 | `/embedded` | A page in an app: a small shop that draws `pages/basket.xtmd`, holds its `$state`, gives it values, hears the orders it makes, and keeps a snapshot for later. |
@@ -58,7 +57,6 @@ For tests and takes, `window.playground` reads the editor without touching it: `
 | `PORT` | The port to listen on, on all interfaces (`0.0.0.0`). Default `8080`. |
 | `DEVBENCH_NOTIFY_URL` | DevBench's base URL. With the token, a failure (the server's, or one a browser reports) posts an alert to `<url>/api/notify/`. |
 | `DEVBENCH_NOTIFY_TOKEN` | The workspace's production notification token (DevBench → workspace settings → Production notifications). A server-side secret: never put it in the bundle. |
-| `AGENT_TEST` | The key of the model behind `/chat`. Left out, the chat says it isn't set up. |
 | `HOST` | The interface to listen on. Default `0.0.0.0`. |
 | `PLAYGROUND_DIST` | The folder the bundle is served from. Default `dist/` beside `server.mjs`. |
 
@@ -68,8 +66,6 @@ For tests and takes, `window.playground` reads the editor without touching it: `
 |---|---|
 | `GET /api/examples` | `{examples: [{id, title, description, packs, source}], packs, packFiles}`, from `examples/index.json`; `packFiles` holds each pack's files as the compiler is given them: `{graphs: [{path: "graphs/graphs.xtmdpack", text}]}`. |
 | `POST /api/report` `{kind, message, bytes?, agent?}` | `202`: a failure in the reader's browser (`compiler-load`, `compiler-crash`, `embedded-…`), logged and told to the team. A body over 16 KB is refused (413). |
-| `POST /api/chat` `{messages}` | The model's answer as it comes, a line of JSON a piece: `{thought}` while it thinks, then `{text}`; `503` with no key, `502` when the model fails. |
-| `GET /api/chat/pack` | The files of the pack its answers are written with. |
 | `GET /healthz` | `200 {ok: true}`, or `503` when `dist/` has no `home.html`, `playground.js`, `compiler.worker.js` or `xtmd.wasm`. |
 
 Nothing is compiled on the server: `/api/compile` is gone.

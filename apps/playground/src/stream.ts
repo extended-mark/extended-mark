@@ -1,15 +1,6 @@
 // A document that is still arriving: what of it can be drawn now. It is cut back to its last whole line or call, and the
 // blocks still open are ended. A block that needs a part that hasn't come yet still doesn't compile: the page before stays.
 
-/** A model's answer without the code fence some put around it, whatever has come of it. */
-export function unwrapped(text: string): string {
-  const fence = /^\s*(`{3,}|~{3,})[^\n]*\n/.exec(text);
-  if (!fence) return /^\s*[`~]{1,}[a-z]*$/.test(text) ? "" : text;
-  const inside = text.slice(fence[0].length);
-  const end = inside.lastIndexOf(`\n${fence[1]}`);
-  return end >= 0 && !inside.slice(end + 1 + fence[1].length).trim() ? inside.slice(0, end + 1) : inside;
-}
-
 /** Where a page's text begins: under its `@@@` line, or at its start when it is only prose. */
 function bodyAt(text: string): number {
   const at = /^@@@[ \t]*\n/m.exec(text);

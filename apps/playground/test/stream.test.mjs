@@ -8,7 +8,7 @@ import { Compiler } from "@extended-mark/wasm";
 
 const at = (f) => new URL(f, import.meta.url);
 const made = await build({ entryPoints: [at("../src/stream.ts").pathname], bundle: true, write: false, format: "esm" });
-const { whole, unwrapped } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].contents).toString("base64")}`);
+const { whole } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].contents).toString("base64")}`);
 
 test("nothing is drawn of definitions, and prose is drawn line by line", () => {
   assert.equal(whole("import blocks;\n\n$state {\n"), undefined);
@@ -21,13 +21,6 @@ test("open blocks are ended, and a call that is half there is left out", () => {
   assert.equal(whole('@@@\n@card {\n    @label(value = "a {");\n    @press(\n        label = "x",\n'), '@@@\n@card {\n    @label(value = "a {");\n}\n');
   assert.equal(whole("@@@\n@card {\n    Hi\n}\nBye\n"), "@@@\n@card {\n    Hi\n}\nBye\n");
   assert.equal(whole("Hi\n```\n@card {\n"), "Hi\n", "a code fence is whole once it is closed");
-});
-
-test("a code fence around an answer is taken off, while it arrives too", () => {
-  assert.equal(unwrapped("``"), "");
-  assert.equal(unwrapped("```xtmd\n# A"), "# A");
-  assert.equal(unwrapped("```xtmd\n# A\n```\n"), "# A\n");
-  assert.equal(unwrapped("# A\n```\ncode\n```\n"), "# A\n```\ncode\n```\n");
 });
 
 test("a real answer is a page from its heading on, at every piece", async () => {

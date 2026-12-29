@@ -624,7 +624,7 @@ describe("the site in Chromium", { skip }, () => {
           await t.getByRole("button", { name: "Pages" }).click();
           const nav = t.getByRole("navigation", { name: "Pages" });
           await nav.getByText("As a ready page").waitFor();
-          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/chat", "/live", "/built", "/embedded"]);
+          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
         },
         { viewport: { width: 390, height: 844 } },
       );
@@ -665,32 +665,6 @@ describe("the site in Chromium", { skip }, () => {
       await page.getByRole("button", { name: "Vote Oslo" }).click();
       await page.getByText("9 votes.").waitFor();
     });
-  });
-
-  test("the chat: an answer drawn while it comes, and sent back once when it is wrong", async () => {
-    const t = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    try {
-      const asked = [];
-      await t.route("**/api/chat", (r) => {
-        asked.push(JSON.parse(r.request().postData()).messages);
-        const said = asked.length === 1 ? "```xtmd\nimport blocks;\n@@@\n# Glasses\n\n@nowhere;\n```" : "import blocks;\n$state { n: number = 0; }\n@@@\n# Glasses\n\n@press(label = \"Add\", click = fn() { $state.n = $state.n + 1; });\n\n\\{$state.n} today\n";
-        return r.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ thought: "Glasses, " })}\n${JSON.stringify({ thought: "so a number." })}\n${JSON.stringify({ text: said })}\n` });
-      });
-      await t.goto(`${server.url}/chat`);
-      await t.getByRole("textbox", { name: "Your message" }).fill("Count my glasses");
-      await t.getByRole("button", { name: "Send" }).click();
-      const answer = t.locator("[data-testid=answer][data-state=done]");
-      await answer.getByRole("button", { name: "Add" }).click();
-      await answer.getByText("1 today").waitFor();
-      assert.match(await t.getByTestId("how").innerText(), /Corrected itself once/);
-      assert.equal(await t.getByTestId("thinking").count(), 0, "folded away once the page is there");
-      await answer.getByRole("button", { name: "Show the thinking" }).click();
-      assert.equal(await t.getByTestId("thinking").innerText(), "Glasses, so a number.");
-      assert.match(asked[1].at(-1).content, /nowhere/);
-      assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    } finally {
-      await t.close();
-    }
   });
 
   test("Home: the same page at another width is laid out by its frames", async () => {

@@ -4,18 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { Box, Button, Paper, Stack, Typography } from "@mui/material";
 import ReplayIcon from "@mui/icons-material/Replay";
 import { ask, type PackFile } from "../compiler.js";
+import blocks from "../../../../examples/blocks/blocks.xtmdpack";
 import recorded from "../recorded/poll.json";
 import { Arriving } from "./arriving.js";
 import { Code } from "./code.js";
 
 const PIECES = recorded.pieces as [number, string][];
+const PACKS: PackFile[] = [{ path: "blocks/blocks.xtmdpack", text: blocks }];
 /** Written in half a second, which nobody can follow. */
 const SLOWER = 10;
 
 export function Agent() {
   const [n, setN] = useState(0);
   const [run, setRun] = useState(0);
-  const [packs, setPacks] = useState<PackFile[]>();
   const box = useRef<HTMLDivElement>(null);
   const writing = useRef<HTMLElement>(null);
 
@@ -24,10 +25,7 @@ export function Agent() {
     const seen = new IntersectionObserver((e) => {
       if (!e.some((x) => x.isIntersecting)) return;
       seen.disconnect();
-      void Promise.all([fetch("/api/chat/pack").then((r) => r.json()), ask()]).then(([p]) => {
-        setPacks(p as PackFile[]);
-        setRun(1);
-      });
+      void ask().then(() => setRun(1));
     });
     seen.observe(box.current!);
     return () => seen.disconnect();
@@ -55,14 +53,11 @@ export function Agent() {
           </Box>
         </Stack>
         <Box data-testid="agent-page" sx={{ p: { xs: 2, sm: 4 }, minHeight: 400, borderColor: "divider", borderStyle: "solid", borderWidth: { xs: "1px 0 0 0", md: "0 0 0 1px" } }}>
-          {packs ? <Arriving key={run} text={text} done={done} packs={packs} width="MEDIUM" /> : null}
+          {run ? <Arriving key={run} text={text} done={done} packs={PACKS} width="MEDIUM" /> : null}
         </Box>
       </Paper>
       <Stack direction="row" sx={{ mt: 2, gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
-        <Button href="/chat" variant="contained" disableElevation>
-          Ask for a page yourself
-        </Button>
-        <Button startIcon={<ReplayIcon />} disabled={!done} onClick={() => setRun(run + 1)}>
+        <Button variant="outlined" startIcon={<ReplayIcon />} disabled={!done} onClick={() => setRun(run + 1)}>
           Play it again
         </Button>
         <Typography variant="body2" color="textSecondary">
