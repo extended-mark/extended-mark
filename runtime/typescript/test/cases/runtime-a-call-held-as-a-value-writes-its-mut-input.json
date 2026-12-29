@@ -269,7 +269,8 @@
         "outcome": {
           "refused": [
             {
-              "code": "contracts.outside"
+              "code": "contracts.outside",
+              "site": "s1"
             }
           ]
         }

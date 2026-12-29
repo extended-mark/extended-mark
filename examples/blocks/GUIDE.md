@@ -86,7 +86,7 @@ What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, lab
 
 - A symbol alone is a riddle: say a state with `@badge`, which has its word. An icon's own `label` is never drawn.
 - Give `tone = color.ACCENT` to the one button a page is about. Answers to choose from, and buttons that come back in every
-  row, stay plain.
+  row, such as "Remove Tea", have no `tone`.
 - Buttons go under what they are about, in `@actions`, and inside its `card` when it has one. A card's only button stands in
   it without `@actions`, as wide as the card. `section_with_buttons` is for small extras such as "Refresh".
 - What belongs to one thing stands in its row: a vote button in its `bar`, a remove button in its `entry`.

@@ -4,3 +4,5 @@ A row's widget follows its item, so its variables, element, focus and id stay wh
 Items of a list have identities of their own, kept through a sort or an insert.
 The same content placed twice is two widgets: the second key ends in ~2.
 A node's id is its key. The same IR and data give the same ids, on a server as in a browser.
+A path is not one widget's alone: what is in the slot of a call held as a value (in a list slot) is drawn at
+paths the widget's own parts have too. Look a widget up by its key; only tests go by path.

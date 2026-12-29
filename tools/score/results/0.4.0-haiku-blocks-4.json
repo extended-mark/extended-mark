@@ -1,0 +1,445 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 30,
+  "firstTime": 27,
+  "inTheEnd": 30,
+  "doesWhatWasAsked": 26,
+  "tidy": 30,
+  "allRight": 26,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": 12385,
+  "firstErrors": {
+    "prose.stray-closing-brace": 1,
+    "syntax.keyword-as-name": 1,
+    "types.mismatch": 1
+  },
+  "errors": {
+    "types.mismatch": 2,
+    "prose.stray-closing-brace": 1,
+    "syntax.keyword-as-name": 1
+  },
+  "results": [
+    {
+      "id": "tiles",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10991,
+      "messages": []
+    },
+    {
+      "id": "pricing",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10793,
+      "messages": []
+    },
+    {
+      "id": "changelog",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11240,
+      "messages": []
+    },
+    {
+      "id": "recipe",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't say \"20 minutes\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11161,
+      "messages": []
+    },
+    {
+      "id": "agenda",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12199,
+      "messages": []
+    },
+    {
+      "id": "team",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10555,
+      "messages": []
+    },
+    {
+      "id": "compare",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12318,
+      "messages": []
+    },
+    {
+      "id": "invoice",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "types.mismatch"
+      ],
+      "codes": [
+        "types.mismatch"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11104,
+      "messages": [
+        "types.mismatch: expected number, found opt<number>"
+      ]
+    },
+    {
+      "id": "status",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12692,
+      "messages": []
+    },
+    {
+      "id": "progress",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11471,
+      "messages": []
+    },
+    {
+      "id": "faq",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12469,
+      "messages": []
+    },
+    {
+      "id": "notice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11368,
+      "messages": []
+    },
+    {
+      "id": "counter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12794,
+      "messages": []
+    },
+    {
+      "id": "todo",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11167,
+      "messages": []
+    },
+    {
+      "id": "basket",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11919,
+      "messages": []
+    },
+    {
+      "id": "tip",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 15950,
+      "messages": []
+    },
+    {
+      "id": "signup",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 21545,
+      "messages": []
+    },
+    {
+      "id": "feedback",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10970,
+      "messages": []
+    },
+    {
+      "id": "tabs",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12276,
+      "messages": []
+    },
+    {
+      "id": "quiz",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12424,
+      "messages": []
+    },
+    {
+      "id": "filter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13990,
+      "messages": []
+    },
+    {
+      "id": "search",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 15458,
+      "messages": []
+    },
+    {
+      "id": "wizard",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.keyword-as-name"
+      ],
+      "codes": [
+        "syntax.keyword-as-name"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13780,
+      "messages": [
+        "syntax.keyword-as-name: `step` is a keyword, so it can't be a field's name, after a dot included"
+      ]
+    },
+    {
+      "id": "settings",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't come to say \"3 of 3 are on\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10370,
+      "messages": []
+    },
+    {
+      "id": "convert",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11759,
+      "messages": []
+    },
+    {
+      "id": "seats",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13082,
+      "messages": []
+    },
+    {
+      "id": "poll",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11271,
+      "messages": []
+    },
+    {
+      "id": "inbox",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "still says \"Lunch on Friday?\"",
+        "doesn't come to say \"Nothing left to read\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11198,
+      "messages": []
+    },
+    {
+      "id": "dashboard",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10823,
+      "messages": []
+    },
+    {
+      "id": "books",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "prose.stray-closing-brace"
+      ],
+      "codes": [
+        "prose.stray-closing-brace",
+        "types.mismatch"
+      ],
+      "lacks": [
+        "doesn't say \"Jane Austen\"",
+        "doesn't say \"Stanisław Lem\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12422,
+      "messages": [
+        "prose.stray-closing-brace: a closing brace with no block open: write `\\}` to show one",
+        "types.mismatch: expected number, found opt<number>",
+        "types.mismatch: `/` works on numbers, or on a type that fits numeric or scaled; not on opt<number>"
+      ]
+    }
+  ]
+}

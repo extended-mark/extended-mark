@@ -436,8 +436,8 @@ export class Core {
   // ---- changing it: every change is one transaction, checked, and undone when it fails
 
   /** A reader's event on a drawn widget. */
-  event(path: string, name: string, args: V[] = []): void {
-    const node = this.find(path);
+  event(at: string | Drawn, name: string, args: V[] = []): void {
+    const node = this.at(at);
     const ev = node?.events.get(name);
     if (!node || !ev) return;
     const params = this.externWidgets.get(node.widget)?.events?.find((e) => e.name === name)?.params;
@@ -446,10 +446,10 @@ export class Core {
   }
 
   /** A drawn widget writing one of its `mut` inputs, as a slider does. */
-  write(path: string, input: string, value: V): void {
+  write(at: string | Drawn, input: string, value: V): void {
     this.changes++;
     this.machine.resetSteps();
-    const node = this.find(path);
+    const node = this.at(at);
     if (!node) return;
     const w = node.writes.get(input);
     if (!w) {
@@ -500,14 +500,14 @@ export class Core {
    * refused write undoes the pass. Whether the layout has to run again: only when a variable
    * changed, since a widget's own values are read by no Extended Mark code. A spot in a loop over a list
    * made anew at each redraw gets a new identity each time, so its own box never stays. */
-  layoutWrite(writes: { path: string; input: string; value: V }[]): boolean {
+  layoutWrite(writes: { path: string | Drawn; input: string; value: V }[]): boolean {
     this.machine.resetSteps();
     const snap = this.snapshot();
     const ownBefore = new Map([...this.own].map(([k, m]) => [k, new Map(m)]));
     let changed = false;
     let shared = false;
     for (const { path, input, value } of writes) {
-      const node = this.find(path);
+      const node = this.at(path);
       if (!node) continue;
       const now = node.props.get(input);
       if (now && this.machine.equal(now, value)) continue;
@@ -547,7 +547,7 @@ export class Core {
   /** Runs passes until one changes nothing: each pass's writes are one change. A page still changing after
    * MAX_PASSES of them is stopped, and is a failure of the widgets it was for; stopped once, it stays so until
    * something else changes the page, as a renderer that settles it on every resize would run it for ever. */
-  settle(pass: () => { writes: { path: string; input: string; value: V }[]; of: string[] }): void {
+  settle(pass: () => { writes: { path: string | Drawn; input: string; value: V }[]; of: string[] }): void {
     if (this.held === this.changes) return;
     this.held = undefined;
     let last: string[] = [];
@@ -1099,6 +1099,12 @@ export class Core {
       else this.outcome.failures.push({ code: failureCode(f), site });
     }
     this.redraw();
+  }
+
+  /** The widget meant: itself, or the first drawn at a path. A path isn't one widget's alone: what is in the
+   * slot of a call held as a value is drawn where the widget's own parts are. A host says which it means. */
+  private at(at: string | Drawn): Drawn | undefined {
+    return typeof at === "string" ? this.find(at) : at;
   }
 
   /** The widget drawn at a path now, if there is one. */

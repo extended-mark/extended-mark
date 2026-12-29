@@ -3,9 +3,9 @@
   "requests": 30,
   "firstTime": 27,
   "inTheEnd": 30,
-  "doesWhatWasAsked": 28,
-  "tidy": 29,
-  "allRight": 27,
+  "doesWhatWasAsked": 29,
+  "tidy": 30,
+  "allRight": 29,
   "triesToClean": 1,
   "spacedByHand": 0,
   "tokensEach": 12457,
@@ -367,9 +367,7 @@
       "compiles": true,
       "firstCodes": [],
       "codes": [],
-      "lacks": [
-        "can't press \"B3\""
-      ],
+      "lacks": [],
       "broken": [],
       "spaced": 0,
       "tokens": 11681,
@@ -413,22 +411,7 @@
         "views.children-need-one-slot"
       ],
       "lacks": [],
-      "broken": [
-        "at 320: xtmd-label \"3 left\" is squeezed to 36",
-        "at 320: xtmd-label \"5 left\" is squeezed to 36",
-        "at 360: xtmd-label \"3 left\" is squeezed to 36",
-        "at 360: xtmd-label \"5 left\" is squeezed to 36",
-        "at 480: xtmd-label \"3 left\" is squeezed to 36",
-        "at 480: xtmd-label \"5 left\" is squeezed to 36",
-        "at 600: xtmd-label \"3 left\" is squeezed to 36",
-        "at 600: xtmd-label \"5 left\" is squeezed to 36",
-        "at 768: xtmd-label \"3 left\" is squeezed to 36",
-        "at 768: xtmd-label \"5 left\" is squeezed to 36",
-        "at 1024: xtmd-label \"3 left\" is squeezed to 36",
-        "at 1024: xtmd-label \"5 left\" is squeezed to 36",
-        "at 1280: xtmd-label \"3 left\" is squeezed to 36",
-        "at 1280: xtmd-label \"5 left\" is squeezed to 36"
-      ],
+      "broken": [],
       "spaced": 0,
       "tokens": 11376,
       "messages": [
