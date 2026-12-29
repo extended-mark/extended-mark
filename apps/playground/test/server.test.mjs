@@ -101,7 +101,7 @@ describe("the server", () => {
     assert.deepEqual(body.packs, ["graphs"]);
     assert.deepEqual(
       body.examples.map((e) => e.id),
-      ["counter", "slider", "list", "release-flow"],
+      ["counter", "frames", "slider", "list", "release-flow"],
     );
     for (const e of body.examples) assert.ok(e.title && e.source.includes("@@@"), `${e.id} has a title and a source`);
     assert.deepEqual(body.examples.find((e) => e.id === "release-flow").packs, ["graphs"]);

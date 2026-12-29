@@ -6,9 +6,10 @@ import { themeNow } from "./host.js";
 import { report } from "./report.js";
 import coffee from "../pages/coffee.xtmd";
 import counter from "../examples/counter.xtmd";
+import frames from "../examples/frames.xtmd";
 import triangle from "../pages/triangle.xtmd";
 
-const TEXTS: Record<string, string> = { triangle, coffee, counter };
+const TEXTS: Record<string, string> = { triangle, coffee, counter, frames };
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const found = document.getElementById(id);

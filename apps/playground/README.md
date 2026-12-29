@@ -30,7 +30,8 @@ npm start            # http://localhost:8080
 
 `?example=slider` in the URL opens an example directly.
 
-Three pages are linked from the top bar, each a way a page reaches its reader. Their documents are in `pages/`, and
+Three pages are linked from the top bar, each a way a page reaches its reader. Their documents are in `pages/`, laid out
+by core's frames, and
 `build.mjs` writes them into `dist/`:
 
 - **`/built`**, a page built ahead: what the web engine made of `coffee.xtmd`, with the site's own page around it and the

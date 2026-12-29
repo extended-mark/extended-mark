@@ -167,7 +167,7 @@ ${sizes}
 <div class="halves">
 <section class="card" aria-labelledby="text">
 <div class="head"><h2 id="text">The text</h2>
-<select id="picker" aria-label="Which document"><option value="triangle">A triangle</option><option value="coffee">Coffee</option><option value="counter">A counter</option></select></div>
+<select id="picker" aria-label="Which document"><option value="triangle">A triangle</option><option value="coffee">Coffee</option><option value="counter">A counter</option><option value="frames">Frames</option></select></div>
 <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The document's text" data-testid="source"></textarea>
 <p id="status" class="status" data-state="loading" aria-live="polite" data-testid="status">Loading the compiler…</p>
 </section>

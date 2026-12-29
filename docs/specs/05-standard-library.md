@@ -1420,7 +1420,7 @@ A `frame` says what belongs together and which way it goes. The room between its
 - **A list may be of any length**, so one across is an error under `narrow.KEEP` or `shares`: it wraps, stacks or scrolls.
 - **`shares` has a number for each child**, and goes with children across.
 - **`room.TO` names a child there is.**
-- **A text the source doesn't know** is taken to be long. It wraps, so it needs no more than the least its widget says. A `label` that may not wrap needs its whole width, so it has a longest length in its type, as in `text[0..12]`, or is cut with `clip`.
+- **A text the source doesn't know** is taken to be long. It wraps, so it needs no more than the least its widget says. A whole number in a text is as long as its type lets it get: one digit for `int 0..9`. A `label` that may not wrap needs its whole width, so it has a longest length in its type, as in `text[0..12]`, or is cut with `clip`.
 - **Sizes are the widest a platform draws**: a large text and a heading's font count as 1.375 of the page's text, and a switch as 4.3 beside its text.
 
 An implementer lays a frame out so that no child gets less than its smallest usable width while another has room to give. The check leaves alone what stands in a `plane` or a `canvas`, which have units of their own, and says nothing of a page's text set larger than 16 on a page under 640 wide.

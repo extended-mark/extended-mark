@@ -561,32 +561,60 @@ impl<'m> Frames<'m> {
         match self.value(x, s) {
             Some((Expr::Text(t), _)) => widest(t, bold),
             Some((Expr::Rich(r), _)) => rich(&r.nodes).map_or(f64::INFINITY, |t| widest(&t, true)),
+            Some((Expr::Template(t), from)) => self.filled(t, &from, bold),
             Some(_) => f64::INFINITY,
-            None => match self.longest(x, s) {
-                Some(n) => n * widest("W", bold),
-                None => f64::INFINITY,
+            None => match x {
+                Expr::Template(t) => self.filled(t, s, bold),
+                _ => self.longest(x, s).map_or(f64::INFINITY, |n| n * widest("W", bold)),
             },
         }
     }
 
+    /// A text with holes: its own words, and in each hole a text of a longest length or a whole number between two ends.
+    fn filled(&self, t: &'m ir::ExprTemplate, s: &Scope<'m>, bold: bool) -> f64 {
+        let own: f64 = t.pieces.iter().map(|p| widest(p, bold)).sum();
+        let holes = t.holes.iter().map(|h| match h {
+            Expr::Show(x) => self.whole(&x.value, s, bold).unwrap_or(f64::INFINITY),
+            h => self.text_width(Some(h), s, bold),
+        });
+        own + holes.sum::<f64>()
+    }
+
+    /// The most a whole number takes, by its type: `int 0..9` is one digit. The longest is at one of the ends.
+    fn whole(&self, x: &'m Expr, s: &Scope<'m>, bold: bool) -> Option<f64> {
+        let ty = self.type_of(x, s)?;
+        let range = ty.contract.as_ref()?.range.as_ref().filter(|_| ty.name == "core/int")?;
+        let end = |x: &Option<Expr>| Some(widest(&number(x.as_ref()?)?.to_string(), bold));
+        Some(end(&range.low)?.max(end(&range.high)?))
+    }
+
     /// The longest a text may be by its type: `text[0..12]`.
     fn longest(&self, x: &'m Expr, s: &Scope<'m>) -> Option<f64> {
-        let ty = match x {
-            Expr::Get(Get::Input(n)) => {
-                if let Some(a) = s.env.call.as_ref().and_then(|(args, _, from)| Some((args.get(n)?, from))) {
-                    if let Some(n) = self.longest(a.0, a.1) {
-                        return Some(n);
-                    }
+        if let Expr::Get(Get::Input(n)) = x {
+            if let Some(a) = s.env.call.as_ref().and_then(|(args, _, from)| Some((args.get(n)?, from))) {
+                if let Some(n) = self.longest(a.0, a.1) {
+                    return Some(n);
                 }
-                &s.env.template.inputs.iter().find(|i| &i.name == n)?.ty
             }
+        }
+        number(self.type_of(x, s)?.contract.as_ref()?.length.as_ref()?.high.as_ref()?)
+    }
+
+    /// The type an input, a field of $state, or a field of a record in one was declared with.
+    fn type_of(&self, x: &'m Expr, s: &Scope<'m>) -> Option<&'m ir::Type> {
+        match x {
+            Expr::Get(Get::Input(n)) => Some(&s.env.template.inputs.iter().find(|i| &i.name == n)?.ty),
             Expr::Get(Get::State(n)) => {
                 let state = self.module.declarations.iter().find_map(|d| if let ir::Decl::State(s) = &d.declare { Some(s) } else { None })?;
-                &state.fields.iter().find(|f| &f.name == n)?.ty
+                Some(&state.fields.iter().find(|f| &f.name == n)?.ty)
             }
-            _ => return None,
-        };
-        number(ty.contract.as_ref()?.length.as_ref()?.high.as_ref()?)
+            Expr::Field(f) => {
+                let of = &self.type_of(&f.value, s)?.name;
+                let record = self.module.declarations.iter().find_map(|d| if let ir::Decl::Record(r) = &d.declare { (&r.name == of).then_some(r) } else { None })?;
+                Some(&record.fields.iter().find(|x| x.name == f.name)?.ty)
+            }
+            _ => None,
+        }
     }
 
     /// core's label says more of its text than its width: whether it may wrap, or be cut.

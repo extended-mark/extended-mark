@@ -6,6 +6,12 @@
     "file": "counter.xtmd"
   },
   {
+    "id": "frames",
+    "title": "Frames",
+    "description": "A booking page with no spacing written in it: frames work it out.",
+    "file": "frames.xtmd"
+  },
+  {
     "id": "slider",
     "title": "A slider with a rule",
     "description": "Two sliders and a require on $state that refuses a level above the limit.",

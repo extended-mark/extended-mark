@@ -467,6 +467,53 @@ describe("the playground in Chromium", { skip }, () => {
     });
   });
 
+  /** The seats of the frames page, by the line they stand on. */
+  const lines = (page) =>
+    page.getByRole("option").evaluateAll((seats) => {
+      const tops = seats.map((s) => Math.round(s.getBoundingClientRect().top));
+      return [...new Set(tops)].map((y) => tops.filter((t) => t === y).length);
+    });
+
+  test("frames: the example draws in the playground and on /live, four seats on a line on a phone too", async () => {
+    await opened("/?example=frames", async (t) => {
+      await t.waitForSelector("[data-testid=status][data-state=ok]");
+      await t.getByTestId("preview").getByRole("option", { name: "B4" }).waitFor();
+      assert.deepEqual(await lines(t.getByTestId("preview")), [4, 4]);
+    });
+    await opened(
+      "/live",
+      async (t) => {
+        await t.locator("#picker").selectOption("frames");
+        const page = t.getByTestId("page");
+        await page.getByRole("option", { name: "A3" }).click();
+        assert.deepEqual(await lines(page), [4, 4]);
+        await page.getByLabel("Name").fill("Ada");
+        await page.getByRole("button", { name: "Book" }).click();
+        await page.getByText("Seat A3 is booked for Ada.").waitFor();
+        // a layout that breaks on a phone doesn't compile, here in the browser too
+        const box = t.getByTestId("source");
+        await box.fill((await box.inputValue()).replace("@frame(columns = 4)", "@frame(columns = 9)"));
+        await t.waitForFunction(() => document.getElementById("status").dataset.state === "errors");
+        assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      },
+      { viewport: { width: 390, height: 844 } },
+    );
+  });
+
+  test("/built and /embedded are laid out by frames, a title beside its buttons on a phone", async () => {
+    const phone = { viewport: { width: 390, height: 844 } };
+    await opened("/built", async (t) => assert.ok((await t.locator("main [data-part=frame]").count()) >= 8), phone);
+    await opened(
+      "/embedded",
+      async (t) => {
+        const more = await t.getByRole("button", { name: "More Rye bread" }).boundingBox();
+        const title = await t.locator("[data-xtmd-root]").getByText("Rye bread", { exact: true }).boundingBox();
+        assert.ok(title.x + title.width <= more.x && title.y < more.y + more.height && more.y < title.y + 2 * title.height, JSON.stringify({ title, more }));
+      },
+      phone,
+    );
+  });
+
   test("/embedded: the app holds its state, gives it values, hears what it calls, and says what was refused", async () => {
     await opened("/embedded", async (t) => {
       const main = t.locator("[data-xtmd-root]");
