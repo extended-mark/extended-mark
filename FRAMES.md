@@ -231,6 +231,8 @@ and `spot` keep working as they do today.
 
 - **A frame needs "keep on one line".** An icon beside a sentence wrapped onto a line of its own on a phone. Its text
   should wrap instead. The compiler could choose this itself when a frame starts with an icon.
+- **Spare room has to go to an item.** A bar beside its count takes the rest of the line. The trial's frame gives it to
+  its first child (`room.FIRST`); stage 3 has to let any item be named.
 - **The room between a page's parts has to come from the language.** The renderer spaces prose, and a pack can't
   reach it, so the trial has a block, `parts`, that goes away in stage 3.
 - **A form's labels can't stand beside their fields yet**: core's `field` draws its own label above. Stage 3 has to

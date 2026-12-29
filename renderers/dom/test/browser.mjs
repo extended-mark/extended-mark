@@ -12,7 +12,8 @@ import { chromium } from "playwright-core";
 const here = dirname(fileURLToPath(import.meta.url));
 export const repo = join(here, "../../..");
 
-function xtmdBinary() {
+/** The xtmd binary built here: the release build, or the debug one. */
+export function xtmdBinary() {
   for (const kind of ["release", "debug"]) {
     const p = join(repo, "compiler/target", kind, "xtmd");
     if (existsSync(p)) return p;

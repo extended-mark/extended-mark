@@ -28,6 +28,9 @@ import blocks;
 | `card` | A surface with an edge around one group |
 | `frame` | Anything else that belongs together, across or down |
 
+A frame's `room` says where spare room goes: after its children, between them, or to the first one (a bar beside its
+count).
+
 A frame's `gap` and `pad` may be set, by the names of core's steps. Left out, `gap` is worked out and there is no `pad`.
 
 `import blocks;` hides core's own `frame`, the box with a title.

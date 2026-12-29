@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ir, launch, open, repo, xtmd } from "./browser.mjs";
+import { ir, launch, num, open, repo, xtmd, xtmdBinary } from "./browser.mjs";
 
 const pack = join(repo, "examples/blocks");
 const pages = readdirSync(join(pack, "pages")).filter((f) => f.endsWith(".xtmd"));
@@ -66,7 +66,7 @@ const boxes = (page, selector) => page.locator(selector).evaluateAll((all) => al
 }));
 
 test("the pack compiles, and it and its pages are in the canonical layout", () => {
-  const bin = join(repo, "compiler/target/release/xtmd");
+  const bin = xtmdBinary();
   execFileSync(bin, ["check", join(pack, "blocks.xtmdpack")], { stdio: "pipe" });
   execFileSync(bin, ["fmt", "--check", pack], { stdio: "pipe" });
 });
@@ -74,7 +74,7 @@ test("the pack compiles, and it and its pages are in the canonical layout", () =
 test("no page says anything about spacing, sizes or the width it is read at", () => {
   assert.ok(pages.length >= 5);
   for (const name of pages) {
-    const said = source(name).match(/\b(gap|pad)\s*=|\b(space|size)\.[A-Z]+|page\.width|@(row|column|grid|flex|sizing|basis|min_size|max_size)\b/g);
+    const said = source(name).match(/\b(gap|pad)\s*=|\b(space|size)\.[A-Z]+|page\.width|@(row|column|grid|cell|stack|flex|sizing|grow|shrink|basis|min_size|max_size|aspect)\b/g);
     assert.equal(said, null, `${name} says ${said}`);
   }
 });
@@ -185,6 +185,16 @@ test("a frame's gap is worked out when it is left out, and is what is said when 
   await page.close();
 });
 
+test("a frame gives its spare room to its first child with room.FIRST, and to none of them when it is left out", async () => {
+  const frame = (room) => `@frame(direction = direction.ACROSS${room}) {\n    @label(value = "A");\n    @label(value = "B");\n}\n`;
+  const page = await at(800, `import blocks;\n\n@@@\n${frame("")}\n${frame(", room = room.FIRST")}`);
+  const b = await boxes(page, ".xtmd-label");
+  const [paper] = await boxes(page, ".xtmd-root");
+  assert.ok(b[1].x + b[1].w < paper.x + 100, JSON.stringify(b));
+  assert.ok(Math.abs(b[3].x + b[3].w - (paper.x + paper.w)) <= 1, JSON.stringify({ b, paper }));
+  await page.close();
+});
+
 test("an icon stays beside its text where the text wraps, with narrow.KEEP", async () => {
   const page = await at(320, `import blocks;\n\n@@@\n@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {\n    @icon(name = glyph.CHECK);\n    @label(value = "A sentence that is a good deal longer than the page is wide");\n}\n`);
   const [icon] = await boxes(page, ".xtmd-icon");
@@ -205,6 +215,19 @@ test("a box to tick stands at the start of its text, also where the text wraps",
 
 test("the shop: a row leaves with its item, an empty basket says so, and its rule still refuses", async () => {
   const page = await at(360, source("shop.xtmd"));
+  const slider = page.locator("input[type=range]");
+  const slide = (to) => slider.evaluate((el, v) => {
+    el.value = v;
+    for (const e of ["input", "change"]) el.dispatchEvent(new Event(e, { bubbles: true }));
+  }, String(to));
+  await slide(45);
+  assert.deepEqual((await xtmd(page, "state")).budget, num(45));
+  assert.deepEqual((await xtmd(page, "outcome")).refused, []);
+  // the basket costs 36
+  await slide(20);
+  assert.ok((await xtmd(page, "outcome")).refused.length > 0, "a budget under the basket is refused");
+  assert.deepEqual((await xtmd(page, "state")).budget, num(45));
+  assert.equal(await slider.inputValue(), "45");
   for (const name of ["Tea", "Honey", "Bread"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
   assert.ok(await page.getByText("The basket is empty").isVisible());
   assert.ok(await page.getByRole("button", { name: "Check out" }).isDisabled());

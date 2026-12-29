@@ -22,10 +22,8 @@ fn done(): number {
 # Before the release
 
 @card {
-    @frame(direction = direction.ACROSS, align = align_to.CENTER) {
-        @grow {
-            @meter(value = done().clamp(0, $state.tasks.len()), max = $state.tasks.len(), label = "Done", tone = color.OK);
-        }
+    @frame(direction = direction.ACROSS, align = align_to.CENTER, room = room.FIRST) {
+        @meter(value = done().clamp(0, $state.tasks.len()), max = $state.tasks.len(), label = "Done", tone = color.OK);
         @label(value = "\{done()} of \{$state.tasks.len()} done", size = text_size.SMALL, tone = color.MUTED);
     }
     @items {

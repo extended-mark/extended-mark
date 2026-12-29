@@ -30,7 +30,11 @@ enum direction { ACROSS, DOWN }
 enum align_to { START, CENTER, END }
 
 //@about Where a frame's spare room goes.
-enum room { AFTER, BETWEEN }
+enum room {
+    AFTER, // it stays after the last child
+    BETWEEN, // it goes between the children
+    FIRST, // the first child takes it
+}
 
 //@about What a frame going across does with children that don't fit beside one another.
 enum narrow {
@@ -69,7 +73,7 @@ widget frame(
     gap: opt<space> = opt.NONE,
     pad: opt<space> = opt.NONE,
 ) {
-    slot children: view;
+    slot children: list<view>;
 
     view {
         @flex(
@@ -80,12 +84,22 @@ widget frame(
             gap = gap.or(space.M),
             pad = pad,
         ) {
-            @children;
+            for (k, c in children) {
+                if (room == room.FIRST && k == 0) {
+                    @sizing(grow = 1) {
+                        @c;
+                    }
+                } else {
+                    @c;
+                }
+            }
         }
     }
 
     markdown {
-        \{children}
+        @for (c in children) {
+            \{c}
+        }
     }
 }
 
