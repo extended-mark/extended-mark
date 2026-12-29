@@ -4,6 +4,7 @@
 // onto a live tree through whatever makes its elements.
 
 export { widgets } from "./widgets/index.js";
+export { LEAST, need, widest } from "./least.js";
 export { children, drawn, type Drawing, type ViewContext, type ViewWidget } from "./draw.js";
 export { h, s, attr, cls, css, prop, on, slotsOf, textOf, type Child, type Component, type Hook, type VNode, type WidgetProps } from "./vnode.js";
 export { toHtml, toJson, escapeHtml, walk } from "./html.js";

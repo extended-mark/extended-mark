@@ -3,7 +3,7 @@
 export { bullets, code, divider, footnote, heading, item, math, paragraph, quote, table } from "./widgets/blocks.js";
 export { field, icon, image, label, overlay, press, slider } from "./widgets/controls.js";
 export { canvas, circle, handle, layer, path, place, shade } from "./widgets/gfx.js";
-export { cell, flex, grid, sizing } from "./widgets/layout.js";
+export { cell, flex, frame, grid, sizing } from "./widgets/layout.js";
 export { plane, spot } from "./widgets/plane.js";
 export { bold, codeSpan, inlineImage, inlineMath, italic, lineBreak, link, noteMark, strike, words } from "./widgets/rich.js";
 
@@ -43,6 +43,7 @@ export const NAMES: Readonly<Record<string, string>> = {
   "core/place": "place",
   "core/handle": "handle",
   "core/shade": "shade",
+  "core/frame": "frame",
   "core/flex": "flex",
   "core/grid": "grid",
   "core/cell": "cell",
