@@ -9,6 +9,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import BoltIcon from "@mui/icons-material/Bolt";
 import CloseIcon from "@mui/icons-material/Close";
 import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
+import ErrorIcon from "@mui/icons-material/Error";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { ask, type PackFile } from "../compiler.js";
@@ -112,7 +113,7 @@ export function Answers() {
   );
 }
 
-const TURNS = ["One turn", "Two turns", "Three turns"];
+const TURNS = ["One shot", "Two turns", "Three turns"];
 
 /** The turns, a dot each, in the colour of how it ended. With more than one, a dot shows what was written in its turn. */
 const Turns = ({ turns, n, onChoose }: { turns: Recorded["turns"]; n: number; onChoose: (n: number) => void }) => (
@@ -173,7 +174,9 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
     return () => void (here = false);
   }, [text]);
   const page = made?.of === text ? made : undefined;
-  const shot = a?.turns.length === 1 && !a.turns[0].errors.length;
+  // how it ended is told first: right in one turn, right in more, or not right
+  const wrong = !!a?.turns.at(-1)!.errors.length;
+  const shot = a?.turns.length === 1 && !wrong;
   const lines: Shown[] = [{ type: "xtmd check page.xtmd" }];
   if (turn) {
     for (const e of turn.errors.slice(0, 3)) lines.push({ says: `page.xtmd:${e.line}:${e.column}: error[${e.code}]`, tone: "bad" }, { says: e.message });
@@ -185,7 +188,8 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flex: "none" }}>
         <Stack id="answer-title" component="h2" direction="row" sx={{ m: 0, mr: a ? 0 : "auto", whiteSpace: "nowrap", alignItems: "center", gap: 1, typography: "h3" }}>
           {shot ? <BoltIcon sx={{ color: "primary.main", fontSize: 30 }} /> : null}
-          {a ? (shot ? "One shot" : TURNS[a.turns.length - 1]) : "Opening"}
+          {wrong ? <ErrorIcon sx={{ color: "error.main", fontSize: 30 }} /> : null}
+          {!a ? "Opening" : wrong ? "Ended with an error" : TURNS[a.turns.length - 1]}
         </Stack>
         {a ? <Turns turns={a.turns} n={n} onChoose={(to) => setChosen({ k, n: to })} /> : null}
         <Typography color="textSecondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>

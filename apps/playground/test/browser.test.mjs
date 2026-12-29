@@ -794,6 +794,8 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await answer.getByRole("region", { name: "What the compiler said of turn 1" }).getByText(all[59].turns[0].errors[0].code).first().waitFor();
       for (let k = 60; k < 70; k++) await answer.getByRole("button", { name: "The next answer" }).click();
       await answer.getByText("No page: it doesn’t compile.").waitFor();
+      await answer.getByRole("heading", { name: "Ended with an error" }).waitFor();
+      assert.deepEqual(await turns.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label"))), ["Turn 1: 1 error"]);
     });
   });
 
