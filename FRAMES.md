@@ -84,7 +84,7 @@ Tabs join them once these work. A block has an optional `gap` only where changin
 | Alignment | Start, centre, end | Start |
 | Spare room | Left at the end, between the items, or given to named items | Left at the end |
 | Too narrow | Wrap, keep on one line, stack, scroll | Wrap |
-| Shared columns | On or off: columns that line up from row to row | Off |
+| Shared columns | How many: that many on every line, lined up from row to row | None |
 | Gap, padding | A named step | Worked out |
 | Share | Each item's part of the width | Worked out |
 

@@ -122,9 +122,9 @@ test("choices are equally wide on a line, and go on the next one where they don'
   }
 });
 
-test("choices with a number across are a grid: as many on every line and columns that line up, on a phone too", async () => {
+test("a frame with columns is a grid: as many on every line, and lined up from line to line, on a phone too", async () => {
   const seats = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "A long one"];
-  const text = `import blocks;\n\n$state {\n    picked: text = "";\n}\n@@@\n@choices(across = 4) {\n    @for (s in ${JSON.stringify(seats)}) {\n        @press(label = s, kind = press_kind.OPTION, selected = $state.picked == s, click = fn() { $state.picked = s; });\n    }\n}\n`;
+  const text = `import blocks;\n\n$state {\n    picked: text = "";\n}\n@@@\n@frame(columns = 4) {\n    @for (s in ${JSON.stringify(seats)}) {\n        @press(label = s, kind = press_kind.OPTION, selected = $state.picked == s, click = fn() { $state.picked = s; });\n    }\n}\n`;
   for (const width of [320, 1280]) {
     const page = await at(width, text);
     const b = await boxes(page, ".xtmd-press");

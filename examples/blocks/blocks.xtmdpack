@@ -63,7 +63,8 @@ fn to_align(d: direction, a: align_to): align {
     }
 }
 
-//@about Things that belong together, across or down.
+//@about Things that belong together, across, down, or in columns that line up.
+//@param columns this many on every line, equally wide and lined up from line to line, on a phone too: seats, days
 //@param narrow what happens across where there is too little room
 //@param gap the room between the children; left out, it is worked out
 //@param pad the room around them; left out, none
@@ -72,27 +73,36 @@ widget frame(
     align: align_to = align_to.START,
     room: room = room.AFTER,
     narrow: narrow = narrow.WRAP,
+    columns: opt<int 1..12> = opt.NONE,
     gap: opt<space> = opt.NONE,
     pad: opt<space> = opt.NONE,
 ) {
     slot children: list<view>;
 
     view {
-        @flex(
-            axis = to_axis(direction),
-            wrap = direction == direction.ACROSS && narrow == narrow.WRAP,
-            align = to_align(direction, align),
-            justify = room == room.BETWEEN ? justify.BETWEEN : justify.START,
-            gap = gap.or(space.M),
-            pad = pad,
-        ) {
-            for (k, c in children) {
-                if (room == room.FIRST && k == 0) {
-                    @sizing(grow = 1) {
+        if (let n: int 1..12 = columns) {
+            @grid(cols = cols.EQUAL(count = n), gap = gap.or(space.M), pad = pad) {
+                for (c in children) {
+                    @c;
+                }
+            }
+        } else {
+            @flex(
+                axis = to_axis(direction),
+                wrap = direction == direction.ACROSS && narrow == narrow.WRAP,
+                align = to_align(direction, align),
+                justify = room == room.BETWEEN ? justify.BETWEEN : justify.START,
+                gap = gap.or(space.M),
+                pad = pad,
+            ) {
+                for (k, c in children) {
+                    if (room == room.FIRST && k == 0) {
+                        @sizing(grow = 1) {
+                            @c;
+                        }
+                    } else {
                         @c;
                     }
-                } else {
-                    @c;
                 }
             }
         }
@@ -438,25 +448,16 @@ widget actions() {
     }
 }
 
-//@about Buttons to choose one from, equally wide and easy to hit: answers, sizes, seats.
-//@param across a grid with this many on every line, on a phone too: seats, days; left out, as many as fit
-widget choices(across: opt<int 1..12> = opt.NONE) {
+//@about Buttons to choose one from, equally wide and easy to hit: answers, sizes.
+widget choices() {
     slot children: list<view>;
 
     view {
         @sizing(max_width = size.FORM) {
-            if (let n: int 1..12 = across) {
-                @grid(cols = cols.EQUAL(count = n), gap = space.M) {
-                    for (c in children) {
+            @flex(axis = axis.X, wrap = true, gap = space.M) {
+                for (c in children) {
+                    @sizing(grow = 1, basis = size.CHOICE) {
                         @c;
-                    }
-                }
-            } else {
-                @flex(axis = axis.X, wrap = true, gap = space.M) {
-                    for (c in children) {
-                        @sizing(grow = 1, basis = size.CHOICE) {
-                            @c;
-                        }
                     }
                 }
             }

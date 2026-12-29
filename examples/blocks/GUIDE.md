@@ -48,9 +48,9 @@ don't use `row`, `column` or `grid`.**
 | `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
 | `actions` | Buttons that belong together, and tabs | children |
-| `choices(across)` | Buttons to choose from: answers, sizes. `across = 4` makes a grid with four on every line, as for seats or days: all of them go in one `choices` | `press`es |
+| `choices` | Buttons to choose from, equally wide: answers, sizes | `press`es |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
-| `frame(direction, align, room, narrow)` | Anything else, `direction.ACROSS` or `DOWN` | children |
+| `frame(direction, align, room, narrow, columns)` | Anything else: `direction.ACROSS` or `DOWN`, or a grid. `columns = 4` puts four on every line, lined up, as for seats or days: all of them go in one frame | children |
 
 A block with one part takes it straight in its braces, and a block with nothing in it ends with `;`. One with several parts
 takes `@slot name { … }` for each: only `split`, `form` and `section_with_buttons` do.
