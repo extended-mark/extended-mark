@@ -2,7 +2,8 @@
 // less movement, have everything where it belongs from the start.
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Box, type SxProps, type Theme } from "@mui/material";
+import PauseIcon from "@mui/icons-material/Pause";
+import { Box, Stack, type SxProps, type Theme } from "@mui/material";
 import { EASE } from "./theme.js";
 
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -51,3 +52,19 @@ export function Rise({ children, sx, step = 80 }: { children: ReactNode; sx?: Sx
     </Box>
   );
 }
+
+/** Over something that moves by itself, and has stopped under the pointer. */
+export const Paused = ({ sx, ...given }: { sx?: SxProps<Theme>; component?: "button"; onClick?: () => void; "aria-label"?: string }) => (
+  <Stack
+    data-paused
+    direction="row"
+    {...given}
+    sx={[
+      { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 2, alignItems: "center", gap: 0.75, pl: 1.5, pr: 2.25, height: 44, borderRadius: 22, border: 0, bgcolor: "#161b25e6", color: "#fff", font: "inherit", fontSize: "0.9375rem", fontWeight: 600, boxShadow: "0 8px 24px -8px #161b2580" },
+      ...(Array.isArray(sx) ? sx : [sx]),
+    ]}
+  >
+    <PauseIcon fontSize="small" />
+    Paused
+  </Stack>
+);

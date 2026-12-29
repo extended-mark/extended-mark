@@ -2,7 +2,8 @@
 // document's $state, gives it values, hears the orders it makes, and keeps the basket for later.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Box, Button, FormControlLabel, List, ListItem, ListItemText, Paper, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, FormControlLabel, List, ListItem, ListItemText, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Sheet } from "./boxes.js";
 import { XtmdDoc, type DocError, type Input, type Ir, type Snapshot, type XtmdDocHandle } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { report } from "../report.js";
@@ -25,7 +26,7 @@ function inBasket(state: State | undefined): string[] {
 
 function Part({ title, words, children }: { title: string; words: string; children: ReactNode }) {
   return (
-    <Paper elevation={0} component="section" aria-label={title} sx={{ p: 3 }}>
+    <Sheet component="section" aria-label={title}>
       <Typography variant="h6" component="h2">
         {title}
       </Typography>
@@ -33,7 +34,7 @@ function Part({ title, words, children }: { title: string; words: string; childr
         {words}
       </Typography>
       {children}
-    </Paper>
+    </Sheet>
   );
 }
 
@@ -49,7 +50,7 @@ function Shop({ ir }: { ir: Ir }) {
   const basket = inBasket(state);
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 21rem" }, alignItems: "start" }}>
-      <Paper elevation={0} sx={{ p: { xs: 2, sm: 4 }, minWidth: 0 }}>
+      <Sheet>
         {refused === undefined ? null : (
           <Alert severity="error" data-testid="refused" onClose={() => setRefused(undefined)} sx={{ mb: 2 }}>
             Not done: {refused}.
@@ -78,7 +79,7 @@ function Shop({ ir }: { ir: Ir }) {
             }}
           />
         </Material>
-      </Paper>
+      </Sheet>
       <Stack sx={{ gap: 2 }}>
         <Part title="The app gives the page" words="Values the page can read, and never change.">
           <FormControlLabel control={<Switch checked={open} onChange={(e) => setOpen(e.target.checked)} />} label="The shop is open" />

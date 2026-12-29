@@ -2,7 +2,8 @@
 // it. A draft that doesn't compile leaves the last page that did.
 
 import { useDeferredValue, useLayoutEffect, useState } from "react";
-import { Alert, Box, Paper, TextField } from "@mui/material";
+import { Alert, Box, TextField } from "@mui/material";
+import { Sheet } from "./boxes.js";
 import { XtmdLiveDoc } from "@extended-mark/react-live";
 import { Material, material } from "@extended-mark/mui";
 import { report } from "../report.js";
@@ -29,7 +30,7 @@ function Halves() {
   useLayoutEffect(() => setSaid((s) => (s.state === "errors" ? { state: "ok", words: "Compiled in your browser" } : s)), [given]);
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, alignItems: "start" }}>
-      <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, display: "grid", gap: 2 }}>
+      <Sheet sx={{ display: "grid", gap: 2 }}>
         <TextField
           select
           size="small"
@@ -51,8 +52,8 @@ function Halves() {
         <Alert severity={said.state === "errors" ? "error" : said.state === "ok" ? "success" : "info"} variant="outlined" data-testid="status" data-state={said.state} sx={{ overflowWrap: "anywhere" }}>
           {said.words}
         </Alert>
-      </Paper>
-      <Paper elevation={0} data-testid="page" sx={{ p: { xs: 2, sm: 4 }, minWidth: 0, minHeight: 200 }}>
+      </Sheet>
+      <Sheet data-testid="page" sx={{ minHeight: 200 }}>
         <Material>
           <XtmdLiveDoc
             source={given}
@@ -69,7 +70,7 @@ function Halves() {
             }}
           />
         </Material>
-      </Paper>
+      </Sheet>
     </Box>
   );
 }

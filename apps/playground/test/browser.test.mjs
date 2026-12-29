@@ -4,7 +4,7 @@
 
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -684,6 +684,22 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await page.getByText(/^A room is far/).waitFor();
       assert.doesNotMatch(await page.innerText(), /smeared across the picture/);
       const moment = agent.getByRole("slider", { name: "How much of the answer has come" });
+      // a mouse that only rests where the page is scrolled to doesn't stop it
+      const slid = await moment.inputValue();
+      await t.waitForFunction((n) => Number(document.querySelector('[aria-label="How much of the answer has come"]').value) > n, Number(slid));
+      // it stands still under the pointer, says so, and goes on when told to or left
+      const panes = await t.getByTestId("agent-panes").boundingBox();
+      await t.mouse.move(panes.x + 30, panes.y + 200);
+      await t.mouse.move(panes.x + 60, panes.y + 220, { steps: 3 });
+      const paused = agent.getByRole("button", { name: "Paused: go on" });
+      await paused.waitFor();
+      const stood = await moment.inputValue();
+      await t.waitForTimeout(400);
+      assert.equal(await moment.inputValue(), stood);
+      await paused.click();
+      await paused.waitFor({ state: "detached" });
+      await t.waitForTimeout(400);
+      assert.ok(Number(await moment.inputValue()) > Number(stood), "it went on");
       const last = await moment.getAttribute("max");
       await moment.fill(last);
       await t.waitForSelector("[data-testid=agent][data-state=done]");
@@ -698,6 +714,86 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       assert.ok(await page.getByRole("heading", { name: "Why your indoor photos are blurry" }).isVisible());
       await agent.getByRole("button", { name: "Play" }).click();
       await page.getByRole("checkbox").first().waitFor();
+    });
+  });
+
+  test("Home: a dot opens its answer: every turn it took, and the page compiled again", async () => {
+    const all = JSON.parse(readFileSync(join(here, "../src/recorded/answers.json"), "utf8"));
+    // the numbers beside the dots are the record's own
+    const kind = (a) => (a.turns.at(-1).errors.length ? "never" : a.turns.length);
+    assert.deepEqual(all.map(kind), [...Array(59).fill(1), ...Array(9).fill(2), 3, "never"]);
+    // nothing of who was asked, where, or with what
+    assert.doesNotMatch(JSON.stringify(all), /bearer|api[_-]?key|study-pad|chat\/completions|"role"/i);
+    assert.deepEqual([...new Set(all.flatMap((a) => [...Object.keys(a), ...a.turns.flatMap((t) => Object.keys(t))]))].sort(), ["ask", "errors", "fenced", "ms", "text", "tokens", "turns"]);
+    await opened("/", async (t) => {
+      const dots = t.getByRole("group", { name: "The 70 answers" }).getByRole("button");
+      assert.equal(await dots.count(), 70);
+      // they grow into place once a reader comes to them
+      await t.getByRole("group", { name: "The 70 answers" }).scrollIntoViewIfNeeded();
+      // it is said and shown that they open, until one was
+      const hint = t.getByRole("group", { name: "The 70 answers", includeHidden: true });
+      await t.getByText("Click a dot to open its test").waitFor();
+      assert.equal(await hint.getAttribute("data-hint"), "moving");
+      await dots.first().click();
+      assert.equal(await hint.getAttribute("data-hint"), null);
+      const answer = t.getByTestId("answer");
+      await answer.getByRole("heading", { name: "One shot" }).waitFor();
+      assert.ok(await answer.getByText(all[0].ask).isVisible());
+      const turns = answer.locator("[data-turn]");
+      // a dot for each turn, after the title
+      assert.deepEqual(await turns.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label"))), ["Turn 1: no errors"]);
+      const [title, dot] = await Promise.all([answer.getByRole("heading", { name: "One shot" }).boundingBox(), turns.first().boundingBox()]);
+      assert.ok(dot.x >= title.x + title.width && dot.y < title.y + title.height);
+      await answer.getByTestId("answer-page").locator("[data-xtmd-root]").waitFor();
+      // the compiler's word comes last, under everything
+      const said = answer.getByRole("region", { name: "What the compiler said of turn 1" });
+      await said.getByText("page.xtmd: clean").waitFor();
+      // the arrow keys go from answer to answer, but leave a field its own
+      const place = (n) => answer.getByText(`${n} of 70`).waitFor();
+      await t.keyboard.press("ArrowRight");
+      await place(2);
+      await t.keyboard.press("ArrowLeft");
+      await place(1);
+      await t.keyboard.press("ArrowLeft");
+      await place(1);
+      const field = all.findIndex((a) => a.turns.length === 1 && /@field\(/.test(a.turns[0].text));
+      for (let k = 0; k < field; k++) await t.keyboard.press("ArrowRight");
+      await place(field + 1);
+      await answer.getByTestId("answer-page").getByRole("textbox").first().focus();
+      await t.keyboard.press("ArrowRight");
+      await place(field + 1);
+      await answer.getByRole("button", { name: "Close" }).focus();
+      for (let k = 0; k < field; k++) await t.keyboard.press("ArrowLeft");
+      await place(1);
+      // the popup takes 95% of the screen; what was written scrolls in it, and the terminal stays where it is
+      const popup = await t.getByRole("dialog").boundingBox();
+      assert.ok(Math.abs(popup.width - 1280 * 0.95) < 2 && Math.abs(popup.height - 900 * 0.95) < 2, JSON.stringify(popup));
+      const long = all.findIndex((a) => a.turns[0].text.split("\n").length > 60);
+      for (let k = 0; k < long; k++) await answer.getByRole("button", { name: "The next answer" }).click();
+      await said.getByText("page.xtmd: clean").waitFor();
+      const before = await said.boundingBox();
+      const written = answer.getByTestId("answer-written");
+      assert.ok(await written.evaluate((e) => (e.scrollTop = 1e6, e.scrollTop)) > 100, "it scrolls");
+      const after = await said.boundingBox();
+      assert.deepEqual(after, before);
+      assert.ok(after.y + after.height <= popup.y + popup.height, "the terminal is in sight");
+      // by the keyboard, and one that needed its errors
+      await t.keyboard.press("Escape");
+      await answer.waitFor({ state: "detached" });
+      await dots.nth(0).focus();
+      await dots.nth(0).click();
+      await t.keyboard.press("Escape");
+      await answer.waitFor({ state: "detached" });
+      await t.keyboard.press("ArrowRight");
+      assert.equal(await dots.nth(1).evaluate((e) => e === document.activeElement), true);
+      await dots.nth(59).click();
+      await answer.getByRole("heading", { name: "Two turns" }).waitFor();
+      assert.equal(await turns.count(), 2);
+      await answer.getByRole("region", { name: "What the compiler said of turn 2" }).getByText("page.xtmd: clean").waitFor();
+      await answer.getByRole("button", { name: /^Turn 1:/ }).click();
+      await answer.getByRole("region", { name: "What the compiler said of turn 1" }).getByText(all[59].turns[0].errors[0].code).first().waitFor();
+      for (let k = 60; k < 70; k++) await answer.getByRole("button", { name: "The next answer" }).click();
+      await answer.getByText("No page: it doesn’t compile.").waitFor();
     });
   });
 
@@ -737,6 +833,9 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await t.mouse.move(edge.x + 116, edge.y + 200, { steps: 4 });
       await t.mouse.up();
       assert.ok(Math.abs((await page.boundingBox()).width - at.width - 200) < 3, "200 wider");
+      // the slider is there at the same moment: nothing of it eases
+      const thumb = t.locator(".MuiSlider-thumb", { has: t.getByRole("slider", { name: "How wide the page is" }) });
+      assert.equal(await thumb.evaluate((e) => getComputedStyle(e).transitionProperty === "none" || getComputedStyle(e).transitionDuration === "0s"), true);
       await t.getByRole("slider", { name: "How wide the page is" }).fill("320");
       const rooms = await page.getByRole("option").evaluateAll((o) => o.map((x) => { const b = x.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.width), x.scrollWidth <= x.clientWidth]; }));
       assert.equal(rooms.length, 3);
@@ -768,6 +867,21 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     });
   });
 
+  test("Home: every box of code is the same box, its sign as far from the side as from the top", async () => {
+    await opened("/", async (t) => {
+      const boxes = await t.locator("[data-box=code]:visible").evaluateAll((all) =>
+        all.map((b) => {
+          const [at, sign] = [b.getBoundingClientRect(), b.querySelector("[data-sign]").getBoundingClientRect()];
+          return [sign.left - at.left, sign.top - at.top, sign.width, sign.height, getComputedStyle(b).borderRadius].map((x) => (typeof x === "number" ? Math.round(x) : x)).join(" ");
+        }),
+      );
+      assert.ok(boxes.length >= 8, String(boxes.length));
+      assert.deepEqual([...new Set(boxes)], ["12 12 20 20 14px"]);
+      const corners = await t.locator("[data-box=sheet]").evaluateAll((all) => [...new Set(all.map((b) => getComputedStyle(b).borderRadius))]);
+      assert.deepEqual(corners, ["14px"]);
+    });
+  });
+
   test("Home: the steps to bring a library end in the page their own files make", async () => {
     await opened("/", async (t) => {
       const steps = t.getByTestId("steps");
@@ -776,8 +890,17 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
         await t.getByRole("tablist", { name: "The library to add" }).getByRole("tab", { name }).click();
         assert.deepEqual(await steps.locator("li h3").allInnerTexts(), titles);
         assert.ok((await steps.getByRole("region", { name: "components.tsx" }).innerText()).includes(`import { Button } from "${from}"`));
-        // each part of the page's file is pointed out in a drawing of it
-        assert.deepEqual(await steps.getByRole("img", { name: /^Lines? \d/ }).evaluateAll((l) => l.map((e) => e.getAttribute("aria-label"))), ["Lines 1 to 3", "Line 4", "Lines 5 to 7", "Lines 9 to 12"]);
+        // a part's lines are lit in the file while it is pointed at, or has the focus
+        const file = steps.getByRole("region", { name: "party.xtmd" });
+        const lit = () => file.locator("[data-lit]").evaluateAll((l) => l.map((e) => e.firstElementChild.textContent));
+        await steps.getByRole("button", { name: /State/ }).hover();
+        assert.deepEqual(await lit(), ["1", "2", "3"]);
+        await steps.getByRole("button", { name: /A widget/ }).hover();
+        assert.deepEqual(await lit(), ["9", "10", "11", "12"]);
+        await t.mouse.move(0, 0);
+        assert.deepEqual(await lit(), []);
+        await steps.getByRole("button", { name: /The page starts here/ }).focus();
+        assert.deepEqual(await lit(), ["4"]);
         const result = t.getByTestId("result");
         await result.locator(sign).filter({ hasText: "One more guest" }).click();
         await result.getByText("A table for 5.").waitFor();
@@ -791,6 +914,12 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     await opened("/", async (t) => {
       const ways = t.getByTestId("ways");
       const there = (name) => ways.getByRole("link", { name }).getByRole("list", { name: "In the browser" }).getByRole("listitem").allInnerTexts();
+      // what moves there by itself stops under the pointer, and says so
+      const pulse = () => ways.locator("li > :first-child").first().evaluate((e) => getComputedStyle(e).animationPlayState);
+      assert.equal(await pulse(), "running");
+      await ways.getByRole("link", { name: "Live editing" }).hover();
+      assert.equal(await pulse(), "paused");
+      await t.waitForFunction(() => [...document.querySelectorAll("[data-testid=ways] [data-paused]")].map((e) => getComputedStyle(e).opacity).join() === "0,0,1");
       assert.deepEqual((await there("Ready-made page")).map((x) => x.trim()), ["Used"]);
       assert.deepEqual((await there("Inside a React app")).map((x) => x.trim()), ["Drawn", "Used"]);
       assert.deepEqual((await there("Live editing")).map((x) => x.trim()), ["Text", "Compiled", "Drawn", "Used"]);
@@ -834,6 +963,8 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     const t = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       await t.goto(`${own.url}/playground`);
+      // the examples are fetched once the page has opened
+      await t.getByTestId("example-picker").locator("option").first().waitFor({ state: "attached" });
       const names = await t.getByTestId("example-picker").locator("option").evaluateAll((o) => o.map((x) => x.value));
       assert.equal(names.length, 5);
       for (const id of names) {

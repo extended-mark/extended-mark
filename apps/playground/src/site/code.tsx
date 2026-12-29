@@ -1,11 +1,12 @@
 // Text as it is written, in the editor's colours, in the thing it belongs to: a file, or a terminal.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Box, IconButton, Paper, Stack, type SxProps, type Theme } from "@mui/material";
+import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { codeHtml, proseLines } from "../highlight.js";
 import { LIGHT } from "../themes.js";
+import { CodeBox, EDGE } from "./boxes.js";
 import { Mark } from "./shell.js";
 import { MONO } from "./theme.js";
 
@@ -70,9 +71,10 @@ function Copy({ text, what }: { text: string; what: string }) {
 
 const KIND: Record<string, { sign: string; colour: string }> = { tsx: { sign: "TS", colour: "#3178c6" }, ts: { sign: "TS", colour: "#3178c6" } };
 
-/** A file: its name, its lines with their numbers, and a way to take it along. `at` marks a line; `writing` is one that
+/** A file: its name, its lines with their numbers, and a way to take it along. `at` marks a line, and `lit` some for as long as they are
+ * pointed at; `writing` is one that
  * is being written, which stays at its end. */
-export function File({ name, text, at, writing = false, numbers = true, wrap = false, sx, label }: { name: string; text: string; at?: { line: number; tone: "bad" | "good" }; writing?: boolean; numbers?: boolean; wrap?: boolean; sx?: SxProps<Theme>; label?: string }) {
+export function File({ name, text, at, writing = false, numbers = true, wrap = false, lit, sx, label }: { name: string; text: string; at?: { line: number; tone: "bad" | "good" }; writing?: boolean; numbers?: boolean; wrap?: boolean; lit?: { from: number; to: number }; sx?: SxProps<Theme>; label?: string }) {
   const body = useRef<HTMLDivElement>(null);
   const kind = KIND[name.split(".").pop()!];
   const lines = (name.endsWith(".xtmd") ? documentHtml(text) : codeHtml(text)).split("\n");
@@ -82,27 +84,19 @@ export function File({ name, text, at, writing = false, numbers = true, wrap = f
   }, [writing, text]);
   const tone = at?.tone === "good" ? "success" : "error";
   return (
-    <Paper variant="outlined" data-widget="file" sx={[{ display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1, pl: 1.75, pr: 0.75, height: 42, flex: "none", borderBottom: 1, borderColor: "divider", bgcolor: "#f6f8fb", color: "text.secondary" }}>
-        {kind ? (
-          <Box aria-hidden sx={{ bgcolor: kind.colour, color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 0.5, width: 20, height: 20, display: "grid", placeItems: "center" }}>
-            {kind.sign}
-          </Box>
-        ) : (
-          <Box aria-hidden sx={{ display: "flex", borderRadius: 0.6, border: 1, borderColor: "divider" }}>
-            <Mark size={20} />
-          </Box>
-        )}
-        <Box component="span" sx={{ fontFamily: MONO, fontSize: "0.8125rem", color: "text.primary", mr: "auto", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {name}
-        </Box>
-        <Copy text={text} what={name} />
-      </Stack>
-      <Box ref={body} role="region" aria-label={label ?? name} tabIndex={0} sx={[TEXT, colours, { py: 1.25, flex: "1 1 auto", minHeight: 0, "& > div": { px: 1.75, ...(wrap ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } : { display: "flex", minWidth: "fit-content", whiteSpace: "pre" }) } }]}>
+    <CodeBox
+      kind="file"
+      name={name}
+      sign={kind ? <Box sx={{ bgcolor: kind.colour, color: "#fff", fontSize: 10, fontWeight: 700, width: 1, height: 1, display: "grid", placeItems: "center" }}>{kind.sign}</Box> : <Box sx={{ display: "flex", borderRadius: "4px", overflow: "hidden", position: "relative", "&::after": { content: '""', position: "absolute", inset: 0, borderRadius: "4px", boxShadow: "inset 0 0 0 1px #cdd3dd" } }}><Mark size={20} /></Box>}
+      tool={<Copy text={text} what={name} />}
+      sx={sx}
+    >
+      <Box ref={body} role="region" aria-label={label ?? name} tabIndex={0} sx={[TEXT, colours, { py: 1.25, flex: "1 1 auto", minHeight: 0, "& > div": { px: EDGE, ...(wrap ? { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } : { display: "flex", minWidth: "fit-content", whiteSpace: "pre" }) } }]}>
         {lines.map((html, k) => {
           const marked = at?.line === k + 1;
+          const pointed = lit && k + 1 >= lit.from && k + 1 <= lit.to;
           return (
-            <Box key={k} data-marked={marked || undefined} sx={marked ? { bgcolor: `color-mix(in srgb, var(--mui-palette-${tone}-main) 11%, transparent)`, boxShadow: `inset 3px 0 var(--mui-palette-${tone}-main)` } : undefined}>
+            <Box key={k} data-marked={marked || undefined} data-lit={pointed || undefined} sx={pointed ? { bgcolor: "#ffe3d9", boxShadow: "inset 3px 0 #bd3812" } : marked ? { bgcolor: `color-mix(in srgb, var(--mui-palette-${tone}-main) 11%, transparent)`, boxShadow: `inset 3px 0 var(--mui-palette-${tone}-main)` } : undefined}>
               {numbers ? (
                 <Box component="span" aria-hidden sx={{ width: "2ch", mr: 2, flex: "none", textAlign: "right", color: marked ? `${tone}.main` : LIGHT.faint, userSelect: "none" }}>
                   {k + 1}
@@ -114,7 +108,7 @@ export function File({ name, text, at, writing = false, numbers = true, wrap = f
           );
         })}
       </Box>
-    </Paper>
+    </CodeBox>
   );
 }
 
@@ -127,18 +121,19 @@ const SCREEN = { ground: "#171c26", line: "#ffffff1f", ink: "#e9edf4", soft: "#9
 export function Terminal({ lines, label, sx }: { lines: Shown[]; label: string; sx?: SxProps<Theme> }) {
   const typed = lines.flatMap((l) => ("type" in l ? [l.type] : [])).join("\n");
   return (
-    <Box data-widget="terminal" sx={[{ bgcolor: SCREEN.ground, color: SCREEN.ink, borderRadius: 1, overflow: "hidden", minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <Stack direction="row" sx={{ alignItems: "center", pl: 1.75, pr: 0.75, height: 42, borderBottom: `1px solid ${SCREEN.line}`, color: SCREEN.soft, fontSize: "0.8125rem" }}>
-        <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" style={{ marginRight: 8, flex: "none" }}>
-          <rect width="20" height="20" rx="4" fill="#fff" />
+    <CodeBox
+      kind="terminal"
+      name="Terminal"
+      sign={
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <rect width="20" height="20" fill="#fff" />
           <path d="M5 6.5 8.5 10 5 13.5M10.5 13.5H15" fill="none" stroke={SCREEN.ground} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <Box component="span" sx={{ mr: "auto" }}>
-          Terminal
-        </Box>
-        <Copy text={typed} what="the command" />
-      </Stack>
-      <Box role="region" aria-label={label} tabIndex={0} sx={[TEXT, { px: 1.75, py: 1.5, "& > div": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }]}>
+      }
+      tool={<Copy text={typed} what="the command" />}
+      sx={sx}
+    >
+      <Box role="region" aria-label={label} tabIndex={0} sx={[TEXT, { px: EDGE, py: 1.25, "& > div": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }]}>
         {lines.map((l, k) =>
           "type" in l ? (
             <Box key={k} sx={{ pl: "2ch", textIndent: "-2ch", "&:not(:first-of-type)": { mt: 1 } }}>
@@ -154,6 +149,6 @@ export function Terminal({ lines, label, sx }: { lines: Shown[]; label: string; 
           ),
         )}
       </Box>
-    </Box>
+    </CodeBox>
   );
 }

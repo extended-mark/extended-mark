@@ -54,8 +54,8 @@ function Phone({ path }: { path: string }) {
   const { title, row } = SEEN[path];
   const key = { position: "absolute", width: "3px", bgcolor: "#3b404b", borderRadius: "2px" } as const;
   return (
-    <Stack component="figure" sx={{ m: 0, gap: 1.5, alignItems: "center" }}>
-      <Box inert sx={{ position: "relative", mx: "3px" }}>
+    <Box role="img" aria-label={`${title} on a phone, as it would have been`} sx={{ justifySelf: "center" }}>
+      <Box inert sx={{ position: "relative", mx: "3px", zoom: 0.86 }}>
         <Box sx={{ ...key, left: "-3px", top: 84, height: 20 }} />
         <Box sx={{ ...key, left: "-3px", top: 122, height: 38 }} />
         <Box sx={{ ...key, left: "-3px", top: 170, height: 38 }} />
@@ -87,10 +87,7 @@ function Phone({ path }: { path: string }) {
           </Stack>
         </Box>
       </Box>
-      <Typography component="figcaption" variant="body2" color="textSecondary" sx={{ textAlign: "center" }}>
-        What a phone would have shown
-      </Typography>
-    </Stack>
+    </Box>
   );
 }
 
@@ -114,14 +111,13 @@ export function Unbroken({ broken }: { broken: Broken[] }) {
                 {b.claim}
               </Typography>
             </AccordionSummary>
-            <AccordionDetails sx={{ px: { xs: 2, md: 3 }, pb: 3, pt: 0, display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "auto minmax(0, 1fr)" } }}>
+            <AccordionDetails sx={{ px: { xs: 2, md: 3 }, pb: 3, pt: 0, display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "auto minmax(0, 1fr)" }, alignItems: "center" }}>
               <Phone path={b.path} />
               <Stack sx={{ gap: 2, minWidth: 0 }}>
                 <File name={b.path} text={b.text} at={{ line: b.line, tone: "bad" }} label={`${b.path}, with the line that is wrong`} />
                 <Terminal
                   label={`What the compiler says of ${b.path}`}
                   lines={[{ type: `xtmd check ${b.path}` }, { says: `${b.path}:${b.line}:${b.column}: error[${b.code}]`, tone: "bad" }, { says: b.message }]}
-                  sx={{ flex: 1, minHeight: 168 }}
                 />
               </Stack>
             </AccordionDetails>

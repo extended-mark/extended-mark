@@ -1,7 +1,8 @@
 // A page built ahead: xtmd-react made a component of pages/coffee.xtmd with no runtime and no IR in it (#coffee), and
 // build.mjs wrote this whole page as HTML. In the browser React takes that HTML over.
 
-import { Box, Paper, Table, TableBody, TableCell, TableRow, Typography } from "@mui/material";
+import { Box, Table, TableBody, TableCell, TableRow, Typography } from "@mui/material";
+import { Sheet } from "./boxes.js";
 import { Material, material } from "@extended-mark/mui";
 import Coffee from "#coffee";
 import { Page } from "./shell.js";
@@ -10,12 +11,12 @@ import { Code } from "./code.js";
 function Article({ facts }: { facts: [string, string][] }) {
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 20rem" }, alignItems: "start" }}>
-      <Paper elevation={0} component="article" sx={{ p: { xs: 2, sm: 5 }, minWidth: 0 }}>
+      <Sheet component="article">
         <Material>
           <Coffee components={material} page={{ theme: "LIGHT" }} />
         </Material>
-      </Paper>
-      <Paper elevation={0} component="aside" sx={{ p: 3, display: "grid", gap: 2, minWidth: 0 }}>
+      </Sheet>
+      <Sheet component="aside" sx={{ display: "grid", gap: 2 }}>
         <Typography variant="h6" component="h2">
           What came to you
         </Typography>
@@ -38,7 +39,7 @@ function Article({ facts }: { facts: [string, string][] }) {
         <Typography variant="body2" color="textSecondary">
           The document became a React component, and this site wrote its HTML once, before anybody came.
         </Typography>
-      </Paper>
+      </Sheet>
     </Box>
   );
 }

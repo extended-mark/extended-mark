@@ -11,7 +11,9 @@ import { widthOf } from "../host.js";
 import text from "../../pages/home.xtmd";
 import party from "../../pages/party.xtmd";
 import { Band, Bar, Footer, Site } from "./shell.js";
-import { Agent, Answers } from "./agent.js";
+import { Agent } from "./agent.js";
+import { Answers } from "./answers.js";
+import { Sheet } from "./boxes.js";
 import { File, Terminal } from "./code.js";
 import { LIBRARIES, type Library } from "./libraries.js";
 import { Rise, useSeen } from "./motion.js";
@@ -19,7 +21,7 @@ import { Unbroken, type Broken } from "./unbroken.js";
 import { Shadcn } from "./shadcn/adapter.js";
 import { components as materialComponents } from "./steps/material.js";
 import materialList from "./steps/material.tsx?text";
-import { Pairs, Parts } from "./steps/shown.js";
+import { Pairs, Parts, type Lines } from "./steps/shown.js";
 import { components as shadcnComponents } from "./steps/shadcn.js";
 import shadcnList from "./steps/shadcn.tsx?text";
 import { EASE } from "./theme.js";
@@ -128,6 +130,7 @@ const nudge = (to: number) => ({
   color: "primary.main",
   "[data-hint=moving] &": { animation: `nudge${to < 0 ? "Left" : "Right"} 1500ms ${EASE} infinite` },
   [`@keyframes nudge${to < 0 ? "Left" : "Right"}`]: { "0%": { transform: "none", opacity: 1 }, "55%": { transform: `translateX(${to}px)`, opacity: 0.35 }, "100%": { transform: "none", opacity: 1 } },
+  "[data-hint=moving]:hover &": { animationPlayState: "paused" },
   "@media (prefers-reduced-motion: reduce)": { "[data-hint=moving] &": { animation: "none" } },
 });
 
@@ -173,6 +176,8 @@ function Widths({ doc }: { doc: Draw }) {
         <Box sx={{ maxWidth: 560, mx: "auto", mb: 4, px: 2 }}>
           <Slider
             aria-label="How wide the page is"
+            // it stands where the edge is, and doesn't ease after it
+            sx={{ "& .MuiSlider-thumb, & .MuiSlider-track": { transition: "none" } }}
             value={across}
             min={NARROW}
             max={WIDEST}
@@ -189,9 +194,9 @@ function Widths({ doc }: { doc: Draw }) {
       {/* the handles stand beside the page, in one line with it, so they are where its edges are at every moment */}
       <Box sx={{ display: "flex", justifyContent: "center" }}>
         {edge(-1)}
-        <Paper elevation={0} data-testid="stretch" style={{ width: across + 48 }} sx={{ flex: "0 1 auto", minWidth: 0, p: 3 }}>
+        <Sheet data-testid="stretch" style={{ width: across + 48 }} sx={{ flex: "0 1 auto" }}>
           {page}
-        </Paper>
+        </Sheet>
         {edge(1)}
       </Box>
     </Box>
@@ -216,7 +221,7 @@ export const Party = () => (
 );`;
 
 /** The steps for a library: the list is the reader's own file, and the one shown is the one that draws the last step. */
-const steps = (library: "Material UI" | "shadcn/ui", list: string, result: ReactNode): Step[] => [
+const steps = (library: "Material UI" | "shadcn/ui", list: string, result: ReactNode, lit: Lines | undefined, onLit: (lines?: Lines) => void): Step[] => [
   {
     title: "Install Extended Mark",
     words: `Only xtmd itself. ${library} is in your app already.`,
@@ -233,7 +238,7 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
     words: "Markdown, and widgets where you want them. No spacing, no widths and no styles.",
     shown: (
       <Parts
-        text={party}
+        onLit={onLit}
         parts={[
           { from: 1, to: 3, is: "State", says: "What the page remembers." },
           { from: 4, to: 4, is: "The page starts here", says: "Its code is above this line." },
@@ -242,7 +247,7 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
         ]}
       />
     ),
-    code: <File name="party.xtmd" text={party} />,
+    code: <File name="party.xtmd" text={party} lit={lit} />,
   },
   {
     title: "Compile it",
@@ -259,20 +264,22 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
     words: `The page those files make, drawn by ${library}. It works: add a guest.`,
     ends: true,
     code: (
-      <Paper data-testid="result" elevation={0} sx={{ border: 2, borderColor: "primary.main", p: { xs: 2.5, md: 5 } }}>
+      <Sheet data-testid="result" sx={{ border: 2, borderColor: "primary.main" }}>
         {result}
-      </Paper>
+      </Sheet>
     ),
   },
 ];
 
 function Steps({ ir }: { ir: Ir }) {
   const [at, setAt] = useState(0);
+  /** The lines of the page's file that are pointed at. */
+  const [lit, setLit] = useState<Lines>();
   const page = (components: XtmdDocProps["components"]) => <XtmdDoc ir={ir} components={components} page={{ theme: "LIGHT", width: "MEDIUM" }} />;
   const all = [
     // a page's own colours are the app's, as in any app that sets core's tokens
-    () => steps("Material UI", materialList, <Material>{page(materialComponents)}</Material>),
-    () => steps("shadcn/ui", shadcnList.replace("../shadcn/ui/button.js", "@/components/ui/button"), <Shadcn>{page(shadcnComponents)}</Shadcn>),
+    () => steps("Material UI", materialList, <Material>{page(materialComponents)}</Material>, lit, setLit),
+    () => steps("shadcn/ui", shadcnList.replace("../shadcn/ui/button.js", "@/components/ui/button"), <Shadcn>{page(shadcnComponents)}</Shadcn>, lit, setLit),
   ][at]();
   return (
     <Box>

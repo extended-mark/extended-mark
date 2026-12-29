@@ -39,8 +39,10 @@ two more or less is chance.
 
 `stream.mjs` asks a model straight, as a chat does: one streamed answer with the guide, no tools and no checker, and
 its errors sent back twice at most. `study-pad-1` on low effort, on 29 December 2026, over the 30 requests twice and
-the ten held ones once: 60 of 70 answers compiled at once, 68 after their errors were sent back once, 69 after twice.
+the ten held ones once: 59 of 70 answers compiled at once, 68 after their errors were sent back once, 69 after twice.
+The last had an error that its code fence hid from the checker, so it was never sent back. Home shows each answer with
+its turns (`apps/playground/src/recorded/answers.json`).
 Six came in a code fence, which is taken off first, as a chat has to: left on, a page is only a block of code, which
-compiles and shows nothing. Of the unfinished pages closed as Home's recorded answer is (`apps/playground/src/stream.ts`),
+compiles and shows nothing. Of the unfinished pages closed as Home's answer is (`apps/playground/src/stream.ts`),
 885 of 1,091 compiled, a page a median of 15 times before it was whole; one that doesn't leaves the page before it. Of
 the 60 pages the requests ended in, 59 are all right: `results/0.4.0-study-pad-1-streamed*.json`.

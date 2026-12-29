@@ -8,7 +8,8 @@ import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
-import { Rise } from "./motion.js";
+import { Sheet } from "./boxes.js";
+import { Paused, Rise } from "./motion.js";
 import { EASE } from "./theme.js";
 
 type Stage = { words: string; Icon: (p: SvgIconProps) => ReactNode };
@@ -48,7 +49,7 @@ function Side({ side, stages, from }: { side: "before" | "there"; stages: Stage[
               // the line from the stage before, over the border between the sides as well
               "&::before": from + k ? { content: '""', position: "absolute", top: 23, right: "calc(50% + 24px)", width: "calc(100% - 48px)", height: 2, bgcolor: "primary.main", opacity: 0.45 } : undefined,
               // one after the other, over both sides, again and again: the way the work goes
-              "& > :first-of-type": { animation: `pass 4800ms ${EASE} ${(from + k) * 700}ms infinite`, "@keyframes pass": { "0%, 16%, 100%": { background: "#fff", color: "#bd3812" }, "4%, 9%": { background: "#bd3812", color: "#fff" } }, "@media (prefers-reduced-motion: reduce)": { animation: "none" } },
+              "& > :first-of-type": { animation: `pass 4800ms ${EASE} ${(from + k) * 700}ms infinite`, "@keyframes pass": { "0%, 16%, 100%": { background: "#fff", color: "#bd3812" }, "4%, 9%": { background: "#bd3812", color: "#fff" } }, "[data-testid=ways]:hover &": { animationPlayState: "paused" }, "@media (prefers-reduced-motion: reduce)": { animation: "none" } },
             }}
           >
             <Box sx={{ position: "relative", width: 48, height: 48, borderRadius: "50%", bgcolor: "#fff", color: "primary.main", display: "grid", placeItems: "center" }}>
@@ -67,7 +68,7 @@ export function Ways() {
     <Box data-testid="ways" sx={{ display: "grid", gap: 2 }}>
       {WAYS.map((w) => (
         <Rise key={w.to}>
-          <Box
+          <Sheet
             component="a"
             href={w.to}
             aria-label={w.name}
@@ -76,14 +77,12 @@ export function Ways() {
               gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 5fr) minmax(0, 8fr)" },
               gap: { xs: 2.5, md: 5 },
               alignItems: "center",
-              p: { xs: 2, md: 3 },
-              pl: { md: 4 },
-              bgcolor: "background.paper",
-              borderRadius: "14px",
               color: "inherit",
               textDecoration: "none",
               "& .go svg": { transition: `transform 400ms ${EASE}` },
               "&:hover .go svg": { transform: "translateX(8px)" },
+              "& [data-paused]": { opacity: 0, transition: "opacity 200ms", pointerEvents: "none" },
+              "@media (hover: hover) and (prefers-reduced-motion: no-preference)": { "&:hover [data-paused]": { opacity: 1 } },
             }}
           >
             <Box>
@@ -96,11 +95,14 @@ export function Ways() {
                 <ArrowForwardIcon fontSize="small" />
               </Stack>
             </Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", columnGap: 0.75 }}>
+            <Box sx={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", columnGap: 0.75 }}>
+              <Box aria-hidden sx={{ display: "contents" }}>
+                <Paused sx={{ top: 0, left: "auto", right: 0, transform: "translate(8px, -14px)", height: 34, fontSize: "0.8125rem" }} />
+              </Box>
               <Side side="before" stages={w.before} from={0} />
               <Side side="there" stages={w.there} from={w.before.length} />
             </Box>
-          </Box>
+          </Sheet>
         </Rise>
       ))}
     </Box>
