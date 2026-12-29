@@ -27,7 +27,7 @@ export function programs(printed) {
 
 /** How long the slow programs take on CI's machine, in seconds, to share them out and to start the longest first. One that isn't
  * here counts as short: a number that is off only makes a share longer. The run names its slowest. */
-const SECONDS = { "migrate_032 (first_half)": 110, "migrate_032 (the rest)": 110, migrate_previous: 91, decompile: 86, cli_checks: 80, migrate_032_format: 49, cli_rir: 29, migrate_packs: 26, cli: 26, check_schema: 17, check_commonmark: 17, migrate_032_language: 16, lsp_server: 13, check_reads: 9, check_md_inline: 8 };
+const SECONDS = { "migrate_032 (first_half)": 96, "migrate_032 (the rest)": 92, cli_checks: 80, migrate_previous: 75, decompile: 70, migrate_032_format: 45, cli_rir: 33, migrate_packs: 29, cli: 28, check_schema: 22, check_commonmark: 20, migrate_032_language: 17, lsp_server: 16, check_md_inline: 9, check_reads: 8, cli_migrate_040: 8, live: 7, check_prune: 6, migrate_core: 6, migrate_pipeline: 6, cli_batch: 6 };
 const cost = (p) => SECONDS[p.name.split("/")[1]] ?? 2;
 
 /** A program so long that the tests with this in their name, and the others, are two jobs. */

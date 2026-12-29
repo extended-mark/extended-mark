@@ -125,9 +125,9 @@ export async function start() {
         await page.goto(`http://localhost:${server.address().port}/${path}.html`);
         return page;
       };
-      const [ours, theirs] = [await tab(`${name}-run`), await tab(name)];
-      await ours.evaluate(([ir, given]) => window.side.run(ir, given), [ir, given]);
-      await theirs.evaluate(([script, given]) => window.side.take(script, given), [shell.script, given]);
+      // neither tab waits for the other, here and at every change
+      const [ours, theirs] = await Promise.all([tab(`${name}-run`), tab(name)]);
+      await Promise.all([ours.evaluate(([ir, given]) => window.side.run(ir, given), [ir, given]), theirs.evaluate(([script, given]) => window.side.take(script, given), [shell.script, given])]);
       return {
         errors,
         files: built.files,
@@ -137,7 +137,7 @@ export async function start() {
         /** Both as they are: undefined when they are the same. */
         async differ(change) {
           const look = (p) => p.evaluate((a) => (a ? window.side.act(a) : window.side.now()), change);
-          const [a, b] = [await look(ours), await look(theirs)];
+          const [a, b] = await Promise.all([look(ours), look(theirs)]);
           // a page that never changes has no data to give
           const of = Object.keys(b);
           return of.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k])) ? undefined : { change, a, b };
@@ -153,8 +153,7 @@ export async function start() {
           return d;
         },
         async close() {
-          await ours.close();
-          await theirs.close();
+          await Promise.all([ours.close(), theirs.close()]);
         },
       };
     },
