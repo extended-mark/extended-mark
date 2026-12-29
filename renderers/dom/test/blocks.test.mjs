@@ -122,6 +122,21 @@ test("choices are equally wide on a line, and go on the next one where they don'
   }
 });
 
+test("choices with a number across are a grid: as many on every line and columns that line up, on a phone too", async () => {
+  const seats = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "A long one"];
+  const text = `import blocks;\n\n$state {\n    picked: text = "";\n}\n@@@\n@choices(across = 4) {\n    @for (s in ${JSON.stringify(seats)}) {\n        @press(label = s, kind = press_kind.OPTION, selected = $state.picked == s, click = fn() { $state.picked = s; });\n    }\n}\n`;
+  for (const width of [320, 1280]) {
+    const page = await at(width, text);
+    const b = await boxes(page, ".xtmd-press");
+    assert.deepEqual([b.length, new Set(b.slice(0, 4).map((x) => x.y)).size, new Set(b.map((x) => x.x)).size], [8, 1, 4], JSON.stringify(b));
+    assert.ok(b[4].y > b[0].y && b.slice(0, 4).every((x, k) => x.x === b[k + 4].x && x.w === b[k + 4].w), JSON.stringify(b));
+    assert.deepEqual(await broken(page), [], `at ${width}`);
+    await page.getByRole("button", { name: "B2" }).or(page.getByRole("option", { name: "B2" })).or(page.getByRole("radio", { name: "B2" })).first().click();
+    assert.deepEqual((await xtmd(page, "state")).picked, { text: "B2" });
+    await page.close();
+  }
+});
+
 test("a fold opens and closes what is under it, and its Markdown has it either way", async () => {
   const page = await at(360, `import blocks;\n\n@@@\n@items {\n    @fold(title = "Is there a trial?") {\n        Yes, for two weeks.\n    }\n}\n`);
   const answer = page.getByText("Yes, for two weeks.");

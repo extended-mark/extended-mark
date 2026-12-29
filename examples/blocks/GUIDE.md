@@ -48,7 +48,7 @@ don't use `row`, `column` or `grid`.**
 | `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
 | `form` | Fields, and the buttons that send them | `fields`, `buttons` |
 | `actions` | Buttons that belong together, and tabs | children |
-| `choices` | Buttons to choose one from: answers, sizes, a row of seats | `press`es |
+| `choices(across)` | Buttons to choose from: answers, sizes. `across = 4` makes a grid with four on every line, as for seats or days: all of them go in one `choices` | `press`es |
 | `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
 | `frame(direction, align, room, narrow)` | Anything else, `direction.ACROSS` or `DOWN` | children |
 

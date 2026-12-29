@@ -439,15 +439,24 @@ widget actions() {
 }
 
 //@about Buttons to choose one from, equally wide and easy to hit: answers, sizes, seats.
-widget choices() {
+//@param across a grid with this many on every line, on a phone too: seats, days; left out, as many as fit
+widget choices(across: opt<int 1..12> = opt.NONE) {
     slot children: list<view>;
 
     view {
         @sizing(max_width = size.FORM) {
-            @flex(axis = axis.X, wrap = true, gap = space.M) {
-                for (c in children) {
-                    @sizing(grow = 1, basis = size.CHOICE) {
+            if (let n: int 1..12 = across) {
+                @grid(cols = cols.EQUAL(count = n), gap = space.M) {
+                    for (c in children) {
                         @c;
+                    }
+                }
+            } else {
+                @flex(axis = axis.X, wrap = true, gap = space.M) {
+                    for (c in children) {
+                        @sizing(grow = 1, basis = size.CHOICE) {
+                            @c;
+                        }
                     }
                 }
             }
