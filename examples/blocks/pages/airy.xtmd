@@ -1,0 +1,54 @@
+import blocks;
+
+$state {
+    name: text = "";
+    mail: text = "";
+    asked: bool = false;
+}
+@@@
+# Write a page, not a layout
+
+Say what is on the page. The blocks work out the room between things, and how they fold on a phone.
+
+@parts {
+    @actions {
+        @press(label = "Start writing", tone = color.ACCENT);
+        @press(label = "See an example");
+    }
+
+    @split {
+        @slot main {
+            @section(title = "What you write") {
+                @slot body {
+                    A block, and what goes in it. There is no gap, no column and no breakpoint to choose, so there is none to get wrong.
+
+                    @frame(direction = direction.ACROSS, align = align_to.CENTER, narrow = narrow.KEEP) {
+                        @icon(name = glyph.CHECK, tone = color.OK);
+                        @label(value = "The same file on a phone and on a desk");
+                    }
+                }
+            }
+        }
+        @slot side {
+            @card {
+                @if ($state.asked) {
+                    @empty(title = "Thank you", note = "We will write to you.", icon = glyph.CHECK);
+                } else {
+                    @section(title = "Hear about it") {
+                        @slot body {
+                            @form {
+                                @slot fields {
+                                    @field(value = $state.name, label = "Your name");
+                                    @field(value = $state.mail, label = "Where to write to");
+                                }
+                                @slot buttons {
+                                    @press(label = "Ask", tone = color.ACCENT, click = fn() { $state.asked = true; });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

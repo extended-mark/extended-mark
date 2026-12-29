@@ -242,6 +242,7 @@ div.xtmd-math {
 .xtmd-label {
   display: block;
   min-width: 0;
+  max-width: 100%;
 }
 
 .xtmd-sentence .xtmd-label {
@@ -368,6 +369,7 @@ div.xtmd-math {
   background: transparent;
   padding-inline: 0.2em;
   justify-content: flex-start;
+  text-align: start;
 }
 
 .xtmd-press-indicator {

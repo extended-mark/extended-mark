@@ -83,7 +83,7 @@ Tabs join them once these work. A block has an optional `gap` only where changin
 | Direction | Across, down | Down |
 | Alignment | Start, centre, end | Start |
 | Spare room | Left at the end, between the items, or given to named items | Left at the end |
-| Too narrow | Wrap, stack, scroll | Wrap |
+| Too narrow | Wrap, keep on one line, stack, scroll | Wrap |
 | Shared columns | On or off: columns that line up from row to row | Off |
 | Gap, padding | A named step | Worked out |
 | Share | Each item's part of the width | Worked out |
@@ -204,6 +204,7 @@ Each stage ends in something to look at and approve, as its own merge request.
 **Stage 1. Blocks you can use.** The seven blocks and the spacing rule, as a separate trial pack written in
 today's language, with no change to the compiler. Rewrite the stat tiles, the checklist and the shop page with
 it.
+It is in `examples/blocks`.
 *Done when* those three set no spacing at all, a dense page and an airy page both look right at 320 and 1280, and
 you have approved how they look.
 
@@ -225,6 +226,17 @@ surprise. What can't be moved is listed for a person.
 **Stage 5. Flows, then absolutes.** Flows go the way frames did: define, prove against the browser, build. The author
 says what connects to what and never places anything. Absolutes are where exact numbers go. Until then, `plane`
 and `spot` keep working as they do today.
+
+## What stage 1 found
+
+- **A frame needs "keep on one line".** An icon beside a sentence wrapped onto a line of its own on a phone. Its text
+  should wrap instead. The compiler could choose this itself when a frame starts with an icon.
+- **The room between a page's parts has to come from the language.** The renderer spaces prose, and a pack can't
+  reach it, so the trial has a block, `parts`, that goes away in stage 3.
+- **A form's labels can't stand beside their fields yet**: core's `field` draws its own label above. Stage 3 has to
+  say who draws it before shared columns are of use there.
+- **Rows can fold differently in one list**, when one row's end is much wider than the others'. A frame checks itself,
+  not its neighbours. Stage 2 should say whether that counts as broken.
 
 ## Risks
 
