@@ -10,7 +10,7 @@ import { build } from "esbuild";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -26,6 +26,32 @@ const one = {
   },
 };
 
+// `file?text`: a source file as the text it is, for the page that shows it.
+const asText = {
+  name: "as text",
+  setup(b) {
+    b.onResolve({ filter: /[?]text$/ }, (a) => ({ path: join(a.resolveDir, a.path.slice(0, -"?text".length)), namespace: "text" }));
+    b.onLoad({ filter: /^/, namespace: "text" }, (a) => ({ contents: readFileSync(a.path, "utf8"), loader: "text" }));
+  },
+};
+
+// The stylesheet of shadcn/ui's components (src/site/shadcn): Tailwind, asked for the classes that are written there.
+// Tailwind's own reset would reach the whole page: src/site/shadcn/theme.css holds the part the components need.
+const shadcn = {
+  name: "shadcn",
+  setup(b) {
+    const dir = join(here, "src/site/shadcn");
+    b.onResolve({ filter: /^#shadcn[.]css$/ }, () => ({ path: "shadcn.css", namespace: "shadcn", sideEffects: true }));
+    b.onLoad({ filter: /^/, namespace: "shadcn" }, async () => {
+      const { compile } = await import("tailwindcss");
+      const written = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+      const base = readFileSync(createRequire(import.meta.url).resolve("tailwindcss/theme.css"), "utf8");
+      const { build: css } = await compile(`${base}\n${readFileSync(join(dir, "theme.css"), "utf8")}\n@tailwind utilities;`);
+      return { contents: css([...new Set(written.split(/[\s"'`]+/))]), loader: "css", resolveDir: here };
+    });
+  },
+};
+
 const PAGES = {
   home: { title: "Extended Mark: one document, any component library", about: "Extended Mark turns a Markdown document with typed widgets into a page. It lays the page out and checks it; the component library is yours." },
   playground: { title: "Playground · Extended Mark", about: "Edit an Extended Mark page and see it drawn, with its Markdown, its problems and its $state, live." },
@@ -34,8 +60,7 @@ const PAGES = {
   embedded: { title: "In an app · Extended Mark", about: "An Extended Mark page as part of a React app, which holds its state and hears what it calls." },
 };
 
-export async function buildBundle({ minify = true, sourcemap = !minify } = {}) {
-  const outdir = join(here, "dist");
+export async function buildBundle({ minify = true, sourcemap = !minify, outdir = join(here, "dist") } = {}) {
   // the compiler the page runs: compiler/wasm/build.sh makes it
   let wasm;
   try {
@@ -75,7 +100,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify } = {}) {
       assetNames: "[name]-[hash]",
       define: { "process.env.NODE_ENV": '"production"' },
       alias: { "#coffee": join(work, "coffee.js") },
-      plugins: [one],
+      plugins: [one, shadcn, asText],
     };
     const browser = { ...shared, outdir, platform: "browser", minify, sourcemap, legalComments: "linked" };
     const [{ metafile }] = await Promise.all([
@@ -97,7 +122,7 @@ export async function buildBundle({ minify = true, sourcemap = !minify } = {}) {
         banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
       }),
     ]);
-    await writePages(outdir, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir);
+    await writePages(outdir, metafile, await import(pathToFileURL(join(work, "ahead.mjs"))), ir, (path, text) => compiler.build(path, text));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -111,11 +136,28 @@ function scripts(metafile, name) {
     all.add(f);
     for (const i of metafile.outputs[f].imports) if (i.kind === "import-statement" && !i.external) add(i.path);
   };
-  add(`dist/${name}.js`);
-  return [...all].map((f) => f.slice("dist/".length));
+  add(Object.keys(metafile.outputs).find((f) => basename(f) === `${name}.js`));
+  return [...all].map((f) => basename(f));
 }
 
-async function writePages(outdir, metafile, ahead, ir) {
+/** The pages of pages/broken/, each with what the compiler says of it, and the line that puts it right. */
+function broken(compile) {
+  const dir = join(here, "pages/broken");
+  return JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).map(({ file, claim, fix }) => {
+    const path = `${file}.xtmd`;
+    const text = readFileSync(join(dir, path), "utf8");
+    const errors = compile(path, text).diagnostics;
+    if (errors.length !== 1) throw new Error(`pages/broken/${path} has ${errors.length} errors, and the page shows one`);
+    const [{ line, column, code, message }] = errors;
+    const lines = text.split("\n");
+    lines[line - 1] = fix;
+    const now = compile(path, lines.join("\n"));
+    if (!now.ir) throw new Error(`pages/broken/${path} doesn't compile once it is put right: ${JSON.stringify(now.diagnostics)}`);
+    return { path, claim, text, line, column, code, message, fix };
+  });
+}
+
+async function writePages(outdir, metafile, ahead, ir, compile) {
   const icon = `data:image/svg+xml,${encodeURIComponent(readFileSync(join(here, "src/site/icon.svg"), "utf8"))}`;
   const css = readdirSync(outdir).filter((f) => f.endsWith(".css"));
   const page = (name, { html = "", styles = "", given } = {}) => {
@@ -126,7 +168,7 @@ async function writePages(outdir, metafile, ahead, ir) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>${title}</title>
 <meta name="description" content="${about}">
 <link rel="icon" href="${icon}">
@@ -135,7 +177,6 @@ ${css.includes(`${name}.css`) ? `<link rel="stylesheet" href="/${name}.css">\n` 
 ${styles}
 </head>
 <body>
-${ahead.scheme}
 <div id="app">${html}</div>
 ${given === undefined ? "" : `<script type="application/json" id="given">${JSON.stringify(given).replaceAll("<", "\\u003c")}</script>\n`}</body>
 </html>
@@ -143,8 +184,8 @@ ${given === undefined ? "" : `<script type="application/json" id="given">${JSON.
   };
   const write = (name, how) => writeFileSync(join(outdir, `${name}.html`), page(name, how));
 
-  const dinner = ir("home");
-  write("home", { ...ahead.home(dinner), given: dinner });
+  const given = { ir: ir("home"), party: ir("party"), broken: broken(compile) };
+  write("home", { ...ahead.home(given), given });
 
   const kb = (n) => `${(n / 1000).toFixed(0)} kB`;
   const script = scripts(metafile, "built").reduce((n, f) => n + gzipSync(readFileSync(join(outdir, f))).length, 0);

@@ -4,16 +4,15 @@
 import { Box, Paper, Table, TableBody, TableCell, TableRow, Typography } from "@mui/material";
 import { Material, material } from "@extended-mark/mui";
 import Coffee from "#coffee";
-import { Page, useDark } from "./shell.js";
+import { Page } from "./shell.js";
 import { Code } from "./code.js";
 
 function Article({ facts }: { facts: [string, string][] }) {
-  const dark = useDark();
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 20rem" }, alignItems: "start" }}>
       <Paper elevation={0} component="article" sx={{ p: { xs: 2, sm: 5 }, minWidth: 0 }}>
         <Material>
-          <Coffee components={material} page={{ theme: dark ? "DARK" : "LIGHT" }} />
+          <Coffee components={material} page={{ theme: "LIGHT" }} />
         </Material>
       </Paper>
       <Paper elevation={0} component="aside" sx={{ p: 3, display: "grid", gap: 2, minWidth: 0 }}>

@@ -3,6 +3,11 @@ declare module "*.xtmd" {
   const text: string;
   export default text;
 }
+declare module "#shadcn.css";
+declare module "*?text" {
+  const text: string;
+  export default text;
+}
 declare module "*.xtmdpack" {
   const text: string;
   export default text;

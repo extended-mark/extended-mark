@@ -39,7 +39,7 @@ if (process.argv.includes("--list")) {
 /** Each framework a neighbour expects of `p`, installed in both, becomes a link to the
  * neighbour's: two copies of React in one page don't share hooks. */
 function shareFrameworks(p) {
-  for (const dep of Object.keys(p.pkg.dependencies ?? {})) {
+  for (const dep of Object.keys({ ...p.pkg.dependencies, ...p.pkg.peerDependencies })) {
     const n = byName.get(dep);
     for (const peer of Object.keys(n?.pkg.peerDependencies ?? {})) {
       const mine = join(p.dir, "node_modules", peer);

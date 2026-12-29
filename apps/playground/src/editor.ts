@@ -4,7 +4,7 @@
 
 import { monaco } from "./monaco.js";
 import { XTMD, languageFor, registerXtmd } from "./language.js";
-import { defineThemes, themeFor } from "./themes.js";
+import { defineThemes, LIGHT_THEME } from "./themes.js";
 
 export interface Diagnostic {
   line: number;
@@ -43,7 +43,7 @@ export class Editor {
   private readonly flash: monaco.editor.IEditorDecorationsCollection;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(host: HTMLElement, on: EditorEvents, dark: boolean) {
+  constructor(host: HTMLElement, on: EditorEvents) {
     if (!registered) {
       registerXtmd(monaco);
       defineThemes(monaco);
@@ -54,7 +54,7 @@ export class Editor {
     this.model.updateOptions({ tabSize: 4, indentSize: 4, insertSpaces: true, bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false } });
     this.view = monaco.editor.create(host, {
       model: this.model,
-      theme: themeFor(dark),
+      theme: LIGHT_THEME,
       ariaLabel: "The page's Extended Mark source",
       automaticLayout: true,
       fixedOverflowWidgets: true,
@@ -213,10 +213,6 @@ export class Editor {
     this.flash.set([{ range: new monaco.Range(pos.lineNumber, 1, pos.lineNumber, 1), options: { isWholeLine: true, className: "line-flash" } }]);
     clearTimeout(this.flashTimer);
     this.flashTimer = setTimeout(() => this.flash.clear(), 1300);
-  }
-
-  setDark(dark: boolean): void {
-    monaco.editor.setTheme(themeFor(dark));
   }
 
   focus(): void {

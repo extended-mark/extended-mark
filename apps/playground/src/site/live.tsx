@@ -8,23 +8,20 @@ import { Material, material } from "@extended-mark/mui";
 import { report } from "../report.js";
 import coffee from "../../pages/coffee.xtmd";
 import triangle from "../../pages/triangle.xtmd";
-import counter from "../../examples/counter.xtmd";
-import frames from "../../examples/frames.xtmd";
-import { Page, useDark } from "./shell.js";
+import dinner from "../../pages/home.xtmd";
+import { Page } from "./shell.js";
 import { MONO } from "./theme.js";
 
 const TEXTS = {
-  frames: { name: "A theatre", text: frames },
+  dinner: { name: "A birthday dinner", text: dinner },
   triangle: { name: "A triangle", text: triangle },
   coffee: { name: "Coffee", text: coffee },
-  counter: { name: "A counter", text: counter },
 };
 type Name = keyof typeof TEXTS;
 
 function Halves() {
-  const dark = useDark();
-  const [name, setName] = useState<Name>("frames");
-  const [text, setText] = useState(TEXTS.frames.text);
+  const [name, setName] = useState<Name>("dinner");
+  const [text, setText] = useState(TEXTS.dinner.text);
   const given = useDeferredValue(text);
   const [said, setSaid] = useState<{ state: "loading" | "ok" | "errors"; words: string }>({ state: "loading", words: "Loading the compiler…" });
   // a text that compiles says nothing: what is wrong with it is told, so until it is, it is right. Before the document
@@ -61,7 +58,7 @@ function Halves() {
             source={given}
             wasm="/xtmd.wasm"
             components={material}
-            page={{ theme: dark ? "DARK" : "LIGHT" }}
+            page={{ theme: "LIGHT" }}
             onPage={() => setSaid({ state: "ok", words: "Compiled in your browser" })}
             onError={(e) => {
               if (e.kind === "compile") setSaid({ state: "errors", words: e.message.replace(/^page\.xtmd doesn't compile/, "Doesn’t compile") });

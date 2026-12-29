@@ -5,10 +5,8 @@ import { CacheProvider } from "@emotion/react";
 import createEmotionServer from "@emotion/server/create-instance";
 import { renderToString } from "react-dom/server";
 import type { ReactNode } from "react";
-import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
-import type { Ir } from "@extended-mark/react";
 import { Built } from "../site/built.js";
-import { Home } from "../site/home.js";
+import { Home, type Given } from "../site/home.js";
 
 function written(page: ReactNode): { html: string; styles: string } {
   const cache = createCache({ key: "css" });
@@ -17,7 +15,5 @@ function written(page: ReactNode): { html: string; styles: string } {
   return { html, styles: constructStyleTagsFromChunks(extractCriticalToChunks(html)) };
 }
 
-export const home = (ir: Ir) => written(<Home ir={ir} />);
+export const home = (given: Given) => written(<Home {...given} />);
 export const built = (facts: [string, string][]) => written(<Built facts={facts} />);
-/** Sets the scheme the reader chose before anything is drawn. */
-export const scheme = renderToString(<InitColorSchemeScript attribute="data" defaultMode="system" />);

@@ -6,7 +6,7 @@ import { Alert, Box, Button, FormControlLabel, List, ListItem, ListItemText, Pap
 import { XtmdDoc, type DocError, type Input, type Ir, type Snapshot, type XtmdDocHandle } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { report } from "../report.js";
-import { Page, useDark } from "./shell.js";
+import { Page } from "./shell.js";
 
 type State = Record<string, Input>;
 
@@ -38,7 +38,6 @@ function Part({ title, words, children }: { title: string; words: string; childr
 }
 
 function Shop({ ir }: { ir: Ir }) {
-  const dark = useDark();
   const [state, setState] = useState<State>();
   const [open, setOpen] = useState(true);
   const [currency, setCurrency] = useState("€");
@@ -62,7 +61,7 @@ function Shop({ ir }: { ir: Ir }) {
             ir={ir}
             state={state}
             components={material}
-            page={{ theme: dark ? "DARK" : "LIGHT" }}
+            page={{ theme: "LIGHT" }}
             externs={{ shop: { currency: { text: currency }, open: { bool: open } } }}
             onStateChange={(s) => {
               setState(s);

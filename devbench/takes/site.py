@@ -24,24 +24,24 @@ def take(t):
     dinner.get_by_role("button", name="Book the Roof").click()
     t.wait(1.6)
     t.release_caption()
-    t.hold_caption("Now the library is changed: the same text, drawn by xtmd's own components. Nothing you filled in is lost.")
-    t.click("#by-own", after=3.6)
+    t.hold_caption("Now the library is changed: the same text, drawn by shadcn/ui. Nothing you filled in is lost.")
+    t.click("#dinner-by-shadcn", after=3.6)
     t.release_caption()
-    t.click("#by-material", after=1.4)
+    t.click("#dinner-by-material", after=1.4)
 
     t.hold_caption("Where things go is xtmd's work, whichever library draws them. The same page, narrower and wider.")
     width = t.page.get_by_role("slider", name="How wide the page is")
     width.scroll_into_view_if_needed()
     t.wait(1.2)
     width.focus()
-    for key, times in (("ArrowLeft", 32), ("ArrowRight", 90)):
+    for key, times in (("ArrowLeft", 75), ("ArrowRight", 145)):
         for _ in range(times):
             t.page.keyboard.press(key)
             t.wait(0.03)
         t.wait(0.8)
     t.release_caption()
 
-    t.goto("/playground?example=frames")
+    t.goto("/playground?example=costs")
     t.page.locator("[data-testid=status][data-state=ok]").wait_for()
     t.wait(0.8)
     t.say("The playground: your text on one side, and the page, its Markdown, problems and state on the other.", 4.2)
@@ -49,7 +49,7 @@ def take(t):
     t.click("[data-testid='tab-state']", after=1.6)
 
     t.goto("/live")
-    t.page.get_by_test_id("page").get_by_role("option", name="A3").wait_for()
+    t.page.get_by_test_id("page").get_by_role("option", name="Hall").wait_for()
     t.say("Live: compiled in your browser at every change, and drawn by the same components.", 3.6)
 
     t.goto("/built")
@@ -61,7 +61,5 @@ def take(t):
     t.hold_caption("And in an app: the shop is React, its basket is a document, and nothing shows where one ends.")
     t.click("button[aria-label='More Forest honey']", after=2.8)
     t.release_caption()
-    t.page.get_by_role("button", name="Dark colours").click()
-    t.say("All of it in the dark as well.", 2.8)
     t.clear_caption()
     t.wait(0.8)

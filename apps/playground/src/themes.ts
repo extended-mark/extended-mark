@@ -1,4 +1,4 @@
-// The editor's two themes, light and dark, in the brand's colours (src/site/theme.ts), and the colours of code wherever
+// The editor's theme, in the brand's colours (src/site/theme.ts), and the colours of code wherever
 // the site shows it (src/site/code.tsx). Monaco draws a weight over 500 as bold.
 
 import type { monaco as Monaco } from "./monaco.js";
@@ -47,46 +47,17 @@ export const LIGHT: Palette = {
   },
 };
 
-export const DARK: Palette = {
-  panel: "#181f2b",
-  gutter: "#181f2b",
-  line: "#273040",
-  lineStrong: "#3b4659",
-  faint: "#7f8ba0",
-  muted: "#a4afc1",
-  text: "#eef2f7",
-  accent: "#ff7a59",
-  selection: "#ff7a5947",
-  err: "#ff8fb0",
-  warn: "#f0be5c",
-  tok: {
-    keyword: "#ff8f73",
-    string: "#8bd8a9",
-    number: "#f0be5c",
-    comment: "#8b97ab",
-    doc: "#99a5b8",
-    call: "#8fbcff",
-    fn: "#8fbcff",
-    state: "#d9a6f5",
-    hole: "#d9a6f5",
-    case: "#f0be5c",
-    heading: "#eef2f7",
-    mark: "#ff8f73",
-  },
-};
-
 export const LIGHT_THEME = "xtmd-light";
-export const DARK_THEME = "xtmd-dark";
 
 const hex = (c: string) => c.replace("#", "");
 /** A colour with an alpha, from a fraction. */
 const alpha = (c: string, a: number) => c + Math.round(a * 255).toString(16).padStart(2, "0");
 
-function theme(base: "vs" | "vs-dark", p: Palette): Monaco.editor.IStandaloneThemeData {
+function theme(p: Palette): Monaco.editor.IStandaloneThemeData {
   const t = p.tok;
   const rule = (token: string, color: string, fontStyle?: string) => ({ token, foreground: hex(color), ...(fontStyle ? { fontStyle } : {}) });
   return {
-    base,
+    base: "vs",
     // nothing from Monaco's own themes: every token below is coloured as the playground colours it
     inherit: false,
     rules: [
@@ -155,10 +126,5 @@ function theme(base: "vs" | "vs-dark", p: Palette): Monaco.editor.IStandaloneThe
 }
 
 export function defineThemes(monaco: typeof Monaco): void {
-  monaco.editor.defineTheme(LIGHT_THEME, theme("vs", LIGHT));
-  monaco.editor.defineTheme(DARK_THEME, theme("vs-dark", DARK));
-}
-
-export function themeFor(dark: boolean): string {
-  return dark ? DARK_THEME : LIGHT_THEME;
+  monaco.editor.defineTheme(LIGHT_THEME, theme(LIGHT));
 }

@@ -5,6 +5,8 @@
 import { test, before, after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../server.mjs";
@@ -26,6 +28,7 @@ const quiet = { info() {}, warn() {}, error: (m, f) => process.stderr.write(`ser
 
 describe("the site in Chromium", { skip }, () => {
   let server;
+  let distDir;
   let browser;
   let tab;
   const pageErrors = [];
@@ -33,8 +36,10 @@ describe("the site in Chromium", { skip }, () => {
   before(async () => {
     // the bundle as it ships: minified, Monaco and its worker included
     const { buildBundle } = await import("../build.mjs");
-    await buildBundle();
-    server = await startServer({ port: 0, host: "127.0.0.1", buildBundle: false, log: quiet, notifyUrl: "", notifyToken: "" });
+    // in a folder of its own: dist/ may be served meanwhile. The pages most of these tests type into are in test/pages
+    distDir = await mkdtemp(join(tmpdir(), "xtmd-site-test-"));
+    await buildBundle({ outdir: distDir });
+    server = await startServer({ port: 0, host: "127.0.0.1", buildBundle: false, distDir, examplesDir: fileURLToPath(new URL("pages", import.meta.url)), log: quiet, notifyUrl: "", notifyToken: "" });
     const { chromium } = await import("playwright-core");
     browser = await chromium.launch({ executablePath: chromiumPath, headless: true });
     tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -48,6 +53,7 @@ describe("the site in Chromium", { skip }, () => {
   after(async () => {
     await browser?.close();
     await server?.close();
+    if (distDir) await rm(distDir, { recursive: true, force: true });
   });
 
   const status = () => tab.getByTestId("status");
@@ -471,7 +477,7 @@ describe("the site in Chromium", { skip }, () => {
     }
   }
 
-  test("/built: whole with no script, taken over by its own, with the reader's theme", async () => {
+  test("/built: whole with no script, and taken over by its own", async () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const still = await context.newPage();
     await still.goto(`${server.url}/built`);
@@ -492,10 +498,7 @@ describe("the site in Chromium", { skip }, () => {
       await main.getByText("62 g", { exact: true }).or(main.getByText("63 g", { exact: true })).waitFor();
       await main.getByLabel("Time, in seconds").fill("100");
       await main.getByText("800 of 1000 ml poured").waitFor();
-      // the page is told the reader's theme, and a change of it
       assert.equal(await main.getAttribute("data-xtmd-theme"), "light");
-      await t.emulateMedia({ colorScheme: "dark" });
-      await t.waitForFunction(() => document.querySelector("article [data-xtmd-root]").dataset.xtmdTheme === "dark");
       // what is said of it: no compiler, no runtime, no IR was fetched
       assert.match(await t.getByTestId("facts").innerText(), /Script, zipped\s+\d+ kB/);
       assert.ok(!asked.some((p) => /wasm|ir\.json|playground/.test(p)), asked.join(" "));
@@ -509,7 +512,7 @@ describe("the site in Chromium", { skip }, () => {
       return [...new Set(tops)].map((y) => tops.filter((t) => t === y).length);
     });
 
-  test("frames: the example draws in the playground and on /live, four seats on a line on a phone too", async () => {
+  test("frames: a page of them draws in the playground, and one on /live, as many on a line on a phone too", async () => {
     await opened("/playground?example=frames", async (t) => {
       await t.waitForSelector("[data-testid=status][data-state=ok]");
       await t.getByTestId("preview").getByRole("option", { name: "B4" }).waitFor();
@@ -518,16 +521,15 @@ describe("the site in Chromium", { skip }, () => {
     await opened(
       "/live",
       async (t) => {
-        await t.getByTestId("picker").selectOption("frames");
         const page = t.getByTestId("page");
-        await page.getByRole("option", { name: "A3" }).click();
-        assert.deepEqual(await lines(page), [4, 4]);
-        await page.getByLabel("Name").fill("Ada");
-        await page.getByRole("button", { name: "Book" }).click();
-        await page.getByText("Seat A3 is booked for Ada.").waitFor();
+        await page.getByRole("option", { name: "Hall" }).click();
+        assert.deepEqual(await lines(page), [3]);
+        await page.getByLabel("Your name").fill("Ada");
+        await page.getByRole("button", { name: "Book the Hall" }).click();
+        await page.getByText("The Hall is yours, Ada.").waitFor();
         // a layout that breaks on a phone doesn't compile, here in the browser too
         const box = t.getByTestId("source");
-        await box.fill((await box.inputValue()).replace("@frame(columns = 4)", "@frame(columns = 9)"));
+        await box.fill((await box.inputValue()).replace("columns = 3", "columns = 9"));
         await t.waitForFunction(() => document.querySelector("[data-testid=status]").dataset.state === "errors");
         assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       },
@@ -600,16 +602,16 @@ describe("the site in Chromium", { skip }, () => {
       await ok();
       await t.getByTestId("picker").selectOption("triangle");
       await page.getByText("The area is 16 squares.").or(page.getByText("The area is 17 squares.")).waitFor();
-      await t.getByTestId("picker").selectOption("counter");
-      await page.getByRole("button", { name: "Add 1" }).click();
-      await page.getByText("1", { exact: true }).waitFor();
-      await box.fill((await box.inputValue()).replace("@counter;", "@counter(by = 5);"));
-      await page.getByRole("button", { name: "Add 5" }).click();
-      await page.getByText("6", { exact: true }).waitFor();
-      await box.fill((await box.inputValue()).replace("@counter(by = 5);", "@counter(by = );"));
+      await t.getByTestId("picker").selectOption("dinner");
+      await page.getByLabel("Your name").fill("Ada");
+      await box.fill((await box.inputValue()).replace('name = "Roof"', 'name = "Loft"'));
+      await page.getByRole("option", { name: "Loft" }).click();
+      await page.getByRole("button", { name: "Book the Loft" }).waitFor();
+      assert.equal(await page.getByLabel("Your name").inputValue(), "Ada");
+      await box.fill((await box.inputValue()).replace("columns = 3", "columns = "));
       await t.waitForFunction(() => document.querySelector("[data-testid=status]").dataset.state === "errors");
       assert.match(await t.getByTestId("status").textContent(), /^Doesn’t compile \(\d+ errors?\): page\.xtmd:\d+:\d+: /);
-      assert.ok(await page.getByRole("button", { name: "Add 5" }).isVisible(), "the last page that compiled stays");
+      assert.ok(await page.getByRole("button", { name: "Book the Loft" }).isVisible(), "the last page that compiled stays");
     });
   });
 
@@ -634,26 +636,39 @@ describe("the site in Chromium", { skip }, () => {
   test("Home: the library is changed under the page, and what was filled in stays", async () => {
     await opened("/", async (t) => {
       const dinner = t.getByTestId("dinner");
-      const mui = () => dinner.locator("[data-xtmd-root] [class*=Mui]").count();
-      assert.ok((await mui()) > 5);
+      const drawn = async () => [await dinner.locator("[data-xtmd-root] [class*=Mui]").count(), await dinner.locator("[data-xtmd-root] [data-slot]").count()];
+      const [mui, none] = await drawn();
+      assert.ok(mui > 5 && none === 0, "Material UI first");
       await dinner.getByRole("option", { name: "Roof" }).click();
       await dinner.getByLabel("Your name").fill("Mina");
       await dinner.getByRole("button", { name: "Book the Roof" }).click();
       // by the keyboard, as tabs are
-      await t.getByRole("tab", { name: "Material UI" }).focus();
+      const tabs = t.getByRole("tablist", { name: "Drawn by" });
+      await tabs.getByRole("tab", { name: "Material UI" }).focus();
       await t.keyboard.press("ArrowRight");
-      await t.waitForSelector("[data-testid=dinner][data-library=own]");
+      await t.waitForSelector("[data-testid=dinner][data-library=shadcn]");
       await dinner.getByText("The Roof is yours, Mina.").waitFor();
-      assert.equal(await mui(), 0, "none of it is Material UI's now");
+      const [left, shadcn] = await drawn();
+      assert.ok(left === 0 && shadcn >= 8, `${left} of Material UI's, ${shadcn} of shadcn/ui's`);
+      // every control of shadcn's writes what Material UI's do
       assert.equal(await dinner.getByLabel("Your name").inputValue(), "Mina");
       await dinner.getByRole("option", { name: "Hall" }).click();
-      await t.getByRole("tab", { name: "Material UI" }).click();
+      await t.keyboard.press("ArrowLeft");
+      assert.equal(await dinner.getByRole("option", { name: "Barn" }).evaluate((o) => o === document.activeElement), true);
+      await dinner.getByRole("switch", { name: "A cake at nine" }).click();
+      await dinner.getByRole("slider", { name: "Guests" }).focus();
+      await t.keyboard.press("ArrowRight");
+      await dinner.getByText("€140 for 5").waitFor();
+      await dinner.getByLabel("Your name").fill("Mina and Jo");
+      await tabs.getByRole("tab", { name: "Material UI" }).click();
       await dinner.getByRole("button", { name: "Book the Hall" }).waitFor();
-      assert.ok((await mui()) > 5);
+      assert.equal(await dinner.getByLabel("Your name").inputValue(), "Mina and Jo");
+      await dinner.getByText("€140 for 5").waitFor();
+      assert.ok((await drawn())[0] > 5);
     });
   });
 
-  test("Home: a model's answer is drawn as it was written, and works", async () => {
+  test("Home: a model's answer is drawn as it was written, works, and goes back to any moment", async () => {
     await opened("/", async (t) => {
       const agent = t.getByTestId("agent");
       await agent.scrollIntoViewIfNeeded();
@@ -664,33 +679,158 @@ describe("the site in Chromium", { skip }, () => {
       await t.waitForSelector("[data-testid=agent][data-state=done]");
       await page.getByRole("button", { name: "Vote Oslo" }).click();
       await page.getByText("9 votes.").waitFor();
+      const moment = agent.getByRole("slider", { name: "How much of the answer has come" });
+      await moment.fill("25");
+      assert.equal(await page.getByRole("button", { name: "Vote Oslo" }).count(), 0, "its buttons had not come yet");
+      assert.ok(await page.getByRole("heading", { name: "Where shall we meet?" }).isVisible());
+      await agent.getByRole("button", { name: "Play" }).click();
+      await page.getByRole("button", { name: "Vote Oslo" }).waitFor();
     });
   });
 
-  test("Home: the same page at another width is laid out by its frames", async () => {
+  test("Home: the same page at another width is laid out by its frames, in the middle", async () => {
     await opened("/", async (t) => {
       const page = t.getByTestId("stretch");
-      await t.getByRole("slider", { name: "How wide the page is" }).fill("288");
-      await t.waitForFunction(() => document.querySelector("[data-testid=stretch]").getBoundingClientRect().width < 340);
+      await page.scrollIntoViewIfNeeded();
+      await t.getByText("Try dragging the page").waitFor();
+      await t.waitForSelector("[data-hint=moving]");
+      await t.getByRole("slider", { name: "How wide the page is" }).fill("320");
+      await t.waitForFunction(() => document.querySelector("[data-testid=stretch]").getBoundingClientRect().width < 370);
+      const at = await page.boundingBox();
+      assert.ok(Math.abs(at.x + at.width / 2 - 640) < 10, JSON.stringify(at));
+      // by its edge too: that far out on one side is as far on the other, and the arrows that say so rest
+      const hint = t.locator("[data-hint]");
+      assert.equal(await hint.getAttribute("data-hint"), "still");
+      // the handles are at the page's edges in every frame the slider moves through
+      const apart = await t.evaluate(async () => {
+        const slider = document.querySelector('[aria-label="How wide the page is"]');
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        const at = (s) => document.querySelector(s).getBoundingClientRect();
+        let most = 0;
+        for (let v = 320; v <= 900; v += 20) {
+          set.call(slider, v);
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+          await new Promise(requestAnimationFrame);
+          const page = at("[data-testid=stretch]");
+          most = Math.max(most, Math.abs(page.width - v - 48), Math.abs(at("[data-edge=left]").right - page.left), Math.abs(at("[data-edge=right]").left - page.right));
+        }
+        return most;
+      });
+      assert.ok(apart < 1, `${apart} apart`);
+      await t.getByRole("slider", { name: "How wide the page is" }).fill("320");
+      const edge = await t.locator("[data-edge=right]").boundingBox();
+      await t.mouse.move(edge.x + 16, edge.y + 200);
+      await t.mouse.down();
+      await t.mouse.move(edge.x + 116, edge.y + 200, { steps: 4 });
+      await t.mouse.up();
+      assert.ok(Math.abs((await page.boundingBox()).width - at.width - 200) < 3, "200 wider");
+      await t.getByRole("slider", { name: "How wide the page is" }).fill("320");
       const rooms = await page.getByRole("option").evaluateAll((o) => o.map((x) => { const b = x.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.width), x.scrollWidth <= x.clientWidth]; }));
       assert.equal(rooms.length, 3);
       for (const [top, width, fits] of rooms) assert.deepEqual([top, width, fits], [rooms[0][0], rooms[0][1], true]);
     });
   });
 
-  test("light and dark: the reader's choice, kept on the next page, and told to the documents", async () => {
+  test("Home: each error opens to its line, the compiler's own words, and the line put right", async () => {
     await opened("/", async (t) => {
-      const ground = () => t.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      assert.equal(await ground(), "rgb(238, 242, 247)");
-      await t.getByRole("button", { name: "Dark colours" }).click();
-      await t.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(14, 18, 25)");
-      await t.waitForSelector("[data-testid=dinner] [data-xtmd-root][data-xtmd-theme=dark]");
-      await t.goto(`${server.url}/playground`);
-      await t.waitForSelector("[data-testid=status][data-state=ok]");
-      assert.equal(await ground(), "rgb(14, 18, 25)");
-      await t.waitForSelector("[data-testid=preview] [data-xtmd-root][data-xtmd-theme=dark]");
-      assert.equal(await t.locator(".monaco-editor").first().evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(24, 31, 43)");
+      const seats = t.getByRole("region", { name: "What the compiler says of seats.xtmd" });
+      assert.match(await seats.innerText(), /xtmd check seats\.xtmd\s+seats\.xtmd:4:1: error\[frames\.too-narrow\]\s+this frame needs \d+, and on a page 320 wide it gets 288/);
+      assert.match(await t.locator("[data-marked]").first().innerText(), /columns = 9/);
+      await t.getByRole("button", { name: "A widget that doesn’t exist" }).click();
+      await t.getByRole("region", { name: "What the compiler says of button.xtmd" }).getByText("did you mean `press`?").waitFor();
+      await seats.waitFor({ state: "hidden" });
     });
+  });
+
+  test("Home: the steps to bring a library end in the page their own files make", async () => {
+    await opened("/", async (t) => {
+      const steps = t.getByTestId("steps");
+      const titles = ["Install Extended Mark", "List your components", "Write the page", "Compile it", "Pass the list to the page"];
+      for (const [name, sign, from] of [["Material UI", "[class*=MuiButton-root]", "@mui/material"], ["shadcn/ui", "[data-slot=button]", "@/components/ui/button"]]) {
+        await t.getByRole("tablist", { name: "The library to add" }).getByRole("tab", { name }).click();
+        assert.deepEqual(await steps.locator("li h3").allInnerTexts(), titles);
+        assert.ok((await steps.getByRole("region", { name: "components.tsx" }).innerText()).includes(`import { Button } from "${from}"`));
+        const result = t.getByTestId("result");
+        await result.locator(sign).filter({ hasText: "One more guest" }).click();
+        await result.getByText("A table for 5.").waitFor();
+      }
+      // nothing that npm doesn't have
+      assert.doesNotMatch(await steps.innerText(), /@extended-mark\/mui/);
+    });
+  });
+
+  test("Home: the three ways say where the work is done, and the page ends in the playground and a footer", async () => {
+    await opened("/", async (t) => {
+      const ways = t.getByTestId("ways");
+      const there = (name) => ways.getByRole("link", { name }).getByRole("list", { name: "In the reader’s browser" }).getByRole("listitem").allInnerTexts();
+      assert.deepEqual((await there("As a ready page")).map((x) => x.trim()), ["Used"]);
+      assert.deepEqual((await there("Inside your app")).map((x) => x.trim()), ["Drawn", "Used"]);
+      assert.deepEqual((await there("While you type")).map((x) => x.trim()), ["Text", "Compiled", "Drawn", "Used"]);
+      assert.equal(await t.getByRole("link", { name: "Open the playground" }).getAttribute("href"), "/playground");
+      const foot = t.getByRole("contentinfo");
+      assert.deepEqual(await foot.getByRole("navigation", { name: "See it work" }).getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
+      assert.ok(await foot.getByRole("link", { name: "Source on GitHub" }).isVisible());
+    });
+  });
+
+  test("Home: nothing is hidden from a reader without a script, or who asked for less movement", async () => {
+    for (const options of [{ javaScriptEnabled: false }, { reducedMotion: "reduce" }]) {
+      const context = await browser.newContext(options);
+      const t = await context.newPage();
+      await t.goto(server.url);
+      for (const name of ["An agent writes it, and you watch the page appear", "Bring your own library", "Three ways to put it on the web", "Write your first page"]) {
+        assert.equal(await t.getByRole("heading", { name }).evaluate((h) => { let o = 1; for (let e = h; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; }), 1, name);
+      }
+      await context.close();
+    }
+  });
+
+  test("light only, whatever the reader's system says, and white words on the band that can be read", async () => {
+    for (const path of ["/", "/playground", "/live", "/built", "/embedded"]) {
+      await opened(
+        path,
+        async (t) => {
+          await t.waitForSelector("[data-xtmd-root] [data-part]");
+          assert.equal(await t.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(238, 242, 247)", path);
+          assert.equal(await t.locator("[data-xtmd-root]").first().getAttribute("data-xtmd-theme"), "light", path);
+          assert.equal(await t.getByRole("button", { name: /colours/ }).count(), 0);
+          assert.equal(await t.locator("header a, header button").evaluateAll((all) => all.every((a) => getComputedStyle(a).color === "rgb(255, 255, 255)")), true, path);
+        },
+        { colorScheme: "dark" },
+      );
+    }
+  });
+
+  test("the playground's own examples draw with Material UI, and none is wider than a phone", async () => {
+    const own = await startServer({ port: 0, host: "127.0.0.1", buildBundle: false, distDir, log: quiet, notifyUrl: "", notifyToken: "" });
+    const t = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await t.goto(`${own.url}/playground`);
+      const names = await t.getByTestId("example-picker").locator("option").evaluateAll((o) => o.map((x) => x.value));
+      assert.equal(names.length, 5);
+      for (const id of names) {
+        await t.goto(`${own.url}/playground?example=${id}`);
+        await t.waitForSelector("[data-testid=status][data-state=ok]");
+        await t.locator("[data-testid=preview] [class*=Mui]").first().waitFor({ state: "attached" });
+        await t.getByRole("tab", { name: "Page" }).click();
+        const over = await t.getByTestId("preview").evaluate((p) => p.scrollWidth - p.clientWidth);
+        assert.ok(over <= 0, `${id} is ${over} too wide`);
+      }
+      // they do what they say
+      await t.setViewportSize({ width: 1280, height: 900 });
+      await t.goto(`${own.url}/playground?example=costs`);
+      const page = t.getByTestId("preview");
+      await page.getByText("700 €").waitFor();
+      await page.getByRole("button", { name: "Remove The cabin" }).click();
+      await page.getByText("70.00 €").waitFor();
+      await page.getByLabel("What for").fill("Firewood");
+      await page.getByRole("button", { name: "Add it" }).click();
+      await page.getByText("330 €").waitFor();
+      assert.ok(await t.getByTestId("drawn-by").isVisible());
+    } finally {
+      await t.close();
+      await own.close();
+    }
   });
 
   test("no errors in the browser's console", () => {

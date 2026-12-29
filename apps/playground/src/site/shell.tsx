@@ -1,15 +1,13 @@
-// What is around each page: its theme, the way from one to another, and the switch between light and dark.
+// What is around each page: its theme, and the way from one to another.
 
 import { useState, type ReactNode } from "react";
-import { Box, Button, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemText, ListSubheader, Popover, Stack, Tooltip } from "@mui/material";
-import { ThemeProvider, useColorScheme } from "@mui/material/styles";
+import { Box, Button, CssBaseline, Drawer, IconButton, Link, List, ListItemButton, ListItemText, ListSubheader, Popover, Stack, type SxProps, type Theme } from "@mui/material";
+import { ThemeProvider } from "@mui/material/styles";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import WidgetsOutlinedIcon from "@mui/icons-material/WidgetsOutlined";
-import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
-import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { BAND, theme } from "./theme.js";
 
@@ -22,25 +20,6 @@ const WAYS = [
   { to: "/built", words: "As a ready page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
   { to: "/embedded", words: "Inside your app", about: "A page as one part of a React app", Icon: WidgetsOutlinedIcon },
 ];
-
-/** Whether the page is in the dark scheme now, the reader's choice or their system's. */
-export function useDark(): boolean {
-  const { mode, systemMode } = useColorScheme();
-  return (mode === "system" ? systemMode : mode) === "dark";
-}
-
-function Scheme() {
-  const { setMode } = useColorScheme();
-  const dark = useDark();
-  const words = dark ? "Light colours" : "Dark colours";
-  return (
-    <Tooltip title={words}>
-      <IconButton color="inherit" aria-label={words} onClick={() => setMode(dark ? "light" : "dark")}>
-        {dark ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
-      </IconButton>
-    </Tooltip>
-  );
-}
 
 /** The product's icon, brand/icon.svg, on paper so that it stands on the band: its call sign, frame, M and arrow. */
 export function Mark({ size = 36 }: { size?: number }) {
@@ -55,6 +34,15 @@ export function Mark({ size = 36 }: { size?: number }) {
     </Box>
   );
 }
+
+/** Material UI's three shapes, in its blue where that can be seen. */
+export const MaterialSign = ({ plain = false }: { plain?: boolean }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill={plain ? "currentColor" : "#1976d2"}>
+    <circle cx="6.5" cy="7" r="4.5" />
+    <rect x="13" y="2.5" width="9" height="9" rx="1.5" opacity=".6" />
+    <path d="M12 13.5l5 8.5H7z" opacity=".85" />
+  </svg>
+);
 
 function Item({ page: { to, words, about, Icon }, path }: { page: (typeof PAGES)[number]; path: string }) {
   return (
@@ -95,7 +83,6 @@ export function Bar({ path }: { path: string }) {
           </List>
         </Popover>
       </Stack>
-      <Scheme />
       <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" } }}>
         <MenuIcon />
       </IconButton>
@@ -116,18 +103,59 @@ export function Bar({ path }: { path: string }) {
   );
 }
 
-const band = (c: typeof BAND.light) => ({ backgroundColor: c.ground, color: c.ink, "--band-head": c.head, "--band-tint": c.tint, "--band-over": c.over });
-
-export function Band({ children }: { children: ReactNode }) {
-  return <Box sx={(t) => ({ ...band(BAND.light), ...t.applyStyles("dark", band(BAND.dark)), flex: "none" })}>{children}</Box>;
+export function Band({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
+  return <Box sx={[{ backgroundColor: BAND.ground, color: BAND.ink, "--band-tint": BAND.tint, flex: "none" }, ...(Array.isArray(sx) ? sx : [sx])]}>{children}</Box>;
 }
 
 export function Site({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider theme={theme} defaultMode="system">
+    <ThemeProvider theme={theme}>
       <CssBaseline />
       {children}
     </ThemeProvider>
+  );
+}
+
+const ELSEWHERE = [
+  { to: "https://github.com/extended-mark/extended-mark", words: "Source on GitHub" },
+  { to: "https://github.com/extended-mark/extended-mark/issues", words: "Report a problem" },
+  { to: "https://www.npmjs.com/package/extended-mark", words: "The compiler on npm" },
+  { to: "https://www.npmjs.com/package/@extended-mark/react", words: "For React, on npm" },
+];
+
+export function Footer() {
+  const list = (title: string, all: { to: string; words: string }[]) => (
+    <Box component="nav" aria-label={title}>
+      <Box sx={{ typography: "h6", mb: 1 }}>{title}</Box>
+      <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+        {all.map(({ to, words }) => (
+          <li key={to}>
+            <Link href={to} color="textSecondary" underline="hover" sx={{ display: "inline-block", py: 0.75 }}>
+              {words}
+            </Link>
+          </li>
+        ))}
+      </Box>
+    </Box>
+  );
+  return (
+    <Box component="footer" sx={{ bgcolor: "background.paper" }}>
+      <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, md: 4 }, py: { xs: 6, md: 8 }, display: "grid", gap: { xs: 4, md: 6 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)" } }}>
+        <Box sx={{ gridColumn: { sm: "1 / -1", md: "auto" } }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, typography: "h5" }}>
+            <Box sx={{ border: 1, borderColor: "divider", borderRadius: "11px", display: "flex" }}>
+              <Mark size={40} />
+            </Box>
+            Extended Mark
+          </Stack>
+          <Box component="p" sx={{ m: 0, mt: 1.5, color: "text.secondary", maxWidth: "36ch" }}>
+            Markdown with typed widgets, checked before anybody reads it.
+          </Box>
+        </Box>
+        {list("See it work", [...PAGES.map((p) => ({ ...p, words: "The playground" })), ...WAYS])}
+        {list("Take it along", ELSEWHERE)}
+      </Box>
+    </Box>
   );
 }
 
@@ -138,7 +166,7 @@ export function Page({ path, title, about, children }: { path: string; title: st
       <Band>
         <Bar path={path} />
         <Box sx={{ px: { xs: 2, md: 4 }, pt: { xs: 2, md: 4 }, pb: { xs: 9, md: 11 }, maxWidth: 1240, mx: "auto" }}>
-          <Box component="h1" sx={{ typography: "h2", m: 0, textWrap: "balance", color: "var(--band-head)" }}>
+          <Box component="h1" sx={{ typography: "h2", m: 0, textWrap: "balance" }}>
             {title}
           </Box>
           <Box component="p" sx={{ typography: "body1", m: 0, mt: 1.5, maxWidth: "60ch", fontWeight: 500 }}>
@@ -149,6 +177,7 @@ export function Page({ path, title, about, children }: { path: string; title: st
       <Box component="main" sx={{ px: { xs: 1.5, sm: 2, md: 4 }, mt: { xs: -6, md: -7 }, pb: 8, maxWidth: 1240, mx: "auto" }}>
         {children}
       </Box>
+      <Footer />
     </Site>
   );
 }

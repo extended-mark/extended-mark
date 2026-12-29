@@ -16,7 +16,7 @@ import { startServer } from "../server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, "..");
-const example = (name) => readFile(join(app, "examples", name), "utf8");
+const example = (name) => readFile(join(app, "test/pages", name), "utf8");
 
 /** A logger that keeps its lines, to assert on and to keep the test output quiet. */
 function memoryLog() {
@@ -100,13 +100,14 @@ describe("the server", () => {
     const res = await fetch(`${s.url}/api/examples`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.deepEqual(body.packs, ["graphs"]);
+    assert.deepEqual(body.packs, ["blocks", "graphs"]);
     assert.deepEqual(
       body.examples.map((e) => e.id),
-      ["counter", "frames", "slider", "list", "release-flow"],
+      ["plans", "costs", "launch", "loan", "status"],
     );
     for (const e of body.examples) assert.ok(e.title && e.source.includes("@@@"), `${e.id} has a title and a source`);
-    assert.deepEqual(body.examples.find((e) => e.id === "release-flow").packs, ["graphs"]);
+    assert.deepEqual(body.examples.find((e) => e.id === "plans").packs, ["blocks"]);
+    assert.deepEqual(body.packFiles.blocks.map((f) => f.path), ["blocks/blocks.xtmdpack"]);
     assert.deepEqual(body.packFiles.graphs.map((f) => f.path), ["graphs/graphs.xtmdpack"]);
     assert.equal(body.packFiles.graphs[0].text, await readFile(join(app, "../../examples/graphs/graphs.xtmdpack"), "utf8"));
   });
@@ -230,7 +231,7 @@ describe("the examples, compiled by the xtmd.wasm the page runs", () => {
       const page = new Page(b.ir, {});
       assert.ok(page.markdown().length > 0, `${e.id} runs`);
     }
-    assert.match(new Page(build(examples[0].source).ir, {}).markdown(), /Count: \*\*0\*\*/);
+    assert.match(new Page(build(examples[0].source, examples[0].packs).ir, {}).markdown(), /# Choose a plan/);
   });
 
   test("a page with errors gives diagnostics with lines and columns, and no IR", async () => {

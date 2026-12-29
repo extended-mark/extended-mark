@@ -1,0 +1,7 @@
+$state {
+    guests: int 1..12 = 4;
+}
+@@@
+# How many of you?
+
+@press(label = "Bring everyone", click = fn() { $state.guests = 20; });

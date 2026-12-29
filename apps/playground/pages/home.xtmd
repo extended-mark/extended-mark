@@ -10,13 +10,19 @@ fn price(): number {
     return $state.guests * 28 + ($state.cake ? 35 : 0);
 }
 
+frame place(name: text) {
+    view {
+        @press(label = name, kind = press_kind.OPTION, selected = $state.room == name, click = fn() { $state.room = name; });
+    }
+}
+
 frame booking() {
     view {
         @frame {
             @frame(columns = 3) {
-                for (r in ["Barn", "Hall", "Roof"]) {
-                    @press(label = r, kind = press_kind.OPTION, selected = $state.room == r, click = fn() { $state.room = r; });
-                }
+                @place(name = "Barn");
+                @place(name = "Hall");
+                @place(name = "Roof");
             }
             @slider(value = $state.guests, label = "Guests");
             @press(label = "A cake at nine", kind = press_kind.SWITCH, selected = $state.cake, click = fn() { $state.cake = !$state.cake; });

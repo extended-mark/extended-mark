@@ -14,7 +14,7 @@ import { failedCalls } from "../failures.js";
 import { proseLines } from "../highlight.js";
 import { clockExterns, widthOf } from "../host.js";
 import { report } from "../report.js";
-import { Band, Bar, Site, useDark } from "./shell.js";
+import { Band, Bar, MaterialSign, Site } from "./shell.js";
 import { State } from "./state.js";
 import { colours } from "./code.js";
 import { MONO } from "./theme.js";
@@ -132,7 +132,6 @@ function Problems({ list, stopped, onGo }: { list: Diagnostic[]; stopped?: strin
 }
 
 function Workspace() {
-  const dark = useDark();
   const wide = useMediaQuery("(min-width: 900px)", { noSsr: true });
   const [examples, setExamples] = useState<Example[]>([]);
   const packs = useRef<Record<string, PackFile[]>>({});
@@ -224,7 +223,6 @@ function Workspace() {
         },
         run: () => void latest.current(),
       },
-      dark,
     );
     editor.current = e;
     window.playground = {
@@ -268,7 +266,6 @@ function Workspace() {
       }
     })();
   }, []);
-  useEffect(() => editor.current?.setDark(dark), [dark]);
 
   // where the page is read
   const paper = useRef<HTMLDivElement>(null);
@@ -287,7 +284,7 @@ function Workspace() {
     if (!shown) return "";
     if (!asWritten) return page?.markdown() ?? "";
     // as `xtmd md` gives it: the page as it starts
-    return makePage(shown.ir, { page: { width, theme: dark ? "DARK" : "LIGHT" }, externs, fns: webFns() }, {}, false).page.markdown();
+    return makePage(shown.ir, { page: { width, theme: "LIGHT" }, externs, fns: webFns() }, {}, false).page.markdown();
   }, [shown, page, changes, asWritten]);
 
   const heard = (e: DocError) => {
@@ -384,7 +381,8 @@ function Workspace() {
         ) : null}
         <Box sx={{ display: "contents" }}>
           <Box sx={{ gridColumn: wide ? 3 : 1, gridRow: 1, minHeight: 0, display: "flex", flexDirection: "column", bgcolor: "background.paper", borderRadius: { xs: 0, md: 1 }, overflow: "hidden", ...(wide ? {} : { gridRow: at === "text" ? 1 : "1 / span 2" }) }}>
-            <Tabs value={at} onChange={(_, v) => setView(v as View)} aria-label="What is shown" variant="scrollable" scrollButtons={false} sx={{ flex: "none", borderBottom: 1, borderColor: "divider", px: { md: 1 }, "& .MuiTab-root": { minWidth: 0, px: { xs: 1.75, sm: 2 } } }}>
+            <Stack direction="row" sx={{ flex: "none", alignItems: "center", borderBottom: 1, borderColor: "divider" }}>
+            <Tabs value={at} onChange={(_, v) => setView(v as View)} aria-label="What is shown" variant="scrollable" scrollButtons={false} sx={{ flex: 1, minWidth: 0, px: { md: 1 }, "& .MuiTab-root": { minWidth: 0, px: { xs: 1.75, sm: 2 } } }}>
               {wide ? null : <Tab value="text" id="tab-text" label="Text" />}
               <Tab value="page" id="tab-page" aria-controls="panel-page" label="Page" />
               <Tab value="markdown" id="tab-markdown" aria-controls="panel-markdown" label="Markdown" data-testid="tab-markdown" />
@@ -406,6 +404,11 @@ function Workspace() {
               />
               <Tab value="state" id="tab-state" aria-controls="panel-state" label="State" data-testid="tab-state" />
             </Tabs>
+              <Stack direction="row" data-testid="drawn-by" sx={{ display: { xs: "none", lg: "flex" }, alignItems: "center", gap: 1, px: 2, whiteSpace: "nowrap", typography: "body2", fontWeight: 600 }}>
+                <MaterialSign />
+                Drawn by Material UI
+              </Stack>
+            </Stack>
             {stale && at !== "text" && at !== "problems" ? (
               <Alert severity="warning" variant="standard" data-testid="stale-banner" sx={{ borderRadius: 0, flex: "none" }} action={<Button size="small" color="inherit" onClick={() => setView("problems")}>See why</Button>}>
                 {stale}
@@ -416,7 +419,7 @@ function Workspace() {
               <Box ref={paper} data-testid="preview" data-stale={!!stale} sx={{ p: { xs: 2, sm: 4 }, maxWidth: 860, mx: "auto", opacity: stale ? 0.6 : 1 }}>
                 {shown ? (
                   <Material>
-                    <XtmdDoc key={shown.run} ir={shown.ir} components={material} page={{ width, theme: dark ? "DARK" : "LIGHT" }} externs={externs} onPage={setPage} onError={heard} />
+                    <XtmdDoc key={shown.run} ir={shown.ir} components={material} page={{ width, theme: "LIGHT" }} externs={externs} onPage={setPage} onError={heard} />
                   </Material>
                 ) : stale ? null : (
                   <Stack sx={{ alignItems: "center", py: 8, gap: 2 }}>

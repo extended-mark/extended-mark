@@ -1,4 +1,4 @@
-// The site's look, in both schemes: the brand's coral, ink and paper (brand/README.md). Bricolage Grotesque says what a
+// The site's look: the brand's coral, ink and paper (brand/README.md). Bricolage Grotesque says what a
 // page is about, Atkinson Hyperlegible is read.
 
 import { createTheme } from "@mui/material/styles";
@@ -7,44 +7,27 @@ const HEAD = '"Bricolage Grotesque Variable", system-ui, sans-serif';
 const BODY = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
 export const MONO = '"Atkinson Hyperlegible Mono Variable", ui-monospace, monospace';
 
-/** The band across the top of each page: the icon's tile, with ink on it. At night, a deep red-orange with paper on it,
- * which doesn't light the room. */
-export const BAND = {
-  light: { ground: "#f2542d", ink: "#151b26", head: "#ffffff", tint: "#151b2621", over: "#151b2636" },
-  dark: { ground: "#8a2c12", ink: "#fbeee9", head: "#ffffff", tint: "#ffffff26", over: "#ffffff3d" },
-};
+/** The band across the top of each page: the icon's coral, as deep as white words on it need (4.5 to 1). */
+export const BAND = { ground: "#d2401a", ink: "#ffffff", tint: "#ffffff2b" };
+
+/** Movement: quick to start, long to settle. */
+export const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 const head = (size: string, weight: number, line: number, spacing = "-0.02em") => ({ fontFamily: HEAD, fontSize: size, fontWeight: weight, lineHeight: line, letterSpacing: spacing });
 
 export const theme = createTheme({
-  cssVariables: { colorSchemeSelector: "data" },
-  colorSchemes: {
-    light: {
-      palette: {
-        // the coral, dark enough to carry white words and to be read on paper
-        primary: { main: "#bd3812", contrastText: "#ffffff" },
-        secondary: { main: "#2a5a9c" },
-        // away from the coral, so that a problem isn't taken for a button
-        error: { main: "#a80f45" },
-        warning: { main: "#8a5a00" },
-        success: { main: "#1d7044" },
-        background: { default: "#eef2f7", paper: "#ffffff" },
-        text: { primary: "#151b26", secondary: "#535d6e" },
-        divider: "#151b2626",
-      },
-    },
-    dark: {
-      palette: {
-        primary: { main: "#ff7a59", contrastText: "#151b26" },
-        secondary: { main: "#8fbcff" },
-        error: { main: "#ff8fb0" },
-        warning: { main: "#f0be5c" },
-        success: { main: "#79d49c" },
-        background: { default: "#0e1219", paper: "#181f2b" },
-        text: { primary: "#eef2f7", secondary: "#a4afc1" },
-        divider: "#eef2f726",
-      },
-    },
+  cssVariables: true,
+  palette: {
+    // the coral, dark enough to carry white words and to be read on paper
+    primary: { main: "#bd3812", contrastText: "#ffffff" },
+    secondary: { main: "#2a5a9c" },
+    // away from the coral, so that a problem isn't taken for a button
+    error: { main: "#a80f45" },
+    warning: { main: "#8a5a00" },
+    success: { main: "#1d7044" },
+    background: { default: "#eef2f7", paper: "#ffffff" },
+    text: { primary: "#151b26", secondary: "#535d6e" },
+    divider: "#151b2626",
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -61,6 +44,13 @@ export const theme = createTheme({
   components: {
     MuiButtonBase: { defaultProps: { disableRipple: true }, styleOverrides: { root: { "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 2 } } } },
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
-    MuiCssBaseline: { styleOverrides: { body: { overflowWrap: "break-word" }, "code, pre": { fontFamily: MONO }, ".xtmd-root.xtmd-root": { "--xtmd-font-mono-family": MONO } } },
+    MuiCssBaseline: { styleOverrides: { body: { overflowWrap: "break-word" }, "code, pre": { fontFamily: MONO }, ".xtmd-root.xtmd-root": { "--xtmd-font-mono-family": MONO },
+        // Home's document, drawn by another library: the new drawing is uncovered from the left, and nothing else moves
+        "::view-transition-old(root), ::view-transition-new(root)": { animation: "none" },
+        "::view-transition-old(dinner)": { animation: "none" },
+        "::view-transition-new(dinner)": { animation: `uncover 700ms ${EASE}` },
+        "@keyframes uncover": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0)" } },
+      },
+    },
   },
 });

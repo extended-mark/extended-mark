@@ -4,20 +4,20 @@ A site written in React and [Material UI](https://mui.com/material-ui/), where e
 
 | Page | What it is |
 |---|---|
-| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by Extended Mark's own widgets: the reader changes which, and what they filled in stays. Under it, a model's recorded answer drawn as it came (`src/stream.ts`: what of an unfinished document can be drawn). Written as HTML when the site is built. |
+| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by shadcn/ui (`src/site/shadcn`): the reader changes which, and what they filled in stays. Under it, a model's recorded answer drawn as it came (`src/stream.ts`: what of an unfinished document can be drawn); the page at another width; pages that don't compile, with the compiler's own words, asked when the site is built (`pages/broken`); how a library is brought along, whose files are `src/site/steps` and draw the page at the end of the steps; and the three ways to the web. Written as HTML when the site is built. |
 | `/playground` | The editor, below. |
 | `/live` | A page compiled where it is read: `@extended-mark/react-live`'s `XtmdLiveDoc`, from the text in a box. |
 | `/built` | A page built ahead: `pages/coffee.xtmd` as the React engine makes it a component, written as HTML with Material UI's styles. The browser gets no compiler and no IR. |
 | `/embedded` | A page in an app: a small shop that draws `pages/basket.xtmd`, holds its `$state`, gives it values, hears the orders it makes, and keeps a snapshot for later. |
 
-The colours are the brand's (`brand/README.md`), in a light and a dark scheme: `src/site/theme.ts`.
+The colours are the brand's (`brand/README.md`), light only: `src/site/theme.ts`. What moves is in `src/site/motion.tsx`, and stays still for a reader who asked for less movement.
 
 ## The playground
 
 A page's text on one side and, on the other, a tab each for the page, its Markdown, its problems and its `$state`, all live. The divider between them moves by mouse or arrow keys; on a phone the text is a tab too. The page compiles in the browser: `xtmd.wasm` (`@extended-mark/wasm`, the compiler built as WebAssembly) in a worker of its own, so nothing is sent to a server to compile and the editor never waits on one.
 
-- **Source**: [Monaco](https://microsoft.github.io/monaco-editor/) (`monaco-editor` 0.57.0, its editor API only), with Extended Mark's own Monarch tokenizer (`src/language.ts`: code above `@@@`, Markdown below it, a source with no `@@@` read as prose) and the playground's colours in a light and a dark theme (`src/themes.ts`). The compiler's diagnostics are Monaco markers, and their messages the squiggles' tooltips. A widget that fails while the page is drawn is marked too, on the call that placed it, with its notice's message: the page has no source, so the playground walks the notice's site through the IR's templates to the call, and the compile says where each call is written (`Built.sites`, beside the IR; `src/failures.ts`). <kbd>Tab</kbd> inserts four spaces (<kbd>Shift</kbd>+<kbd>Tab</kbd> outdents), brackets and quotes close themselves and typing the closing one steps over it, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>S</kbd> compiles now, <kbd>Ctrl</kbd>+<kbd>F</kbd> finds. Otherwise the page compiles 300 ms after you stop typing.
-- **Compiler**: `src/compiler.worker.ts` loads `xtmd.wasm` as the page opens, compiling core once then, and builds every version in turn. A pack a page imports (`graphs`) is given to it as its files' text, from `/api/examples`. If the compiler can't be loaded, or stops on a page, the status says so and the browser reports it to the server, which logs it and tells the team (below).
+- **Source**: [Monaco](https://microsoft.github.io/monaco-editor/) (`monaco-editor` 0.57.0, its editor API only), with Extended Mark's own Monarch tokenizer (`src/language.ts`: code above `@@@`, Markdown below it, a source with no `@@@` read as prose) and the playground's colours (`src/themes.ts`). The compiler's diagnostics are Monaco markers, and their messages the squiggles' tooltips. A widget that fails while the page is drawn is marked too, on the call that placed it, with its notice's message: the page has no source, so the playground walks the notice's site through the IR's templates to the call, and the compile says where each call is written (`Built.sites`, beside the IR; `src/failures.ts`). <kbd>Tab</kbd> inserts four spaces (<kbd>Shift</kbd>+<kbd>Tab</kbd> outdents), brackets and quotes close themselves and typing the closing one steps over it, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>S</kbd> compiles now, <kbd>Ctrl</kbd>+<kbd>F</kbd> finds. Otherwise the page compiles 300 ms after you stop typing.
+- **Compiler**: `src/compiler.worker.ts` loads `xtmd.wasm` as the page opens, compiling core once then, and builds every version in turn. A pack a page imports (`blocks`, `graphs`) is given to it as its files' text, from `/api/examples`. If the compiler can't be loaded, or stops on a page, the status says so and the browser reports it to the server, which logs it and tells the team (below).
 - **Page**: drawn by `@extended-mark/react` with Material UI's components. `$state` is kept across recompiles for every field that still exists with the same type. While the source has errors, the last page that compiled stays, paler and marked stale.
 - **Markdown**: `page.markdown()`, redrawn after every change; "As it starts" shows `xtmd md`'s, with the starting values: the Markdown of a page just started from the IR.
 - **Problems**: the compiler's diagnostics, each with its line, column and code, and a button that puts the caret there.
@@ -40,13 +40,14 @@ npm install
 npm run build        # bundles src/ into dist/, with xtmd.wasm (the server also does it at startup when dist/ is missing)
                      # node build.mjs --dev: readable, with source maps
 npm start            # http://localhost:8080
+npm run dev          # the same, built again at each change, and open pages reload (dev.mjs)
 ```
 
-`/playground?example=slider` opens an example directly; `/?example=slider`, where the editor was, goes there.
+`/playground?example=plans` opens an example directly; `/?example=plans`, where the editor was, goes there.
 
 `build.mjs` makes `dist/`: a script for each page (`src/pages/`) and what they share, the fonts, Monaco's stylesheet, font and web worker (`editor.worker.js`, an entry of its own, found through `MonacoEnvironment.getWorkerUrl`), `compiler.worker.js`, `xtmd.wasm`, and each page's HTML. There is one copy each of React, Material UI and Emotion in it, wherever a package asks for them from. The server serves every file there with an ETag and a gzip it keeps; a file whose name has a hash is cached for good.
 
-The videos' takes are `devbench/takes/site.py`, `playground.py` and `pages.py`.
+The videos' takes are `devbench/takes/site.py` and `pages.py`.
 
 For tests and takes, `window.playground` reads the editor without touching it: `source()`, `caret()`, `markers()`, `failures()` (the marks of widgets that failed), `tokens(line)`, `language()`, `visibleLines()`, `hasFocus()`, `compiles()` (how many builds were asked for), and `select(text)`, which only moves the selection.
 
@@ -64,7 +65,7 @@ For tests and takes, `window.playground` reads the editor without touching it: `
 
 | Request | Answer |
 |---|---|
-| `GET /api/examples` | `{examples: [{id, title, description, packs, source}], packs, packFiles}`, from `examples/index.json`; `packFiles` holds each pack's files as the compiler is given them: `{graphs: [{path: "graphs/graphs.xtmdpack", text}]}`. |
+| `GET /api/examples` | `{examples: [{id, title, description, packs, source}], packs, packFiles}`, from `examples/index.json`; `packFiles` holds each pack's files as the compiler is given them: `{blocks: […], graphs: [{path: "graphs/graphs.xtmdpack", text}]}`. |
 | `POST /api/report` `{kind, message, bytes?, agent?}` | `202`: a failure in the reader's browser (`compiler-load`, `compiler-crash`, `embedded-…`), logged and told to the team. A body over 16 KB is refused (413). |
 | `GET /healthz` | `200 {ok: true}`, or `503` when `dist/` has no `home.html`, `playground.js`, `compiler.worker.js` or `xtmd.wasm`. |
 
@@ -89,7 +90,7 @@ npm run typecheck   # tsc over src/
 
 - `test/server.test.mjs`: the server (healthz, the examples with the packs' files, the page, the bundle's files with their types, `xtmd.wasm` as `application/wasm`, gzip and ETags and nothing outside `dist/`, `/api/compile` gone), the browser's reports with a fake notify endpoint (an alert once per kind, bad reports refused, the token never logged), healthz failing without `xtmd.wasm`, `server.mjs` run as a program; and every example compiled and run with the `xtmd.wasm` the page uses, errors with their lines and columns, and a pack given as its files.
 - `test/stream.test.mjs`: a real answer, compiled at every piece of it.
-- `test/browser.test.mjs`: the site in Chromium through `playwright-core`, typing as a person does. Home: the library changed under a page that keeps what was filled in, and the page at another width. The playground: colours, redrawing, `$state` kept and refused, problems and their marks, a list edited as JSON, the graphs pack, a phone's tabs, the divider, Tab and Ctrl+S, prose, a compile that sends nothing to the server, and a compiler that can't be loaded. Then `/live`, `/built` (with no script too) and `/embedded`, the reader's light or dark, and every page at a phone's width. Chromium is `XTMD_CHROMIUM` or `/usr/bin/chromium`; no browser is downloaded. Skipped when the packages are not built, or there is no Chromium or `xtmd.wasm`.
+- `test/browser.test.mjs`: the site in Chromium through `playwright-core`, typing as a person does. Home: the library changed under a page that keeps what was filled in, and the page at another width. The playground: colours, redrawing, `$state` kept and refused, problems and their marks, a list edited as JSON, the graphs pack, a phone's tabs, the divider, Tab and Ctrl+S, prose, a compile that sends nothing to the server, and a compiler that can't be loaded. Then `/live`, `/built` (with no script too) and `/embedded`, and every page at a phone's width. Chromium is `XTMD_CHROMIUM` or `/usr/bin/chromium`; no browser is downloaded. Skipped when the packages are not built, or there is no Chromium or `xtmd.wasm`.
 
 ## Docker
 
