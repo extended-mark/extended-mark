@@ -1,9 +1,9 @@
 // The first page: one document, and the library that draws it changed under the reader's hands.
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Paper, Slider, Stack, Typography } from "@mui/material";
+import { Box, Button, Paper, Slider, Stack, Typography } from "@mui/material";
 import EastIcon from "@mui/icons-material/East";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import CheckIcon from "@mui/icons-material/Check";
 import WestIcon from "@mui/icons-material/West";
 import { XtmdDoc, type Input, type Ir, type XtmdDocProps } from "@extended-mark/react";
 import { Material } from "@extended-mark/mui";
@@ -12,9 +12,10 @@ import text from "../../pages/home.xtmd";
 import party from "../../pages/party.xtmd";
 import { Band, Bar, Footer, Site } from "./shell.js";
 import { Agent, Answers } from "./agent.js";
-import { File, Terminal, type Shown } from "./code.js";
+import { File, Terminal } from "./code.js";
 import { LIBRARIES, type Library } from "./libraries.js";
 import { Rise, useSeen } from "./motion.js";
+import { Unbroken, type Broken } from "./unbroken.js";
 import { Shadcn } from "./shadcn/adapter.js";
 import { components as materialComponents } from "./steps/material.js";
 import materialList from "./steps/material.tsx?text";
@@ -24,17 +25,6 @@ import shadcnList from "./steps/shadcn.tsx?text";
 import { EASE } from "./theme.js";
 import { Ways } from "./ways.js";
 
-/** A page that doesn't compile, what the compiler says of it, and the line that puts it right (build.mjs asks it). */
-interface Broken {
-  path: string;
-  claim: string;
-  text: string;
-  line: number;
-  column: number;
-  code: string;
-  message: string;
-  fix: string;
-}
 export interface Given {
   ir: Ir;
   /** The small page of the steps. */
@@ -208,44 +198,14 @@ function Widths({ doc }: { doc: Draw }) {
   );
 }
 
-function Errors({ broken }: { broken: Broken[] }) {
-  const [open, setOpen] = useState(0);
-  return (
-    <Box>
-      {broken.map((b, k) => {
-        const shown: Shown[] = [{ type: `xtmd check ${b.path}` }, { says: `${b.path}:${b.line}:${b.column}: error[${b.code}]`, tone: "bad" }, { says: b.message }];
-        const right = b.text.split("\n");
-        right[b.line - 1] = b.fix;
-        return (
-          <Accordion key={b.path} disableGutters elevation={0} expanded={open === k} onChange={(_, on) => setOpen(on ? k : -1)} slotProps={{ transition: { unmountOnExit: false } }} sx={{ bgcolor: "background.paper", mb: 1.5, borderRadius: "14px !important", "&::before": { display: "none" } }}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-controls={`error-${k}`} id={`error-${k}-title`} sx={{ px: { xs: 2, md: 3 }, minHeight: 72 }}>
-              <Typography component="span" variant="h5">
-                {b.claim}
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails sx={{ px: { xs: 2, md: 3 }, pb: 3, pt: 0, display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, alignItems: "start" }}>
-              <File name={b.path} text={b.text} at={{ line: b.line, tone: "bad" }} label={`${b.path}, with the line that is wrong`} />
-              <Stack sx={{ gap: 2, minWidth: 0 }}>
-                <Terminal label={`What the compiler says of ${b.path}`} lines={shown} />
-                <File name={b.path} text={right.slice(Math.max(0, b.line - 1), b.line).join("\n")} numbers={false} at={{ line: 1, tone: "good" }} label={`${b.path}, line ${b.line} put right`} />
-                <Typography variant="body2" color="textSecondary">
-                  Line {b.line} put right, and the page compiles.
-                </Typography>
-              </Stack>
-            </AccordionDetails>
-          </Accordion>
-        );
-      })}
-    </Box>
-  );
-}
-
 interface Step {
   title: string;
   words: string;
   /** Under the words: the same thing seen. */
   shown?: ReactNode;
   code: ReactNode;
+  /** What the steps come to, not one more to do. */
+  ends?: boolean;
 }
 const APP = `import { XtmdDoc } from "@extended-mark/react";
 import { components } from "./components";
@@ -274,9 +234,10 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
     shown: (
       <Parts
         parts={[
-          { lines: "1–3", is: "State:", says: "what the page remembers" },
-          { lines: "5–7", is: "Words:", says: "Markdown, with a value in it" },
-          { lines: "9–12", is: "A widget:", says: "your button, and what it does" },
+          { lines: "1–3", is: "State", says: "What the page remembers." },
+          { lines: "4", is: "The page starts here", says: "Its code is above this line." },
+          { lines: "5–7", is: "Words", says: "Markdown, with a value in it." },
+          { lines: "9–12", is: "A widget", says: "Your button, and what it does." },
         ]}
       />
     ),
@@ -289,13 +250,18 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
   },
   {
     title: "Pass the list to the page",
-    words: "That is all. This is the page those files make.",
-    shown: (
-      <Paper elevation={0} data-testid="result" sx={{ p: 3 }}>
+    words: "That is all. Your app has the page, and every change you make to it.",
+    code: <File name="Party.tsx" text={APP} />,
+  },
+  {
+    title: "The result",
+    words: `The page those files make, drawn by ${library}. It works: add a guest.`,
+    ends: true,
+    code: (
+      <Paper data-testid="result" elevation={0} sx={{ border: 2, borderColor: "primary.main", p: { xs: 2.5, md: 5 } }}>
         {result}
       </Paper>
     ),
-    code: <File name="Party.tsx" text={APP} />,
   },
 ];
 
@@ -318,7 +284,7 @@ function Steps({ ir }: { ir: Ir }) {
             <Box component="li" key={`${at} ${s.title}`} sx={{ position: "relative", pl: { xs: 6, md: 8 }, pb: k === all.length - 1 ? 0 : { xs: 5, md: 6 } }}>
               {k === all.length - 1 ? null : <Box aria-hidden sx={{ position: "absolute", left: { xs: 17, md: 21 }, top: 44, bottom: 0, width: 2, bgcolor: "#f3b9a4" }} />}
               <Box aria-hidden sx={{ position: "absolute", left: 0, top: 0, width: { xs: 36, md: 44 }, height: { xs: 36, md: 44 }, borderRadius: "50%", bgcolor: "primary.main", color: "primary.contrastText", display: "grid", placeItems: "center", typography: "h6" }}>
-                {k + 1}
+                {s.ends ? <CheckIcon /> : k + 1}
               </Box>
               <Rise sx={{ display: "grid", gap: { xs: 2, md: 6 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 4fr) minmax(0, 7fr)" } }}>
                 <Box sx={{ pt: { xs: 0.5, md: 1 } }}>
@@ -408,9 +374,7 @@ function Landing({ ir, party, broken }: Given) {
           <Widths doc={doc} />
         </Section>
 
-        <Section title="A page that would break doesn’t compile" words="Nobody finds it on their phone a week later. The compiler names the line, says what is wrong, and says the way out.">
-          <Errors broken={broken} />
-        </Section>
+        <Unbroken broken={broken} />
 
         <Section tint id="start" title="Bring your own library" words="You pass xtmd a list: which of your components draws which widget. Any library fits, and so do components of your own.">
           <Steps ir={party} />

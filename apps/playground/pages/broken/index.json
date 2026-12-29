@@ -1,17 +1,17 @@
 [
   {
-    "file": "seats",
-    "claim": "Nine seats on one line of a phone",
+    "file": "trip",
+    "claim": "The button that matters is off the screen",
+    "fix": "@frame(direction = direction.ACROSS) {"
+  },
+  {
+    "file": "names",
+    "claim": "Fields too narrow to type in",
     "fix": "@frame(columns = 2) {"
   },
   {
-    "file": "guests",
-    "claim": "A button that sets 20 guests, where 12 is the most",
-    "fix": "@press(label = \"Bring everyone\", click = fn() { $state.guests = 12; });"
-  },
-  {
-    "file": "button",
-    "claim": "A widget that doesn’t exist",
-    "fix": "@press(label = \"Cancel it\");"
+    "file": "seats",
+    "claim": "Nine seats on one line of a phone",
+    "fix": "@frame(columns = 2) {"
   }
 ]

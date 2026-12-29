@@ -744,21 +744,28 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     });
   });
 
-  test("Home: each error opens to its line, the compiler's own words, and the line put right", async () => {
+  test("Home: the UI is never broken: each error is of the layout, in the compiler's own words", async () => {
     await opened("/", async (t) => {
-      const seats = t.getByRole("region", { name: "What the compiler says of seats.xtmd" });
-      assert.match(await seats.innerText(), /xtmd check seats\.xtmd\s+seats\.xtmd:4:1: error\[frames\.too-narrow\]\s+this frame needs \d+, and on a page 320 wide it gets 288/);
-      assert.match(await t.locator("[data-marked]").first().innerText(), /columns = 9/);
-      await t.getByRole("button", { name: "A widget that doesn’t exist" }).click();
-      await t.getByRole("region", { name: "What the compiler says of button.xtmd" }).getByText("did you mean `press`?").waitFor();
-      await seats.waitFor({ state: "hidden" });
+      const own = t.locator("section#unbroken");
+      await own.getByRole("heading", { name: "The UI is never broken." }).waitFor();
+      const says = (page) => own.getByRole("region", { name: `What the compiler says of ${page}` });
+      for (const [k, [claim, page, line]] of [["The button that matters is off the screen", "trip.xtmd", "narrow.KEEP"], ["Fields too narrow to type in", "names.xtmd", "columns = 3"], ["Nine seats on one line of a phone", "seats.xtmd", "columns = 9"]].entries()) {
+        if (k) await own.getByRole("button", { name: claim }).click();
+        await says(page).waitFor();
+        assert.match(await says(page).innerText(), /error\[frames\.too-narrow\]\s+this frame needs \d+, and on a page 320 wide it gets 288/);
+        assert.ok((await own.locator("[data-marked]").nth(k).innerText()).includes(line));
+        // the terminal ends where the phone does, and the phone does cut something off
+        const cut = await own.getByTestId("would-be").nth(k).evaluate((e) => e.scrollWidth - e.clientWidth);
+        if (page !== "names.xtmd") assert.ok(cut > 20, `${page}: ${cut}`);
+      }
+      await says("trip.xtmd").waitFor({ state: "hidden" });
     });
   });
 
   test("Home: the steps to bring a library end in the page their own files make", async () => {
     await opened("/", async (t) => {
       const steps = t.getByTestId("steps");
-      const titles = ["Install Extended Mark", "List your components", "Write the page", "Compile it", "Pass the list to the page"];
+      const titles = ["Install Extended Mark", "List your components", "Write the page", "Compile it", "Pass the list to the page", "The result"];
       for (const [name, sign, from] of [["Material UI", "[class*=MuiButton-root]", "@mui/material"], ["shadcn/ui", "[data-slot=button]", "@/components/ui/button"]]) {
         await t.getByRole("tablist", { name: "The library to add" }).getByRole("tab", { name }).click();
         assert.deepEqual(await steps.locator("li h3").allInnerTexts(), titles);
@@ -775,10 +782,10 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
   test("Home: the three ways say where the work is done, and the page ends in the playground and a footer", async () => {
     await opened("/", async (t) => {
       const ways = t.getByTestId("ways");
-      const there = (name) => ways.getByRole("link", { name }).getByRole("list", { name: "In the reader’s browser" }).getByRole("listitem").allInnerTexts();
-      assert.deepEqual((await there("As a ready page")).map((x) => x.trim()), ["Used"]);
-      assert.deepEqual((await there("Inside your app")).map((x) => x.trim()), ["Drawn", "Used"]);
-      assert.deepEqual((await there("While you type")).map((x) => x.trim()), ["Text", "Compiled", "Drawn", "Used"]);
+      const there = (name) => ways.getByRole("link", { name }).getByRole("list", { name: "In the browser" }).getByRole("listitem").allInnerTexts();
+      assert.deepEqual((await there("Ready-made page")).map((x) => x.trim()), ["Used"]);
+      assert.deepEqual((await there("Inside a React app")).map((x) => x.trim()), ["Drawn", "Used"]);
+      assert.deepEqual((await there("Live editing")).map((x) => x.trim()), ["Text", "Compiled", "Drawn", "Used"]);
       assert.equal(await t.getByRole("link", { name: "Open the playground" }).getAttribute("href"), "/playground");
       const foot = t.getByRole("contentinfo");
       assert.deepEqual(await foot.getByRole("navigation", { name: "See it work" }).getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);

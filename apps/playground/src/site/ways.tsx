@@ -18,84 +18,91 @@ const DRAWN: Stage = { words: "Drawn", Icon: DrawOutlinedIcon };
 const USED: Stage = { words: "Used", Icon: TouchAppOutlinedIcon };
 
 const WAYS: { to: string; name: string; words: string; before: Stage[]; there: Stage[] }[] = [
-  { to: "/built", name: "As a ready page", words: "The page is finished HTML, so it is there at once. For sites and documentation.", before: [TEXT, CHECKED, DRAWN], there: [USED] },
-  { to: "/embedded", name: "Inside your app", words: "Your app draws the compiled page, holds its state, and hears what it calls.", before: [TEXT, CHECKED], there: [DRAWN, USED] },
-  { to: "/live", name: "While you type", words: "The browser compiles the text at every change. For editors, and for an agent’s answers.", before: [], there: [TEXT, CHECKED, DRAWN, USED] },
+  { to: "/built", name: "Ready-made page", words: "The page is finished HTML, so it is there at once. For sites and documentation.", before: [TEXT, CHECKED, DRAWN], there: [USED] },
+  { to: "/embedded", name: "Inside a React app", words: "Your app draws the compiled page, holds its state, and hears what it calls.", before: [TEXT, CHECKED], there: [DRAWN, USED] },
+  { to: "/live", name: "Live editing", words: "The browser compiles the text at every change. For editors, and for an agent’s answers.", before: [], there: [TEXT, CHECKED, DRAWN, USED] },
 ];
 
 const GROUND = { before: "#dfe5ee", there: "#ffd8ca" };
-const SIDES = { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" };
+const SAYS = { before: "Ahead of time", there: "In the browser" };
 
-function Side({ side, stages, from, more }: { side: "before" | "there"; stages: Stage[]; from: number; more: boolean }) {
-  const says = side === "before" ? "Before anybody comes" : "In the reader’s browser";
+/** A side's stages. Every way has the same four, each in its own column: what differs is where one side ends. */
+function Side({ side, stages, from }: { side: "before" | "there"; stages: Stage[]; from: number }) {
+  if (!stages.length) return null;
   return (
-    <Box sx={{ bgcolor: GROUND[side], px: 2, py: { xs: 1.5, md: 3 }, minWidth: 0, display: { xs: stages.length ? "block" : "none", md: "flex" }, alignItems: "center" }}>
-      <Typography variant="body2" sx={{ display: { md: "none" }, mb: 1, fontWeight: 600 }}>
-        {says}
+    <Box sx={{ gridColumn: `span ${stages.length}`, bgcolor: GROUND[side], borderRadius: 1, pt: 1.5, pb: 2, minWidth: 0 }}>
+      <Typography variant="body2" sx={{ px: { xs: 1, md: 2 }, mb: 1.5, minHeight: { xs: "3em", sm: 0 }, fontWeight: 600 }}>
+        {SAYS[side]}
       </Typography>
-      <Stack component="ol" aria-label={says} direction="row" sx={{ listStyle: "none", m: 0, p: 0, width: "100%", gap: 0.5, alignItems: "center", justifyContent: "space-around" }}>
+      <Box component="ol" aria-label={SAYS[side]} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}>
         {stages.map(({ words, Icon }, k) => (
-          <Stack key={words} component="li" direction="row" sx={{ alignItems: "center", gap: 0.5, flex: "1 1 0", minWidth: 0 }}>
-            <Stack
-              sx={{
-                alignItems: "center",
-                gap: 0.5,
-                mx: "auto",
-                fontSize: "0.8125rem",
-                fontWeight: 600,
-                // one after the other, over both sides, again and again: the way the work goes
-                "& > :first-of-type": { animation: `pass 4800ms ${EASE} ${(from + k) * 700}ms infinite`, "@keyframes pass": { "0%, 16%, 100%": { background: "#fff", color: "#bd3812" }, "4%, 9%": { background: "#bd3812", color: "#fff" } }, "@media (prefers-reduced-motion: reduce)": { animation: "none" } },
-              }}
-            >
-              <Box sx={{ width: 48, height: 48, borderRadius: "50%", bgcolor: "#fff", color: "primary.main", display: "grid", placeItems: "center" }}>
-                <Icon />
-              </Box>
-              {words}
-            </Stack>
-            {k < stages.length - 1 || more ? <ArrowForwardIcon aria-hidden sx={{ fontSize: 18, mb: 2.5, color: "text.secondary", flex: "none" }} /> : null}
+          <Stack
+            key={words}
+            component="li"
+            sx={{
+              position: "relative",
+              alignItems: "center",
+              gap: 0.75,
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              // the line from the stage before, over the border between the sides as well
+              "&::before": from + k ? { content: '""', position: "absolute", top: 23, right: "calc(50% + 24px)", width: "calc(100% - 48px)", height: 2, bgcolor: "primary.main", opacity: 0.45 } : undefined,
+              // one after the other, over both sides, again and again: the way the work goes
+              "& > :first-of-type": { animation: `pass 4800ms ${EASE} ${(from + k) * 700}ms infinite`, "@keyframes pass": { "0%, 16%, 100%": { background: "#fff", color: "#bd3812" }, "4%, 9%": { background: "#bd3812", color: "#fff" } }, "@media (prefers-reduced-motion: reduce)": { animation: "none" } },
+            }}
+          >
+            <Box sx={{ position: "relative", width: 48, height: 48, borderRadius: "50%", bgcolor: "#fff", color: "primary.main", display: "grid", placeItems: "center" }}>
+              <Icon />
+            </Box>
+            {words}
           </Stack>
         ))}
-      </Stack>
+      </Box>
     </Box>
   );
 }
 
 export function Ways() {
-  const row = { display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 5fr) minmax(0, 8fr)" }, columnGap: 6 } as const;
   return (
-    <Box data-testid="ways">
-      <Box aria-hidden sx={{ ...row, display: { xs: "none", md: "grid" } }}>
-        <span />
-        <Box sx={{ display: "grid", gridTemplateColumns: SIDES, typography: "h6", "& > *": { px: 3, py: 1.75 } }}>
-          <Box sx={{ bgcolor: GROUND.before, borderRadius: "14px 0 0 0" }}>Before anybody comes</Box>
-          <Box sx={{ bgcolor: GROUND.there, borderRadius: "0 14px 0 0" }}>In the reader’s browser</Box>
-        </Box>
-      </Box>
-      <Rise>
-        {WAYS.map((w, k) => (
+    <Box data-testid="ways" sx={{ display: "grid", gap: 2 }}>
+      {WAYS.map((w) => (
+        <Rise key={w.to}>
           <Box
-            key={w.to}
             component="a"
             href={w.to}
             aria-label={w.name}
-            sx={{ ...row, color: "inherit", textDecoration: "none", mb: { xs: 5, md: 0 }, "&:hover h3, &:focus-visible h3": { color: "primary.main" }, "& h3 svg": { transition: `transform 400ms ${EASE}`, color: "primary.main" }, "&:hover h3 svg": { transform: "translateX(8px)" } }}
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 5fr) minmax(0, 8fr)" },
+              gap: { xs: 2.5, md: 5 },
+              alignItems: "center",
+              p: { xs: 2, md: 3 },
+              pl: { md: 4 },
+              bgcolor: "background.paper",
+              borderRadius: "14px",
+              color: "inherit",
+              textDecoration: "none",
+              "& .go svg": { transition: `transform 400ms ${EASE}` },
+              "&:hover .go svg": { transform: "translateX(8px)" },
+            }}
           >
-            <Box sx={{ py: { xs: 0, md: 3.5 }, mb: { xs: 2, md: 0 }, borderTop: { md: 1 }, borderColor: { md: "divider" } }}>
-              <Typography variant="h3" sx={{ display: "flex", alignItems: "center", gap: 1.5, transition: "color 200ms" }}>
-                {w.name}
-                <ArrowForwardIcon />
-              </Typography>
+            <Box>
+              <Typography variant="h3">{w.name}</Typography>
               <Typography color="textSecondary" sx={{ mt: 1, maxWidth: "42ch" }}>
                 {w.words}
               </Typography>
+              <Stack className="go" direction="row" sx={{ mt: 2, gap: 1, alignItems: "center", color: "primary.main", fontWeight: 600 }}>
+                Open the demo
+                <ArrowForwardIcon fontSize="small" />
+              </Stack>
             </Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: SIDES, borderRadius: { xs: "14px", md: k === WAYS.length - 1 ? "0 0 14px 14px" : 0 }, overflow: "hidden" }}>
-              <Side side="before" stages={w.before} from={0} more={w.there.length > 0} />
-              <Side side="there" stages={w.there} from={w.before.length} more={false} />
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", columnGap: 0.75 }}>
+              <Side side="before" stages={w.before} from={0} />
+              <Side side="there" stages={w.there} from={w.before.length} />
             </Box>
           </Box>
-        ))}
-      </Rise>
+        </Rise>
+      ))}
     </Box>
   );
 }

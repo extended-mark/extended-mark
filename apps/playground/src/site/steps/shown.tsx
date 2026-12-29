@@ -55,17 +55,15 @@ export function Pairs({ library }: { library: "material" | "shadcn" }) {
 
 /** The lines of a file, and what each part of it is for. */
 export const Parts = ({ parts }: { parts: { lines: string; is: string; says: string }[] }) => (
-  <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 2, rowGap: 1.5, alignItems: "baseline" }}>
+  <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "4rem minmax(0, 1fr)", columnGap: 2, rowGap: 2 }}>
     {parts.map((p) => (
       <Box key={p.lines} sx={{ display: "contents" }}>
-        <Box component="dt" sx={{ fontFamily: MONO, fontSize: "0.8125rem", bgcolor: "#ffd8ca", borderRadius: 1, px: 1, py: 0.25, whiteSpace: "nowrap" }}>
+        <Box component="dt" sx={{ fontFamily: MONO, fontSize: "0.8125rem", lineHeight: "1.5rem", height: "1.5rem", bgcolor: "#ffd8ca", borderRadius: 1, textAlign: "center", whiteSpace: "nowrap" }}>
           {p.lines}
         </Box>
-        <Box component="dd" sx={{ m: 0 }}>
-          <Box component="span" sx={{ fontWeight: 600 }}>
-            {p.is}
-          </Box>
-          <Box component="span" sx={{ color: "text.secondary" }}> {p.says}</Box>
+        <Box component="dd" sx={{ m: 0, lineHeight: "1.5rem" }}>
+          <Box sx={{ fontWeight: 600 }}>{p.is}</Box>
+          <Box sx={{ color: "text.secondary" }}>{p.says}</Box>
         </Box>
       </Box>
     ))}
