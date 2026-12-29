@@ -129,6 +129,10 @@ export function Terminal({ lines, label, sx }: { lines: Shown[]; label: string; 
   return (
     <Box data-widget="terminal" sx={[{ bgcolor: SCREEN.ground, color: SCREEN.ink, borderRadius: 1, overflow: "hidden", minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
       <Stack direction="row" sx={{ alignItems: "center", pl: 1.75, pr: 0.75, height: 42, borderBottom: `1px solid ${SCREEN.line}`, color: SCREEN.soft, fontSize: "0.8125rem" }}>
+        <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" style={{ marginRight: 8, flex: "none" }}>
+          <rect width="20" height="20" rx="4" fill="#fff" />
+          <path d="M5 6.5 8.5 10 5 13.5M10.5 13.5H15" fill="none" stroke={SCREEN.ground} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         <Box component="span" sx={{ mr: "auto" }}>
           Terminal
         </Box>

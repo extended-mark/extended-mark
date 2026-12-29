@@ -1,0 +1,7 @@
+@@@
+# Your stay
+
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP, shares = [2, 1, 1]) {
+    @label(value = "Two nights");
+    @label(value = "280 €");
+}

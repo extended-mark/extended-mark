@@ -233,11 +233,12 @@ const steps = (library: "Material UI" | "shadcn/ui", list: string, result: React
     words: "Markdown, and widgets where you want them. No spacing, no widths and no styles.",
     shown: (
       <Parts
+        text={party}
         parts={[
-          { lines: "1–3", is: "State", says: "What the page remembers." },
-          { lines: "4", is: "The page starts here", says: "Its code is above this line." },
-          { lines: "5–7", is: "Words", says: "Markdown, with a value in it." },
-          { lines: "9–12", is: "A widget", says: "Your button, and what it does." },
+          { from: 1, to: 3, is: "State", says: "What the page remembers." },
+          { from: 4, to: 4, is: "The page starts here", says: "Its code is above this line." },
+          { from: 5, to: 7, is: "Words", says: "Markdown, with a value in it." },
+          { from: 9, to: 12, is: "A widget", says: "Your button, and what it does." },
         ]}
       />
     ),

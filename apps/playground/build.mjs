@@ -140,20 +140,21 @@ function scripts(metafile, name) {
   return [...all].map((f) => basename(f));
 }
 
-/** The pages of pages/broken/, each with what the compiler says of it, and the line that puts it right. */
+/** The pages of pages/broken/, each with what the compiler says of it. Each is one line from right: `fix`, in place
+ * of the line the error is on, or of `fixes`. */
 function broken(compile) {
   const dir = join(here, "pages/broken");
-  return JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).map(({ file, claim, fix }) => {
+  return JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).map(({ file, claim, fix, fixes }) => {
     const path = `${file}.xtmd`;
     const text = readFileSync(join(dir, path), "utf8");
     const errors = compile(path, text).diagnostics;
     if (errors.length !== 1) throw new Error(`pages/broken/${path} has ${errors.length} errors, and the page shows one`);
     const [{ line, column, code, message }] = errors;
     const lines = text.split("\n");
-    lines[line - 1] = fix;
+    lines[(fixes ?? line) - 1] = fix;
     const now = compile(path, lines.join("\n"));
     if (!now.ir) throw new Error(`pages/broken/${path} doesn't compile once it is put right: ${JSON.stringify(now.diagnostics)}`);
-    return { path, claim, text, line, column, code, message, fix };
+    return { path, claim, text, line, column, code, message };
   });
 }
 

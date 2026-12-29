@@ -749,14 +749,20 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       const own = t.locator("section#unbroken");
       await own.getByRole("heading", { name: "The UI is never broken." }).waitFor();
       const says = (page) => own.getByRole("region", { name: `What the compiler says of ${page}` });
-      for (const [k, [claim, page, line]] of [["The button that matters is off the screen", "trip.xtmd", "narrow.KEEP"], ["Fields too narrow to type in", "names.xtmd", "columns = 3"], ["Nine seats on one line of a phone", "seats.xtmd", "columns = 9"]].entries()) {
+      const pages = [
+        ["The button that matters is off the screen", "trip.xtmd", /error\[frames\.too-narrow\]\s+this frame needs \d+, and on a page 320 wide it gets 288/],
+        ["A list that outgrows its line", "places.xtmd", /error\[frames\.list-on-one-line\]/],
+        ["A long name pushes the button away", "hello.xtmd", /error\[frames\.too-narrow\]\s+this frame holds a text of any length/],
+        ["Room kept for something that isn’t there", "stay.xtmd", /error\[frames\.shares\]/],
+      ];
+      for (const [k, [claim, page, error]] of pages.entries()) {
         if (k) await own.getByRole("button", { name: claim }).click();
         await says(page).waitFor();
-        assert.match(await says(page).innerText(), /error\[frames\.too-narrow\]\s+this frame needs \d+, and on a page 320 wide it gets 288/);
-        assert.ok((await own.locator("[data-marked]").nth(k).innerText()).includes(line));
-        // the terminal ends where the phone does, and the phone does cut something off
-        const cut = await own.getByTestId("would-be").nth(k).evaluate((e) => e.scrollWidth - e.clientWidth);
-        if (page !== "names.xtmd") assert.ok(cut > 20, `${page}: ${cut}`);
+        assert.match(await says(page).innerText(), error);
+        assert.match(await own.locator("[data-marked]").nth(k).innerText(), /@frame\(/);
+        // the phone does cut something off, but for the page that leaves room empty
+        const cut = await own.getByTestId("would-be").nth(k).evaluate((e) => Math.max(...[...e.querySelectorAll("*")].map((x) => x.getBoundingClientRect().right)) - e.getBoundingClientRect().right);
+        assert.ok(page === "stay.xtmd" || cut > 20, `${page}: ${cut}`);
       }
       await says("trip.xtmd").waitFor({ state: "hidden" });
     });
@@ -770,6 +776,8 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
         await t.getByRole("tablist", { name: "The library to add" }).getByRole("tab", { name }).click();
         assert.deepEqual(await steps.locator("li h3").allInnerTexts(), titles);
         assert.ok((await steps.getByRole("region", { name: "components.tsx" }).innerText()).includes(`import { Button } from "${from}"`));
+        // each part of the page's file is pointed out in a drawing of it
+        assert.deepEqual(await steps.getByRole("img", { name: /^Lines? \d/ }).evaluateAll((l) => l.map((e) => e.getAttribute("aria-label"))), ["Lines 1 to 3", "Line 4", "Lines 5 to 7", "Lines 9 to 12"]);
         const result = t.getByTestId("result");
         await result.locator(sign).filter({ hasText: "One more guest" }).click();
         await result.getByText("A table for 5.").waitFor();

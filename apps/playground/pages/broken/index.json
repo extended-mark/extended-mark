@@ -5,13 +5,19 @@
     "fix": "@frame(direction = direction.ACROSS) {"
   },
   {
-    "file": "names",
-    "claim": "Fields too narrow to type in",
-    "fix": "@frame(columns = 2) {"
+    "file": "places",
+    "claim": "A list that outgrows its line",
+    "fix": "@frame(direction = direction.ACROSS) {"
   },
   {
-    "file": "seats",
-    "claim": "Nine seats on one line of a phone",
-    "fix": "@frame(columns = 2) {"
+    "file": "hello",
+    "claim": "A long name pushes the button away",
+    "fixes": 8,
+    "fix": "    @label(value = \"Signed in as \\{$state.name}\");"
+  },
+  {
+    "file": "stay",
+    "claim": "Room kept for something that isn’t there",
+    "fix": "@frame(direction = direction.ACROSS, narrow = narrow.KEEP, shares = [2, 1]) {"
   }
 ]

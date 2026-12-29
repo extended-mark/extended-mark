@@ -1,0 +1,10 @@
+$state {
+    name: text = "Mina";
+}
+@@@
+# Hello
+
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+    @label(value = "Signed in as \{$state.name}", wrap = false);
+    @press(label = "Leave");
+}
