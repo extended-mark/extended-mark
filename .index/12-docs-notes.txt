@@ -17,4 +17,4 @@ docs/guides/migration.md          moving a tree to a new release; making a relea
 
 notes/<version>.md                what a release changed; notes/README.md has the form
 README.md                         install, what is where
-FRAMES.md                         a plan, not the spec: layout redesigned as frames, flows, absolutes
+FRAMES.md                         a plan, not the spec: UI blocks, frames, and a layout check

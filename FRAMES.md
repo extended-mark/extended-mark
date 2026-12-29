@@ -1,97 +1,200 @@
-# Frames and flows: the plan
+# Frames: the final plan
 
-A redesign of how Extended Mark lays things out. **The goal: an agent writes a page, and if its layout would
-break on a screen, it doesn't compile.** So nobody has to look at the result to check spacing, overlap or
-overflow. An ugly page can still be written, as bad code can in Rust; a broken one can't.
+**Status: waiting for review. Nothing here is built, and no work starts until it is approved.**
 
-This is a plan, not the spec. Nothing in the language has changed yet.
+A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
+block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
+they want control over a detail, they ask for it by name. **If a layout would break on a screen, it doesn't
+compile**, at any of those levels.
 
-## Settled
+The code below shows the shape. It is a sketch, not final syntax.
 
-- **Widgets are native only**: text, button, picture, canvas, and so on. The provider (a platform's renderer
-  and widget set) supplies them.
-- **They are arranged in three ways**, and each can hold the others:
+## Three levels
 
-  | Category | The author says | Like |
-  |---|---|---|
-  | **Frame** | What belongs together | A flexbox |
-  | **Flow** | What connects to what | A flowchart, a timeline |
-  | **Absolute** | Exact numbers | A floor plan, an unusual chart |
-
-- **A frame has no look of its own.** It is a flexbox, not a card.
-- **Named and reusable**: `frame name() { … }` above the `@@@` line, with its own inputs, state and events, and
-  shareable in packs. Frames can also be written directly in the prose.
-- **Spacing is never the author's**, except inside an absolute.
-- **In a flow, the author never places anything**, only says what connects to what.
-- **Colours can be changed.** Roundness, text sizes and spacing are one fixed style. Light and dark both stay.
-- **Popovers and dialogs belong to the provider**, which draws them on a surface of its own.
-
-### Who does what
-
-| Part | Its job |
-|---|---|
-| **File** | Frames, flows and absolutes, with widgets placed in them |
-| **Compiler** | Knows the three categories and checks their layout |
-| **Runtime** | Asks for sizes, then works out every position and all spacing |
-| **Provider** | Says how big a thing is, draws it in the box it is given |
-| **Engine** | Freezes the layout into files, for pages built ahead |
-
-`plane` already works this way: the provider measures each spot, and the runtime places it.
-
-## What changes from the language today
-
-| | Today | New |
+| | The author writes | Who decides the spacing |
 |---|---|---|
-| In a file you write | `widget board() { … }` | `frame`, `flow` or `absolute` |
-| "Widget" means | Native, or written in Extended Mark | Native only |
-| Arranging | `row`, `column`, `stack`, `grid`, `grow`, … | Frame |
-| Spacing | The author picks `gap` and `pad` | Worked out |
-| Flowcharts | x and y for every box, lines drawn by hand | What connects to what |
-| Exact placement | `plane` and `spot` | Absolute |
-| Who lays out | Each platform, in its own way | One set of rules for all |
-| Layout checks | One warning, for a spot outside its plane | Part of compiling |
+| **1. Block** | What it is: tiles, a form, a list | The block |
+| **2. Frame** | What belongs together, and in which direction | Extended Mark |
+| **3. Custom** | One detail, named in `custom` | The author, for that detail only |
 
-The platforms disagree today: `justify = justify.BETWEEN` on a row spreads its items on the web and Android and
-not in egui, and `shrink` does something only on the web. No check in the compiler can hold while that is so.
+**1. A block**: fill it in, nothing else.
 
-What stays: types and contracts, `$state`, fns, events, loops and conditions, prose, `@@@`, Markdown out, packs,
-one compiler.
+```
+@tiles {
+    @tile(label = "Failures", value = "3");
+    @tile(label = "p95", value = "180 ms");
+}
+```
+
+**2. A frame**: an arrangement of your own, with no spacing in it.
+
+```
+@frame(direction = direction.ACROSS, align = align.CENTER) {
+    @icon(name = glyph.CHECK);
+    @label(value = "All checks passed");
+}
+```
+
+**3. Custom**: the same frame, with one detail changed on purpose.
+
+```
+@frame(direction = direction.ACROSS, custom = custom { gap = space.XS }) {
+    @icon(name = glyph.CHECK);
+    @label(value = "All checks passed");
+}
+```
+
+`custom` is the only place spacing can be set. It takes the named steps (`space.XS` to `space.XL`), never pixels,
+and what isn't named in it stays worked out. It is easy to find in a review, and the check still applies.
+
+Blocks are frames written in Extended Mark, so a team can make its own and share them in a pack. Core's have no
+special powers.
+
+## The first blocks
+
+| Block | For | On a narrow screen |
+|---|---|---|
+| `section` | A heading, its content and optional actions | Actions go under the heading |
+| `tiles` | Equal boxes side by side, such as key numbers | Fewer on each line |
+| `items` | Rows of the same kind: a checklist, a to-do list, a basket | The end of a row goes under its start |
+| `form` | Labels and fields that line up | Labels go above their fields |
+| `actions` | A group of buttons | Wraps |
+| `split` | A main part and a side part | The side goes under the main part |
+| `empty` | A centred message with an icon and a button | Unchanged |
+
+Tabs join them once these work. Every block passes `custom` on to its frame.
 
 ## What a frame can say
 
-| | Means | |
+| | Choices | If left out |
 |---|---|---|
-| Direction | Across or down | agreed |
-| Order | The order things are written in | agreed |
-| Spare room | Who takes what is left over, or that it goes between things | agreed |
-| Too narrow | Wrap, stack, scroll or cut | agreed |
-| Alignment | Start, centre or end: an icon beside two lines of text, a centred empty state | proposed |
-| Shared columns | Columns that line up from row to row, as in a form. Flexbox can't; `grid` does today | proposed |
+| Direction | Across, down | Down |
+| Alignment | Start, centre, end | Start |
+| Spare room | Left at the end, between the items, or given to named items | Left at the end |
+| Too narrow | Wrap, stack, scroll | Wrap |
+| Shared columns | On or off: columns that line up from row to row | Off |
+| `custom` | Gap, inner padding, each item's share of the width | Worked out |
 
-Also proposed: `card` is a native widget that holds a frame, the way a button holds its content.
+Order is the order things are written in. A frame has no look and takes no clicks:
 
-## The steps
+- **`card`** is a native widget that draws a surface, and can be clicked. It holds a frame.
+- **`press`** already holds content today, so a clickable row is a `press` with a frame in it.
 
-1. **Define the frame**, on paper. Rewrite five real pieces as frames: the stat tiles, the checklist, the tabs,
-   the to-do list and the shop page. *Done when* all five are written and the table above is final.
-   Risk: with no spacing settings, a dense table and an airy intro may come out the same.
-2. **Say what broken means**, on paper. Every error a frame can give, with an example, the message and the fix,
-   and the questions a provider has to answer for the check to work. *Done when* each error has all three.
-3. **Try the frame check on the web**, in throwaway code. Check good and broken frames, then open the same ones in
-   a real browser from 320 to 1280 wide and measure what overflows or overlaps. *Done when* nothing that breaks
-   there got past the check, and we know how often it refuses a frame that was fine.
-   Risk, the biggest in the plan: the compiler doesn't know the reader's font, so it works from cautious sizes.
-   Too cautious, and it refuses good frames.
-4. **The same for flows**: what one can say, what broken means (a link to a step that doesn't exist, a step too
-   wide for the screen), and the same browser test.
-5. **Decide, then build.** If the check holds: the spec, the compiler, both runtimes, then web, egui and Android,
-   with a way for today's files to move over.
+## How spacing is worked out
 
-Steps 1 to 4 change nothing in the language.
+Spacing says how closely things belong together. The first version of the rule uses today's steps:
+
+| Between | Step | Today |
+|---|---|---|
+| Widgets in one frame | `space.M` | 8 |
+| Items where at least one is a frame, a block or a card | `space.L` | 16 |
+| Sections of a page | `space.XL` | 32 |
+| A card's edge and its content | `space.L` | 16 |
+
+A block may use a tighter or wider step where its job needs it, such as a tile's label and its value. Stage 1
+tests these numbers on real pages, and they may change there.
+
+## What "broken" means
+
+On a page 320 wide or more:
+
+1. Two things overlap.
+2. Something sticks out of the box it is in.
+3. Something is narrower than its smallest **usable** width. A column of text one letter wide is broken.
+4. Content is hidden without the reader being able to tell.
+
+So hiding is limited. Only text can be cut, and it shows "…". Only a frame that says so, a table, code or maths can
+scroll sideways, and the reader can see that it does. Neither is a way to silence an error.
+
+**How the check works.** Each widget has a smallest usable width. The compiler adds these up from the inside out,
+with the spacing, and compares the sum with the narrowest room the frame can get. Pages scroll down, so height
+only matters in a box with a fixed height. An error says what to change:
+
+```
+error: these 4 tiles need 640, and the narrowest this frame gets is 320
+  custom.share keeps all 4 on one line
+  fix: remove share from custom, so that they wrap
+```
+
+Because wrapping is the default, most frames can't fail. Errors come from what the author fixed: shares of the
+width, shared columns, text that may not wrap, a wide widget.
+
+**Content that isn't known when compiling**: text wraps, and a word too long for its line is broken. Text that may
+not wrap needs a longest length in its type, or is cut with "…". Lists of any length are fine going down or
+wrapping. Pictures shrink to their room and keep their shape.
+
+**Ordinary Markdown is held to the same rules**: paragraphs, lists, tables, code and maths.
+
+**What it doesn't promise**: that a page looks good, or that it holds below 320. Browser zoom is covered, since
+zooming makes the page narrower. Larger text set by the reader is tested up to 200%.
+
+## Who does what
+
+| Part | Its job |
+|---|---|
+| **Compiler** | Works out spacing, checks every frame, writes both into the IR |
+| **Provider** | Says each widget's smallest usable width, and draws |
+| **Web** | Writes frames out as CSS, and the browser places things |
+| **egui and Android** | Place things by the same rules |
+
+The browser keeps doing the layout on the web, so a page that is plain HTML today stays plain HTML. Frames can
+only say what CSS can do. One set of test cases, sizes in and boxes out, holds all platforms to the same result.
+
+## What changes from the language today
+
+| Today | New |
+|---|---|
+| `row`, `column`, `grid`, `stack`, `grow` and the other sizing widgets | Blocks and `frame` |
+| `gap` and `pad` on every container | Worked out, or named in `custom` |
+| `widget board() { … }` in a file | `frame board() { … }`, with the same inputs, state and events |
+| `widget` | Native only |
+| Core's `frame`, a box with a title | `section` in a `card`; the name goes to the new `frame` |
+| `core@2` | `core@3`, with a migration |
+
+Types, `$state`, fns, events, loops, prose and packs stay. A frame writes its content's Markdown, in order, as
+`row` and `column` do today, and a named frame can have a `markdown` block of its own.
+
+## The stages
+
+Each stage ends in something to look at and approve, as its own merge request.
+
+**Stage 1. Blocks you can use.** The seven blocks and the spacing rule, as a separate trial pack written in
+today's language, with no change to the compiler. Rewrite the stat tiles, the checklist and the shop page with
+it.
+*Done when* those three set no spacing at all, a dense page and an airy page both look right at 320 and 1280, and
+you have approved how they look.
+
+**Stage 2. Prove the check.** A trial of the check, outside the compiler. It runs on frames written by hand, and on
+thousands of random ones, and each is opened in a real browser from 320 to 1920 wide, with long words, long
+lists, missing pictures and larger text. Also measure text on egui and Android.
+*Done when* nothing that broke in the browser got past the check, and at most 1 in 20 good frames is refused.
+*If it can't get there*, we stop and decide together: raise the 320 limit, or make some errors warnings.
+
+**Stage 3. Into the language.** The spec first, then `frame`, `custom` and the errors in the compiler, each with its
+rule and test case, and the smallest widths in the IR. Then web, egui and Android, on the shared test cases.
+*Done when* those cases pass on all three.
+
+**Stage 4. Move over and release.** `core@3`, the migration for `row`, `column` and `grid`, docs and examples. Where
+an old page sets its own spacing, the migration keeps it in `custom`, so pages don't change their look by
+surprise. What can't be moved is listed for a person.
+*Done when* every page in the repo has moved, and old packs have a tested way across.
+
+**Stage 5. Flows, then absolutes.** Flows go the way frames did: define, prove against the browser, build. The author
+says what connects to what and never places anything. Absolutes are where exact numbers go. Until then, `plane`
+and `spot` keep working as they do today.
+
+## Risks
+
+| Risk | What we do |
+|---|---|
+| Fixed spacing makes everything look the same | Stage 1 shows it early, before anything else is built |
+| Fonts differ, so sizes are estimates, and good frames get refused | Stage 2 measures how often, and has a limit |
+| Authors put `custom` everywhere | Count it in the rewritten pages. A detail that keeps coming back means a missing block |
+| Platforms drift apart | The shared test cases, run on all of them |
 
 ## Not now
 
 - Overlap inside an absolute
 - Frames inside a canvas
 - Very large flows, and arrows that have to cross
-- Custom themes
+- Custom themes, other than colours
