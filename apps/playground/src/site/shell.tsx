@@ -1,18 +1,28 @@
 // What is around each page: its theme, the way from one to another, and the switch between light and dark.
 
 import { useState, type ReactNode } from "react";
-import { Box, Button, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemText, Stack, Tooltip } from "@mui/material";
+import { Box, Button, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemText, ListSubheader, Popover, Stack, Tooltip } from "@mui/material";
 import { ThemeProvider, useColorScheme } from "@mui/material/styles";
+import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import WidgetsOutlinedIcon from "@mui/icons-material/WidgetsOutlined";
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { BAND, theme } from "./theme.js";
 
+/** What there is to do here, in a newcomer's words. */
 const PAGES = [
-  { to: "/playground", words: "Playground", about: "Write a page and see it drawn" },
-  { to: "/live", words: "Live", about: "Compiled in the browser" },
-  { to: "/built", words: "Built ahead", about: "HTML before you came" },
-  { to: "/embedded", words: "In an app", about: "Part of a React app" },
+  { to: "/playground", words: "Try it", about: "Write a page and watch it appear", Icon: EditOutlinedIcon },
+  { to: "/chat", words: "Ask an AI", about: "Say what you want, and it writes the page", Icon: AutoAwesomeOutlinedIcon },
+];
+const WAYS = [
+  { to: "/live", words: "While you type", about: "The browser turns text into a page at every change", Icon: BoltOutlinedIcon },
+  { to: "/built", words: "As a ready page", about: "Finished HTML, there before the first visitor", Icon: ArticleOutlinedIcon },
+  { to: "/embedded", words: "Inside your app", about: "A page as one part of a React app", Icon: WidgetsOutlinedIcon },
 ];
 
 /** Whether the page is in the dark scheme now, the reader's choice or their system's. */
@@ -34,48 +44,73 @@ function Scheme() {
   );
 }
 
-/** The mark, brand/mark.svg, in the colour around it. */
-function Mark() {
+/** The product's icon, brand/icon.svg, on paper so that it stands on the band: its call sign, frame, M and arrow. */
+export function Mark({ size = 36 }: { size?: number }) {
   return (
-    <Box component="svg" viewBox="-79.34 0 287.34 128" aria-hidden sx={{ height: 24, width: 54, flex: "none" }}>
-      <rect x="5" y="5" width="198" height="118" rx="12" fill="none" stroke="currentColor" strokeWidth="10" />
-      <path
-        fill="currentColor"
-        d="M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zM155 98l-30-33h20V30h20v35h20zM-45.03 118Q-55.6 118 -63.24 113.89Q-70.88 109.77 -75.11 102.13Q-79.34 94.5 -79.34 83.92V44.08Q-79.34 33.5 -75.35 25.87Q-71.35 18.23 -63.95 14.11Q-56.54 10 -46.2 10Q-36.8 10 -30.04 13.58Q-23.29 17.17 -19.64 23.57Q-16 29.98 -16 38.44V89.33H-27.16L-26.46 82.86H-29.98L-28.22 79.81Q-28.22 84.51 -31.69 87.5Q-35.16 90.5 -40.91 90.5Q-48.32 90.5 -52.37 85.56Q-56.43 80.63 -56.43 71.58V58.18Q-56.43 49.13 -52.37 44.2Q-48.32 39.26 -40.91 39.26Q-35.16 39.26 -31.69 42.2Q-28.22 45.14 -28.22 49.96L-29.87 47.61H-26.34L-28.22 39.61V38.44Q-28.22 33.15 -30.34 29.16Q-32.45 25.16 -36.45 22.87Q-40.44 20.58 -46.2 20.58Q-56.19 20.58 -61.66 26.75Q-67.12 32.92 -67.12 44.08V83.92Q-67.12 94.85 -61.3 100.84Q-55.49 106.84 -45.03 106.84H-36.8V118ZM-36.21 81.57Q-31.98 81.57 -30.1 79.1Q-28.22 76.63 -28.22 71.11V58.18Q-28.22 53.25 -30.22 50.72Q-32.22 48.19 -36.21 48.19Q-40.21 48.19 -42.21 50.72Q-44.2 53.25 -44.2 58.18V71.58Q-44.2 76.87 -42.21 79.22Q-40.21 81.57 -36.21 81.57Z"
-      />
+    <Box component="svg" viewBox="0 0 64 64" aria-hidden sx={{ height: size, width: size, flex: "none" }}>
+      <rect width="64" height="64" rx="15" fill="#fff" />
+      <g transform="translate(20.3 20.5) scale(0.18)" fill="#e5461f">
+        <rect x="5" y="5" width="198" height="118" rx="12" fill="none" stroke="#e5461f" strokeWidth="11" />
+        <path d="M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zM155 98l-30-33h20V30h20v35h20z" />
+        <path d="M-45.03 118Q-55.6 118 -63.24 113.89Q-70.88 109.77 -75.11 102.13Q-79.34 94.5 -79.34 83.92V44.08Q-79.34 33.5 -75.35 25.87Q-71.35 18.23 -63.95 14.11Q-56.54 10 -46.2 10Q-36.8 10 -30.04 13.58Q-23.29 17.17 -19.64 23.57Q-16 29.98 -16 38.44V89.33H-27.16L-26.46 82.86H-29.98L-28.22 79.81Q-28.22 84.51 -31.69 87.5Q-35.16 90.5 -40.91 90.5Q-48.32 90.5 -52.37 85.56Q-56.43 80.63 -56.43 71.58V58.18Q-56.43 49.13 -52.37 44.2Q-48.32 39.26 -40.91 39.26Q-35.16 39.26 -31.69 42.2Q-28.22 45.14 -28.22 49.96L-29.87 47.61H-26.34L-28.22 39.61V38.44Q-28.22 33.15 -30.34 29.16Q-32.45 25.16 -36.45 22.87Q-40.44 20.58 -46.2 20.58Q-56.19 20.58 -61.66 26.75Q-67.12 32.92 -67.12 44.08V83.92Q-67.12 94.85 -61.3 100.84Q-55.49 106.84 -45.03 106.84H-36.8V118ZM-36.21 81.57Q-31.98 81.57 -30.1 79.1Q-28.22 76.63 -28.22 71.11V58.18Q-28.22 53.25 -30.22 50.72Q-32.22 48.19 -36.21 48.19Q-40.21 48.19 -42.21 50.72Q-44.2 53.25 -44.2 58.18V71.58Q-44.2 76.87 -42.21 79.22Q-40.21 81.57 -36.21 81.57Z" />
+      </g>
     </Box>
+  );
+}
+
+function Item({ page: { to, words, about, Icon }, path }: { page: (typeof PAGES)[number]; path: string }) {
+  return (
+    <ListItemButton component="a" href={to} selected={to === path} aria-current={to === path ? "page" : undefined} sx={{ borderRadius: 1, alignItems: "flex-start", gap: 1.5, py: 1.25 }}>
+      <Icon color="primary" sx={{ mt: 0.25 }} />
+      <ListItemText primary={words} secondary={about} sx={{ m: 0 }} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
+    </ListItemButton>
   );
 }
 
 /** The way about the site, on the band. */
 export function Bar({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
+  const [ways, setWays] = useState<HTMLElement | null>(null);
   // by the stylesheet, so that a page written ahead is right at any width before its script runs
   const wide = { xs: "none", md: "flex" };
-  const narrow = { xs: "inline-flex", md: "none" };
+  const here = (on: boolean) => ({ px: 1.75, height: 40, borderRadius: 20, bgcolor: on ? "var(--band-tint)" : undefined, "&:hover": { bgcolor: "var(--band-tint)" } });
   return (
-    <Stack component="header" direction="row" sx={{ alignItems: "center", gap: 1, px: { xs: 2, md: 4 }, height: 60, flex: "none" }}>
-      <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, color: "inherit", textDecoration: "none", typography: "h6", mr: "auto", whiteSpace: "nowrap" }}>
+    <Stack component="header" direction="row" sx={{ alignItems: "center", gap: 1, px: { xs: 2, md: 4 }, height: 68, flex: "none" }}>
+      <Stack component="a" href="/" direction="row" sx={{ alignItems: "center", gap: 1.25, color: "inherit", textDecoration: "none", typography: "h6", fontSize: "1.1875rem", mr: "auto", whiteSpace: "nowrap" }}>
         <Mark />
         Extended Mark
       </Stack>
       <Stack component="nav" aria-label="Pages" direction="row" sx={{ gap: 0.5, display: wide }}>
-        {PAGES.map((p) => (
-          <Button key={p.to} href={p.to} color="inherit" aria-current={p.to === path ? "page" : undefined} sx={{ px: 1.5, bgcolor: p.to === path ? "var(--band-tint)" : undefined }}>
-            {p.words}
+        {PAGES.map(({ to, words, Icon }) => (
+          <Button key={to} href={to} color="inherit" startIcon={<Icon />} aria-current={to === path ? "page" : undefined} sx={here(to === path)}>
+            {words}
           </Button>
         ))}
+        <Button color="inherit" endIcon={<ExpandMoreIcon />} aria-haspopup="true" aria-expanded={!!ways} onClick={(e) => setWays(e.currentTarget)} sx={here(WAYS.some((w) => w.to === path))}>
+          Ways to use it
+        </Button>
+        <Popover open={!!ways} anchorEl={ways} onClose={() => setWays(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }} slotProps={{ paper: { sx: { mt: 1, p: 1, width: 340 } } }}>
+          <List component="nav" aria-label="Ways to use it" disablePadding>
+            {WAYS.map((w) => (
+              <Item key={w.to} page={w} path={path} />
+            ))}
+          </List>
+        </Popover>
       </Stack>
       <Scheme />
-      <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: narrow }}>
+      <IconButton color="inherit" aria-label="Pages" aria-expanded={open} onClick={() => setOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" } }}>
         <MenuIcon />
       </IconButton>
       <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)}>
-        <List component="nav" aria-label="Pages" sx={{ py: 1 }}>
+        <List component="nav" aria-label="Pages" sx={{ p: 1 }}>
           {PAGES.map((p) => (
-            <ListItemButton key={p.to} component="a" href={p.to} selected={p.to === path}>
-              <ListItemText primary={p.words} secondary={p.about} />
-            </ListItemButton>
+            <Item key={p.to} page={p} path={path} />
+          ))}
+          <ListSubheader disableSticky sx={{ bgcolor: "transparent" }}>
+            Ways to use it
+          </ListSubheader>
+          {WAYS.map((p) => (
+            <Item key={p.to} page={p} path={path} />
           ))}
         </List>
       </Drawer>

@@ -623,8 +623,8 @@ describe("the site in Chromium", { skip }, () => {
           assert.equal(await t.getByRole("heading", { level: 1, name }).first().isVisible(), true);
           await t.getByRole("button", { name: "Pages" }).click();
           const nav = t.getByRole("navigation", { name: "Pages" });
-          await nav.getByText("Built ahead").waitFor();
-          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/live", "/built", "/embedded"]);
+          await nav.getByText("As a ready page").waitFor();
+          assert.deepEqual(await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["/playground", "/chat", "/live", "/built", "/embedded"]);
         },
         { viewport: { width: 390, height: 844 } },
       );
@@ -651,6 +651,42 @@ describe("the site in Chromium", { skip }, () => {
       await dinner.getByRole("button", { name: "Book the Hall" }).waitFor();
       assert.ok((await mui()) > 5);
     });
+  });
+
+  test("Home: a model's answer is drawn as it was written, and works", async () => {
+    await opened("/", async (t) => {
+      const agent = t.getByTestId("agent");
+      await agent.scrollIntoViewIfNeeded();
+      const page = t.getByTestId("agent-page");
+      // the first of it is there while the rest is still to come
+      await page.getByRole("heading", { name: "Where shall we meet?" }).waitFor();
+      assert.equal(await agent.getAttribute("data-state"), "writing");
+      await t.waitForSelector("[data-testid=agent][data-state=done]");
+      await page.getByRole("button", { name: "Vote Oslo" }).click();
+      await page.getByText("9 votes.").waitFor();
+    });
+  });
+
+  test("the chat: an answer drawn while it comes, and sent back once when it is wrong", async () => {
+    const t = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      const asked = [];
+      await t.route("**/api/chat", (r) => {
+        asked.push(JSON.parse(r.request().postData()).messages);
+        return r.fulfill({ contentType: "text/plain", body: asked.length === 1 ? "```xtmd\nimport blocks;\n@@@\n# Glasses\n\n@nowhere;\n```" : "import blocks;\n$state { n: number = 0; }\n@@@\n# Glasses\n\n@press(label = \"Add\", click = fn() { $state.n = $state.n + 1; });\n\n\\{$state.n} today\n" });
+      });
+      await t.goto(`${server.url}/chat`);
+      await t.getByRole("textbox", { name: "Your message" }).fill("Count my glasses");
+      await t.getByRole("button", { name: "Send" }).click();
+      const answer = t.locator("[data-testid=answer][data-state=done]");
+      await answer.getByRole("button", { name: "Add" }).click();
+      await answer.getByText("1 today").waitFor();
+      assert.match(await t.getByTestId("how").innerText(), /Corrected itself once/);
+      assert.match(asked[1].at(-1).content, /nowhere/);
+      assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } finally {
+      await t.close();
+    }
   });
 
   test("Home: the same page at another width is laid out by its frames", async () => {

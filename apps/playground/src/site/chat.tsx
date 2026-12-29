@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Typography } from "@mui/material";
 import SendIcon from "@mui/icons-material/ArrowUpward";
-import { XtmdDoc, type Ir } from "@extended-mark/react";
-import { Material, material } from "@extended-mark/mui";
 import { ask, type PackFile } from "../compiler.js";
-import { whole } from "../stream.js";
-import { Band, Bar, Site, useDark } from "./shell.js";
+import { unwrapped } from "../stream.js";
+import { Arriving } from "./arriving.js";
+import { Band, Bar, Site } from "./shell.js";
 import { Code } from "./code.js";
 
 interface Turn {
@@ -24,45 +23,13 @@ interface Turn {
 
 const TRY = ["A quiz about the planets, one question at a time, with my score", "Split a restaurant bill between friends, with a tip", "Plan my week: tasks I can tick, add and remove", "Compare three phones and help me choose"];
 
-/** An answer's page, following its text: the last version of it that compiled. */
-function Answer({ turn, packs }: { turn: Turn; packs: PackFile[] }) {
-  const dark = useDark();
-  const [ir, setIr] = useState<Ir>();
-  const latest = useRef(turn);
-  latest.current = turn;
-  const busy = useRef(false);
-  const last = useRef("");
-  useEffect(() => {
-    const go = async () => {
-      if (busy.current) return;
-      busy.current = true;
-      // one build at a time, always of the newest text
-      for (;;) {
-        const { text, state } = latest.current;
-        const now = state === "done" ? text : whole(text);
-        if (!now || now === last.current) break;
-        last.current = now;
-        const a = await ask({ path: "page.xtmd", text: now, packs });
-        if ("built" in a && a.built?.ir) setIr(a.built.ir as unknown as Ir);
-      }
-      busy.current = false;
-    };
-    void go();
-  }, [turn.text, turn.state, packs]);
-  return ir ? (
-    <Material>
-      <XtmdDoc ir={ir} components={material} page={{ theme: dark ? "DARK" : "LIGHT", width: innerWidth < 600 ? "NARROW" : "MEDIUM" }} />
-    </Material>
-  ) : null;
-}
-
 const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 function Reply({ turn, packs }: { turn: Turn; packs: PackFile[] }) {
   const [source, setSource] = useState(false);
   return (
     <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, width: "100%" }} data-testid="answer" data-state={turn.state}>
-      <Answer turn={turn} packs={packs} />
+      <Arriving text={turn.text} done={turn.state === "done"} packs={packs} width={innerWidth < 600 ? "NARROW" : "MEDIUM"} />
       {turn.state === "failed" ? <Alert severity="error">{turn.failed}</Alert> : null}
       {turn.state === "done" && turn.errors?.length ? (
         <Alert severity="warning" sx={{ mt: 2 }}>
@@ -122,11 +89,11 @@ function Window() {
         if (done) break;
         if (!text) change({ thought: performance.now() - began });
         text += value;
-        change({ text, state: "writing" });
+        change({ text: unwrapped(text), state: "writing" });
       }
       if (!text) throw new Error("The model answered with nothing.");
       change({ took: performance.now() - began });
-      return text;
+      return unwrapped(text);
     };
     const wrong = async (text: string) => {
       const a = await ask({ path: "page.xtmd", text, packs });

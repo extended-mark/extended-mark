@@ -6,14 +6,25 @@ import { XtmdDoc, type Input, type Ir, type XtmdDocProps } from "@extended-mark/
 import { material, tokens } from "@extended-mark/mui";
 import { widthOf } from "../host.js";
 import text from "../../pages/home.xtmd";
-import { Band, Bar, Site, useDark } from "./shell.js";
+import { Band, Bar, Mark, Site, useDark } from "./shell.js";
+import { Agent } from "./agent.js";
 import { Code } from "./code.js";
 
 type Components = XtmdDocProps["components"];
 
-const LIBRARIES: { id: string; name: string; components: Components }[] = [
-  { id: "material", name: "Material UI", components: material },
-  { id: "own", name: "xtmd’s own", components: undefined },
+/** A library's sign: Material UI's three shapes, and Extended Mark's call sign. */
+const MaterialSign = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+    <circle cx="6.5" cy="7" r="4.5" fill="#1976d2" />
+    <rect x="13" y="2.5" width="9" height="9" rx="1.5" fill="#1976d2" opacity=".55" />
+    <path d="M12 13.5l5 8.5H7z" fill="#1976d2" opacity=".8" />
+  </svg>
+);
+const OwnSign = () => <Mark size={24} />;
+
+const LIBRARIES: { id: string; name: string; Logo: () => ReactNode; components: Components }[] = [
+  { id: "material", name: "Material UI", Logo: MaterialSign, components: material },
+  { id: "own", name: "Built in", Logo: OwnSign, components: undefined },
 ];
 
 const ADAPTER = `import { XtmdDoc } from "@extended-mark/react";
@@ -38,9 +49,9 @@ error[frames.too-narrow]: this frame needs 592, and on a page
 320 wide it gets 288: take fewer \`columns\``;
 
 const WAYS = [
-  { to: "/live", name: "Live", words: "The text is compiled in your browser as it changes. For editors, and documents that arrive as text.", ships: "the compiler, as WebAssembly, and the runtime" },
-  { to: "/built", name: "Built ahead", words: "The page is HTML before anybody opens it, and React takes it over. For sites and documentation.", ships: "HTML, and the page’s own script" },
-  { to: "/embedded", name: "In an app", words: "Your app holds the page’s state, gives it values, and hears what it calls.", ships: "the compiled page, and the runtime" },
+  { to: "/live", name: "While you type", words: "The text is compiled in your browser as it changes. For editors, and documents that arrive as text.", ships: "the compiler, as WebAssembly, and the runtime" },
+  { to: "/built", name: "As a ready page", words: "The page is HTML before anybody opens it, and React takes it over. For sites and documentation.", ships: "HTML, and the page’s own script" },
+  { to: "/embedded", name: "Inside your app", words: "Your app holds the page’s state, gives it values, and hears what it calls.", ships: "the compiled page, and the runtime" },
 ];
 
 function Section({ title, words, children }: { title: string; words: ReactNode; children: ReactNode }) {
@@ -81,39 +92,46 @@ function Dinner({ ir }: { ir: Ir }) {
           <Typography sx={{ mt: 2.5, mb: { xs: 4, md: 6 }, maxWidth: "54ch", fontSize: "1.125rem", fontWeight: 500 }}>
             xtmd lays the page out and checks that it holds on every screen. The library only draws the pieces, so you can change it. Try it: what you fill in stays.
           </Typography>
-          <Stack role="tablist" aria-label="Drawn by" direction="row" sx={{ gap: { xs: 0.5, sm: 1 } }}>
-            {LIBRARIES.map((l, k) => (
-              <Button
-                key={l.id}
-                id={`by-${l.id}`}
-                role="tab"
-                aria-selected={k === at}
-                aria-controls="dinner"
-                tabIndex={k === at ? 0 : -1}
-                color="inherit"
-                onClick={() => setAt(k)}
-                onKeyDown={(e) => {
-                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                  const next = (k + 1) % LIBRARIES.length;
-                  setAt(next);
-                  document.getElementById(`by-${LIBRARIES[next].id}`)?.focus();
-                }}
-                sx={{
-                  typography: "h3",
-                  fontSize: { xs: "1.0625rem", sm: "1.5rem", md: "2rem" },
-                  flex: { xs: 1, sm: "none" },
-                  minWidth: 0,
-                  px: { xs: 1, sm: 3, md: 4 },
-                  py: { xs: 1.5, md: 2 },
-                  borderRadius: "14px 14px 0 0",
-                  color: k === at ? "text.primary" : "inherit",
-                  bgcolor: k === at ? "background.paper" : "var(--band-tint)",
-                  "&:hover": { bgcolor: k === at ? "background.paper" : "var(--band-over)" },
-                }}
-              >
-                {l.name}
-              </Button>
-            ))}
+          <Stack direction="row" sx={{ alignItems: "flex-end", gap: 2.5, flexWrap: "wrap", rowGap: 1 }}>
+            <Typography id="drawn-by" sx={{ fontWeight: 600, pb: { sm: 1.75 } }}>
+              Drawn by
+            </Typography>
+            <Stack role="tablist" aria-labelledby="drawn-by" direction="row" sx={{ gap: 0.5, flex: { xs: "1 0 100%", sm: "none" } }}>
+              {LIBRARIES.map((l, k) => (
+                <Button
+                  key={l.id}
+                  id={`by-${l.id}`}
+                  role="tab"
+                  aria-selected={k === at}
+                  aria-controls="dinner"
+                  tabIndex={k === at ? 0 : -1}
+                  color="inherit"
+                  startIcon={<l.Logo />}
+                  onClick={() => setAt(k)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    const next = (k + 1) % LIBRARIES.length;
+                    setAt(next);
+                    document.getElementById(`by-${LIBRARIES[next].id}`)?.focus();
+                  }}
+                  sx={{
+                    typography: "h6",
+                    flex: { xs: 1, sm: "none" },
+                    px: { xs: 1.5, sm: 3 },
+                    height: 56,
+                    borderRadius: "14px 14px 0 0",
+                    whiteSpace: "nowrap",
+                    transition: "background-color 150ms",
+                    color: k === at ? "text.primary" : "inherit",
+                    bgcolor: k === at ? "background.paper" : "transparent",
+                    "&:hover": { bgcolor: k === at ? "background.paper" : "var(--band-tint)" },
+                    "& .MuiButton-startIcon": { mr: 1.25 },
+                  }}
+                >
+                  {l.name}
+                </Button>
+              ))}
+            </Stack>
           </Stack>
         </Box>
       </Band>
@@ -131,14 +149,15 @@ function Dinner({ ir }: { ir: Ir }) {
             <Box sx={library.components ? tokens : undefined}>{doc(library.components, 500)}</Box>
           </Box>
           <Stack sx={{ p: { xs: 2, sm: 4, md: 5 }, borderColor: "divider", borderStyle: "solid", borderWidth: { xs: "1px 0 0 0", md: "0 0 0 1px" }, gap: 1.5, minWidth: 0 }}>
-            <Typography variant="body2" color="textSecondary">
-              Its text, the same whichever library draws it
-            </Typography>
             <Code text={text} document label="The document’s text" sx={{ flex: "1 1 0", minHeight: 280 }} />
           </Stack>
         </Paper>
 
         <Box sx={{ px: { xs: 2, sm: 0 }, pb: 10 }}>
+          <Section title="An agent writes it, and you watch the page appear" words="xtmd is short, and the compiler tells the agent what is wrong. One fast model was asked for 70 pages with a two-page guide: 60 were right at once, and 69 once it had seen its errors. A page is drawn from its first lines on, while the rest is still being written.">
+            <Agent />
+          </Section>
+
           <Section title="Layout is xtmd’s, in every library" words="You say what belongs together. How much room goes where, and what folds on a narrow screen, is worked out, whoever draws it. This is the same dinner, at another width.">
             {/* a phone has no wider to go */}
             <Box sx={{ maxWidth: 560, mb: 2, px: 1.5, display: { xs: "none", md: "block" } }}>
