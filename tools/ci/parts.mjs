@@ -34,8 +34,8 @@ const NPM = ["VERSION", "compiler/npm/", "engines/", "runtime/typescript/", "wid
 export const PARTS = {
   // xtmd, and xtmd.wasm: what the other parts' pages are built with
   compiler: [...CRATES, "!compiler/xtmd/tests/", ...CI],
-  // its tests read the spec, the cases both runtimes run, and what the example host draws
-  rust: [...CRATES, ...PAGES, "checks/", "schemas/", "docs/", "examples/", "apps/example-host/", "runtime/typescript/src/generated/", "runtime/typescript/test/cases/", "renderers/testing/", "tools/frames/texts.json", ...CI],
+  // its tests compile the spec's examples and read the migration guide's, the cases both runtimes run, and what the example host draws
+  rust: [...CRATES, ...PAGES, "!docs/", "docs/specs/", "docs/guides/migration.md", "checks/", "schemas/", "examples/", "apps/example-host/", "runtime/typescript/src/generated/", "runtime/typescript/test/cases/", "renderers/testing/", "tools/frames/texts.json", ...CI],
   npm: [...CRATES, "!compiler/xtmd/tests/", ...NPM, ...PAGES, "!docs/", "apps/example-host/", "checks/", "core/", "schemas/", "examples/", "tools/frames/", ...CI],
   site: [...CRATES, "!compiler/xtmd/tests/", ...NPM, "apps/playground/", "docs/", "examples/", ...CI],
   android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "apps/playground/test/pages/", "tools/frames/texts.json", "tools/release/android-failures.py", "VERSION", ...CI],

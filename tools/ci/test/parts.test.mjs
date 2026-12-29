@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,7 @@ const of = (file) => parts.filter((p) => depends(p, file));
 
 test("a change reaches the parts it can break, and no other", () => {
   assert.deepEqual(of("apps/playground/src/site/home.tsx"), ["site"]);
-  assert.deepEqual(of("docs/guides/start.xtmd"), ["rust", "site"]);
+  assert.deepEqual(of("docs/guides/start.xtmd"), ["site"]);
   assert.deepEqual(of("apps/playground/examples/loan.xtmd"), ["rust", "npm", "site"], "tests of both go through every page of the apps");
   assert.deepEqual(of("compiler/xtmd/src/lib.rs"), parts);
   assert.deepEqual(of("core/layout.xtmdpack"), parts);
@@ -44,7 +44,7 @@ test("a hash is a part's files', and `leave` leaves nothing else", () => {
     git("init", "-q");
     write("core/a.xtmdpack", "a");
     write("apps/playground/a.ts", "a");
-    write("docs/a.md", "a");
+    write("docs/specs/a.md", "a");
     write("README.md", "a");
     const first = commit();
     write("README.md", "b");
@@ -58,7 +58,7 @@ test("a hash is a part's files', and `leave` leaves nothing else", () => {
     assert.throws(() => leave(""), /say --yes/);
     assert.ok(existsSync(join(dir, "README.md")));
     leave("true");
-    assert.deepEqual(["core/a.xtmdpack", "docs/a.md", "README.md", "apps/playground/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
+    assert.deepEqual(["core/a.xtmdpack", "docs/specs/a.md", "README.md", "apps/playground/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
     assert.ok(!existsSync(join(dir, "apps")), "nor a folder with nothing in it");
   } finally {
     rmSync(dir, { recursive: true });
@@ -83,4 +83,20 @@ test("in ci.yml a part's job deletes what it doesn't depend on, and is skipped o
 test("Android's tests run whenever its part does: Gradle, which keeps what it built, keeps no test's result", () => {
   const build = readFileSync(join(repo, "renderers/compose/build.gradle.kts"), "utf8");
   assert.match(build, /allprojects \{\s*tasks\.withType<Test>\(\)\.configureEach \{\s*outputs\.upToDateWhen \{ false \}\s*outputs\.cacheIf\([^)]*\) \{ false \}/);
+});
+
+test("a guide is the site's alone; the spec is Rust's too, whose tests compile its examples", () => {
+  const parts = (file) => ["rust", "npm", "site", "android"].filter((p) => depends(p, file));
+  assert.deepEqual(parts("docs/guides/start.xtmd"), ["site"]);
+  assert.deepEqual(parts("docs/README.md"), parts("docs/guides/host.md"));
+  assert.ok(!parts("docs/README.md").includes("rust"));
+  assert.deepEqual(parts("docs/specs/03-widgets.md").filter((p) => p !== "site"), ["rust"]);
+  assert.ok(parts("docs/guides/migration.md").includes("rust"));
+});
+
+test("no name in the workflows has a colon that would make it a mapping: GitHub starts no job of a file it can't read", () => {
+  for (const f of readdirSync(join(repo, ".github/workflows"))) {
+    const bad = readFileSync(join(repo, ".github/workflows", f), "utf8").split("\n").filter((l) => /^\s*(- )?name: [^"'].*: /.test(l));
+    assert.deepEqual(bad, [], f);
+  }
 });

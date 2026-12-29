@@ -380,7 +380,8 @@ jobs:
           restore-keys: |
             android-
             gradle-
-      - name: What Gradle built, kept too (no test's result: renderers/compose/build.gradle.kts)
+      - name: What Gradle built, kept too
+        # but no test's result (renderers/compose/build.gradle.kts)
         uses: actions/cache@v6
         with:
           path: ~/.gradle/caches/build-cache-1
