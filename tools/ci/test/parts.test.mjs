@@ -79,3 +79,8 @@ test("in ci.yml a part's job deletes what it doesn't depend on, and is skipped o
   const every = jobs.checks.match(/needs: \[(.*)\]/)[1].split(", ");
   assert.deepEqual(every.sort(), Object.keys(jobs).filter((j) => j !== "checks").sort(), "it waits for every job");
 });
+
+test("Android's tests run whenever its part does: Gradle, which keeps what it built, keeps no test's result", () => {
+  const build = readFileSync(join(repo, "renderers/compose/build.gradle.kts"), "utf8");
+  assert.match(build, /allprojects \{\s*tasks\.withType<Test>\(\)\.configureEach \{\s*outputs\.upToDateWhen \{ false \}\s*outputs\.cacheIf\([^)]*\) \{ false \}/);
+});
