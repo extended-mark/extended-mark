@@ -83,7 +83,7 @@ Alerts of one kind are sent at most once every five minutes, with a count of the
 ## Tests
 
 ```sh
-npm test            # node --test test/*.test.mjs
+npm test            # the types, then node --test test/*.test.mjs
 npm run typecheck   # tsc over src/
 ```
 

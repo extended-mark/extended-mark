@@ -292,7 +292,7 @@ function Workspace() {
 
   const heard = (e: DocError) => {
     if (e.kind === "refused") setNotice({ severity: "error", words: e.rule ? `Refused: ${e.rule}` : "Refused: the value is outside its type" });
-    else setNotice({ severity: "error", words: `Failed: ${"message" in e && e.message ? e.message : (e.code ?? "the page stopped")}` });
+    else setNotice({ severity: "error", words: `Failed: ${e.kind === "failed" ? (e.rule ?? e.code ?? "a widget stopped") : e.message}` });
   };
 
   const errors = problems.list.length;
