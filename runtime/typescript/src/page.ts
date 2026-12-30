@@ -8,7 +8,7 @@
 import type * as ir from "./generated/ir.js";
 import { Constants, Failure, Machine, Num, Program, type Binding, type Host, type Outer, type Place, type Step } from "./eval/index.js";
 import { ENGINE_ONLY, exists as native } from "./eval/natives.js";
-import { Value, caseOf, keptItems, none, numberedStart, toIr, type Value as V } from "./eval/value.js";
+import { Value, caseOf, kept, keptItems, none, numberedStart, toIr, type Value as V } from "./eval/value.js";
 
 /** What the host tells the page about where it is read. */
 export interface PageValues {
@@ -66,7 +66,24 @@ export interface Drawn {
 }
 
 /** What a widget is given: expressions to work out here, or the values of a call made as one. */
-type Args = Record<string, ir.Expr> | Map<string, V>;
+type Args = Record<string, ir.Expr> | Held;
+
+/** What a call held as a value was given: its inputs' values, and the variables its `mut` inputs write. */
+export class Held {
+  constructor(
+    readonly values: ReadonlyMap<string, V>,
+    readonly places: Record<string, ir.Place>,
+  ) {}
+
+  static of(v: V & { kind: "view" }): Held {
+    const places: Record<string, ir.Place> = {};
+    for (const k in v.exprs) {
+      const e = v.exprs[k];
+      if ("place" in e) places[k] = e.place;
+    }
+    return new Held(v.args, places);
+  }
+}
 
 /** A rule that failed: a `require`'s message, or a code, and where. */
 export interface Broken {
@@ -181,7 +198,7 @@ function join(path: string, part: string): string {
 
 /** The values a call made as a value was given. */
 function argValues(args: Args): V[] {
-  return args instanceof Map ? [...args.keys()].sort().map((k) => args.get(k)!) : [];
+  return args instanceof Held ? [...args.values.keys()].sort().map((k) => args.values.get(k)!) : [];
 }
 
 function failureCode(f: unknown): string {
@@ -419,8 +436,8 @@ export class Core {
   // ---- changing it: every change is one transaction, checked, and undone when it fails
 
   /** A reader's event on a drawn widget. */
-  event(path: string, name: string, args: V[] = []): void {
-    const node = this.find(path);
+  event(at: string | Drawn, name: string, args: V[] = []): void {
+    const node = this.at(at);
     const ev = node?.events.get(name);
     if (!node || !ev) return;
     const params = this.externWidgets.get(node.widget)?.events?.find((e) => e.name === name)?.params;
@@ -429,10 +446,10 @@ export class Core {
   }
 
   /** A drawn widget writing one of its `mut` inputs, as a slider does. */
-  write(path: string, input: string, value: V): void {
+  write(at: string | Drawn, input: string, value: V): void {
     this.changes++;
     this.machine.resetSteps();
-    const node = this.find(path);
+    const node = this.at(at);
     if (!node) return;
     const w = node.writes.get(input);
     if (!w) {
@@ -483,14 +500,14 @@ export class Core {
    * refused write undoes the pass. Whether the layout has to run again: only when a variable
    * changed, since a widget's own values are read by no Extended Mark code. A spot in a loop over a list
    * made anew at each redraw gets a new identity each time, so its own box never stays. */
-  layoutWrite(writes: { path: string; input: string; value: V }[]): boolean {
+  layoutWrite(writes: { path: string | Drawn; input: string; value: V }[]): boolean {
     this.machine.resetSteps();
     const snap = this.snapshot();
     const ownBefore = new Map([...this.own].map(([k, m]) => [k, new Map(m)]));
     let changed = false;
     let shared = false;
     for (const { path, input, value } of writes) {
-      const node = this.find(path);
+      const node = this.at(path);
       if (!node) continue;
       const now = node.props.get(input);
       if (now && this.machine.equal(now, value)) continue;
@@ -530,7 +547,7 @@ export class Core {
   /** Runs passes until one changes nothing: each pass's writes are one change. A page still changing after
    * MAX_PASSES of them is stopped, and is a failure of the widgets it was for; stopped once, it stays so until
    * something else changes the page, as a renderer that settles it on every resize would run it for ever. */
-  settle(pass: () => { writes: { path: string; input: string; value: V }[]; of: string[] }): void {
+  settle(pass: () => { writes: { path: string | Drawn; input: string; value: V }[]; of: string[] }): void {
     if (this.held === this.changes) return;
     this.held = undefined;
     let last: string[] = [];
@@ -861,7 +878,7 @@ export class Core {
     // an item is known by its number, whoever makes its list: all of a page's are from one count
     m.nextId = this.machine.nextId;
     try {
-      return m.eval(x);
+      return kept(m.eval(x));
     } finally {
       this.machine.nextId = m.nextId;
     }
@@ -938,7 +955,7 @@ export class Core {
           case "state": {
             const f = page.stateDecl?.fields.find((f) => f.name === what.name);
             if (f && !m.fits(value, f.type)) throw new Failure("Rule", `$state.${what.name} is outside its contract`);
-            page.state.set(what.name, value);
+            page.state.set(what.name, kept(value));
             page.bump(`s:${what.name}`);
             return;
           }
@@ -947,7 +964,7 @@ export class Core {
             if (!inst) throw new Failure("Ir", `no variable ${what.name} here`);
             const c = (inst.template.cells ?? []).find((c) => c.name === what.name);
             if (c && !m.fits(value, c.type)) throw new Failure("Rule", `${what.name} is outside its contract`);
-            inst.cells.set(what.name, value);
+            inst.cells.set(what.name, kept(value));
             page.bump(`c:${inst.id}:${what.name}`);
             return;
           }
@@ -1082,6 +1099,12 @@ export class Core {
       else this.outcome.failures.push({ code: failureCode(f), site });
     }
     this.redraw();
+  }
+
+  /** The widget meant: itself, or the first drawn at a path. A path isn't one widget's alone: what is in the
+   * slot of a call held as a value is drawn where the widget's own parts are. A host says which it means. */
+  private at(at: string | Drawn): Drawn | undefined {
+    return typeof at === "string" ? this.find(at) : at;
   }
 
   /** The widget drawn at a path now, if there is one. */
@@ -1496,7 +1519,8 @@ export class Core {
     const t = this.templates.get(name);
     if (!t) {
       // an extern widget held as a view value
-      return this.drawExtern({ name, site: "", props: {}, given: args as ReadonlyMap<string, V>, slots, events, writes: {}, levels }, env, path, key);
+      const held = args as Held;
+      return this.drawExtern({ name, site: "", props: {}, given: held.values, slots, events, writes: held.places, levels }, env, path, key);
     }
     key = this.claim(key);
     // a failure working out whether it can be reused is left to drawing it, so it fails there,
@@ -1631,8 +1655,10 @@ export class Core {
     const was = it.inputs;
     it.places.clear();
     it.inputs = new Map();
-    if (args instanceof Map) for (const [k, v] of args) it.inputs.set(k, v);
-    else for (const [k, e] of Object.entries(args)) {
+    if (args instanceof Held) {
+      for (const [k, v] of args.values) if (!(k in args.places)) it.inputs.set(k, v);
+      for (const k in args.places) it.places.set(k, { place: args.places[k], env });
+    } else for (const [k, e] of Object.entries(args)) {
       if ("place" in e) it.places.set(k, { place: (e as { place: ir.Place }).place, env });
       else it.inputs.set(k, this.evalIn(env, e));
     }
@@ -1658,7 +1684,7 @@ export class Core {
     }
     it.events.clear();
     for (const [e, h] of Object.entries(events)) it.events.set(e, { handler: h, env });
-    if (fresh) for (const c of (t.cells ?? [])) it.cells.set(c.name, c.default ? this.evalIn(own, c.default) : none());
+    if (fresh) for (const c of (t.cells ?? [])) it.cells.set(c.name, c.default ? kept(this.evalIn(own, c.default)) : none());
     this.back(path, (n) => t.cells?.find((c) => c.name === n)?.type, (n, v) => it.cells.set(n, v));
     this.checkRules(t.requires ?? [], own, path);
     return own;
@@ -1743,7 +1769,7 @@ export class Core {
   /** A view held in a value: a call made as one, or calls. */
   drawView(v: V, path: string, env: Env, key: string = path): Drawn[] {
     if (v.kind === "opt") return v.value ? this.drawView(v.value, path, env, key) : [];
-    if (v.kind === "list") return v.items.flatMap((i, k) => this.drawView(i.value, `${path}[${k}]`, env, `${key}[${i.id}]`));
+    if (v.kind === "list") return v.items.flatMap((i, k) => this.drawView(i.value, `${path}[${k}]`, env, `${key}[${this.machine.rowKey(v, k)}]`));
     if (v.kind === "content") {
       if ("parts" in v.of) return v.of.parts.flatMap((p, k) => this.drawView(p, join(path, `j${k}`), env, join(key, `j${k}`)));
       const c = v.of;
@@ -1752,7 +1778,7 @@ export class Core {
     if (v.kind !== "view") return [];
     const who = v.at ?? key;
     const made: Env = { owner: v.owner, bindings: [...v.captured], path, key: who };
-    return this.drawUse(v.widget, path, v.args as Map<string, V>, v.slots as Record<string, ir.Node[]>, v.events as Record<string, string>, made, [], who);
+    return this.drawUse(v.widget, path, Held.of(v), v.slots as Record<string, ir.Node[]>, v.events as Record<string, string>, made, [], who);
   }
 
   /** The live instance at a path, for the Markdown writer. */

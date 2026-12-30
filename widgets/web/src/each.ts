@@ -1,9 +1,9 @@
 // Core's widgets one by one, for what holds only the ones it draws, and the name each has here.
 
 export { bullets, code, divider, footnote, heading, item, math, paragraph, quote, table } from "./widgets/blocks.js";
-export { field, icon, image, label, overlay, press, slider } from "./widgets/controls.js";
+export { field, icon, image, label, meter, overlay, press, slider } from "./widgets/controls.js";
 export { canvas, circle, handle, layer, path, place, shade } from "./widgets/gfx.js";
-export { cell, flex, grid, sizing } from "./widgets/layout.js";
+export { card, cell, flex, frame, grid, sizing } from "./widgets/layout.js";
 export { plane, spot } from "./widgets/plane.js";
 export { bold, codeSpan, inlineImage, inlineMath, italic, lineBreak, link, noteMark, strike, words } from "./widgets/rich.js";
 
@@ -34,6 +34,7 @@ export const NAMES: Readonly<Record<string, string>> = {
   "core/icon": "icon",
   "core/press": "press",
   "core/field": "field",
+  "core/meter": "meter",
   "core/slider": "slider",
   "core/overlay": "overlay",
   "core/canvas": "canvas",
@@ -43,6 +44,8 @@ export const NAMES: Readonly<Record<string, string>> = {
   "core/place": "place",
   "core/handle": "handle",
   "core/shade": "shade",
+  "core/frame": "frame",
+  "core/card": "card",
   "core/flex": "flex",
   "core/grid": "grid",
   "core/cell": "cell",

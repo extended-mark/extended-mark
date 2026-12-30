@@ -1,0 +1,62 @@
+$state {
+    name: text = "Mia";
+    level: int 0..10 = 5;
+    names: list<text> = ["Ana", "Ben"];
+}
+
+//@about Its children, each in a group of its own.
+widget pile() {
+    slot children: list<view>;
+
+    view {
+        @frame {
+            for (c in children) {
+                @frame {
+                    @c;
+                }
+            }
+        }
+    }
+}
+
+widget named(mut value: text) {
+    view {
+        @field(value = value, label = "Named");
+    }
+
+    markdown {
+        Named: \{value}
+    }
+}
+
+widget kept(mut value: text) {
+    mut own: text = "";
+
+    view {
+        let held: view = @field(value = value, label = "Held");
+        @held;
+        @pile {
+            @field(value = own, label = "Own");
+        }
+    }
+
+    markdown {
+        Kept: \{value}, \{own}
+    }
+}
+@@@
+@pile {
+    @field(value = $state.name, label = "Name");
+    @slider(value = $state.level, label = "Level");
+    @named(value = $state.name);
+}
+
+@pile {
+    @mut for (n in $state.names) {
+        @if (mut one: text = n) {
+            @field(value = one, label = "One of them");
+        }
+    }
+}
+
+@kept(value = $state.name);

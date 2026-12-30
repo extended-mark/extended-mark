@@ -1,0 +1,26 @@
+record line {
+    count: int 0..9 = 0;
+    sold: int = 0;
+}
+
+$state {
+    l: line = line {};
+}
+
+frame row_of(l: line) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+            @label(value = "\{l.count} of \{l.count}", wrap = false);
+        }
+    }
+}
+@@@
+@row_of(l = $state.l);
+
+@frame {
+    @label(value = "\{$state.l.count}", wrap = false);
+}
+
+@frame {
+    @label(value = "\{$state.l.sold}", wrap = false);
+}

@@ -212,13 +212,26 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
     }
     let indicator = matches!(kind, "SWITCH" | "CHECK" | "RADIO");
     let framed = !indicator && kind != "PLAIN";
-    let pad = if framed { egui::vec2(10.0, 4.0) } else { egui::vec2(2.0, 2.0) };
+    let pad = kit::press_pad(kind);
+    let mut text_font = font;
+    if kind == "TAB" && selected {
+        text_font.bold = true;
+    }
     // a row centred across takes all the height it is offered, so a press with a text gets its
     // own: its line (or its indicator) and its padding, wherever it is drawn
     let fitted = !content;
+    let mut aside = 0.0;
     if fitted {
-        let line = ui.ctx().fonts_mut(|f| f.row_height(&kit::font_id(&font))).max(if indicator { 18.0 } else { 0.0 });
         let room = ui.available_rect_before_wrap();
+        // a text longer than the press may be wide goes on another line
+        let mark = if !indicator { 0.0 } else { ui.spacing().item_spacing.x + if kind == "SWITCH" { 32.0 } else { 18.0 } };
+        let wrap = if kit::room(ui).is_finite() { (room.width() - mark - 2.0 * pad.x).max(1.0) } else { f32::INFINITY };
+        let text = ui.ctx().fonts_mut(|f| f.layout(label.clone(), kit::font_id(&text_font), ink, wrap)).size();
+        // as wide as what holds it, its text stands in the middle
+        if framed {
+            aside = kit::filled(ui).map_or(0.0, |w| ((w - text.x - 2.0 * pad.x) / 2.0).max(0.0));
+        }
+        let line = text.y.max(if indicator { 18.0 } else { 0.0 });
         b = b.max_rect(Rect::from_min_size(room.min, egui::vec2(room.width(), line + 2.0 * pad.y)));
     }
     let r = ctx.root(ui, b, |ui, ctx| {
@@ -234,7 +247,10 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
         });
         let v = ui.style().interact_selectable(&resp, selected && framed);
         let bg = kit::behind(ui);
-        ui.add_space(pad.x);
+        if kit::room(ui).is_finite() {
+            ui.set_max_width(ui.max_rect().width() - pad.x);
+        }
+        ui.add_space(pad.x + aside);
         let text_color = if disabled {
             ui.visuals().widgets.noninteractive.fg_stroke.color
         } else if framed && tone.is_some() {
@@ -286,14 +302,10 @@ pub fn press(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
             a11y::edit(ui, hidden, |n| n.set_hidden());
             ctx.part(ui, hidden, "label");
         } else {
-            let mut f = font;
-            if kind == "TAB" && selected {
-                f.bold = true;
-            }
-            let l = kit::leaf(ui, ctx.sub_id("label"), kit::plain(&label, kit::font_id(&f), text_color), &label, Lay { wrap: false, ..Lay::default() });
+            let l = kit::leaf(ui, ctx.sub_id("label"), kit::plain(&label, kit::font_id(&text_font), text_color), &label, Lay::default());
             ctx.part(ui, l.response.id, "label");
         }
-        ui.add_space(pad.x);
+        ui.add_space(pad.x + aside);
         // a fitted press's area holds its padding already
         let rect = if fitted { ui.min_rect() } else { ui.min_rect().expand2(egui::vec2(0.0, pad.y)) };
         if framed {
@@ -435,6 +447,28 @@ pub fn snap(x: Num, e: &Ends) -> Num {
         return e.low.add(last.mul(e.step).unwrap_or_else(|_| Num::zero())).unwrap_or(e.low);
     }
     v
+}
+
+/// How much of something there is, as a bar.
+pub fn meter(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
+    let most = p.num("max").unwrap_or(100.0).max(0.0);
+    let value = p.num("value").unwrap_or(0.0).clamp(0.0, most);
+    let label = p.text("label");
+    let tone = ctx.color(p.get("tone")).unwrap_or_else(|| ctx.core_color("ACCENT"));
+    let line = ctx.core_color("LINE");
+    ctx.root(ui, UiBuilder::new().layout(Layout::top_down(Align::Min)).accessibility_role(egui::accesskit::Role::Meter).accessibility_label(label), |ui, _| {
+        a11y::edit(ui, ui.unique_id(), |n| {
+            n.set_min_numeric_value(0.0);
+            n.set_max_numeric_value(most);
+            n.set_numeric_value(value);
+        });
+        let room = kit::room(ui);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(if room.is_finite() { room } else { 160.0 }, 8.0), Sense::hover());
+        ui.painter().rect_filled(rect, 4.0, line);
+        if most > 0.0 && value > 0.0 {
+            ui.painter().rect_filled(Rect::from_min_size(rect.min, egui::vec2(rect.width() * (value / most) as f32, rect.height())), 4.0, tone);
+        }
+    });
 }
 
 /// A number picked by dragging, or with the arrow keys by its step, Home and End to its ends.

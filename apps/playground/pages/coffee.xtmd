@@ -44,9 +44,9 @@ fn clock(at: number): text {
 }
 
 //@about A number and what it counts.
-widget figure(value: text, what: text) {
+frame figure(value: text, what: text) {
     view {
-        @column(gap = space.XS) {
+        @frame {
             @label(value = value, size = text_size.LARGE, weight = weight.BOLD);
             @label(value = what, size = text_size.SMALL, tone = color.MUTED);
         }
@@ -60,8 +60,8 @@ widget figure(value: text, what: text) {
 //@about How much coffee and water, from how many cups and how strong.
 widget recipe() {
     view {
-        @column(gap = space.L, pad = space.L, stroke = color.LINE, radius = radius.CARD) {
-            @row(gap = space.XL) {
+        @card {
+            @frame(direction = direction.ACROSS) {
                 @figure(value = "\{dose()} g", what = "coffee, ground like coarse sand");
                 @figure(value = "\{water()} ml", what = "water, just off the boil");
             }
@@ -83,8 +83,8 @@ widget recipe() {
 //@about The four pours, the one under way marked, with a time to move through.
 widget brew() {
     view {
-        @column(gap = space.L, pad = space.L, stroke = color.LINE, radius = radius.CARD) {
-            @row(justify = justify.BETWEEN, align = align.CENTER) {
+        @card {
+            @frame(direction = direction.ACROSS, room = room.BETWEEN, align = align.CENTER) {
                 @label(value = clock($state.at), size = text_size.LARGE, weight = weight.BOLD, font = font.MONO);
                 @label(value = "\{poured($state.at)} of \{water()} ml poured", tone = color.MUTED);
             }
@@ -92,13 +92,11 @@ widget brew() {
             @slider(value = $state.at, label = "Time, in seconds");
             for (p in pours()) {
                 let now: bool = p.start <= $state.at;
-                @row(gap = space.M, align = align.CENTER, wrap = false) {
+                @frame(direction = direction.ACROSS, narrow = narrow.KEEP, room = room.TO(2), align = align.CENTER) {
                     @icon(name = now ? glyph.CHECK : glyph.DOT, tone = now ? color.OK : color.MUTED, label = now ? "Begun" : "To come");
-                    @grow {
-                        @column(gap = space.XS) {
-                            @label(value = "\{clock(p.start)}  \{p.name}, \{(water() * p.share).round()} ml", weight = now ? weight.BOLD : weight.REGULAR);
-                            @label(value = p.note, size = text_size.SMALL, tone = color.MUTED);
-                        }
+                    @frame {
+                        @label(value = "\{clock(p.start)}  \{p.name}, \{(water() * p.share).round()} ml", weight = now ? weight.BOLD : weight.REGULAR);
+                        @label(value = p.note, size = text_size.SMALL, tone = color.MUTED);
                     }
                 }
             }

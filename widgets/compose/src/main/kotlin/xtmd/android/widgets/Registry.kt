@@ -21,9 +21,12 @@ val registry: Map<String, Widget> = mapOf(
     "core/icon" to Widget { p, c -> XtmdIcon(p, c) },
     "core/press" to Widget { p, c -> XtmdPress(p, c) },       // a Material 3 button, chip, tab, checkbox, switch or radio
     "core/field" to Widget { p, c -> XtmdField(p, c) },
+    "core/meter" to Widget { p, c -> XtmdMeter(p, c) },
     "core/slider" to Widget { p, c -> XtmdSlider(p, c) },     // writes go through ctx.write("value", …)
     "core/overlay" to Widget { p, c -> XtmdOverlay(p, c) },
     // layout
+    "core/frame" to Widget { p, c -> XtmdFrame(p, c) },
+    "core/card" to Widget { p, c -> XtmdCard(p, c) },
     "core/flex" to Widget { p, c -> XtmdFlex(p, c) },
     "core/grid" to Widget { p, c -> XtmdGrid(p, c) },
     "core/cell" to Widget { p, c -> XtmdCell(p, c) },

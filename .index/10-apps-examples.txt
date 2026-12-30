@@ -1,11 +1,22 @@
 APPS AND EXAMPLES
 
-apps/playground      edit a page, see it drawn; compiles in the browser
+apps/playground      the site, in Material UI: Home, the editor, and a page live, built ahead and in an app
   server.mjs           files and examples, reports from the browser
-  src/app.ts           the page; compiler.worker.ts (xtmd.wasm), editor.ts (Monaco), language.ts,
-                       failures.ts, values.ts ($state shown), highlight.ts, themes.ts, host.ts
-  pages/, src/shell.mjs, pages.css, built.ts, embedded.ts (React), live.ts    /built, /embedded, /live
-  examples/            its pages; build.mjs; test/ (server, real Chromium)
+  build.mjs            a script a page (src/pages/); /, /built, /demos, /download, /docs whole in HTML
+  docs.mjs             the docs as pages: which, in what order, and where their links lead
+  releases.mjs         the releases, from notes/, for /download
+  pages.mjs            the site as plain files in a folder, for GitHub Pages
+  src/site/            the pages: shell.tsx, theme.ts, home, playground (state.tsx), live, built, embedded;
+                       demos (the examples, working), downloads, docs (docs/, built ahead, their menu);
+                       Home's sections: agent (an answer as it is written), unbroken (layout errors), ways,
+                       answers (an agent's 60, src/recorded/); boxes.tsx (the one card, the one code box);
+                       steps/ (what its steps show); code.tsx (a file, a terminal), motion.tsx; libraries.tsx:
+                       who may draw a document, widgets/mui or shadcn/ui (shadcn/), here and in the playground
+  src/                 compiler.worker.ts (xtmd.wasm), compiler.ts, editor.ts (Monaco), language.ts,
+                       failures.ts, values.ts ($state shown), highlight.ts, themes.ts, host.ts, report.ts
+  dev.mjs              the site built again at each change, open pages reloading
+  pages/, examples/    the site's documents (broken/: ones that don't compile), the editor's
+  test/                server, real Chromium; test/pages: the documents the editor's tests type into
 
 apps/example-host    a host written from the spec alone: draw.mjs, server.mjs, client.mjs
                      test/page.tree.json is a tree to compare with
@@ -14,7 +25,13 @@ examples/pages       shop.xtmd, used by the three below
 examples/web-plain, examples/web-react, examples/web-next    the same page in three hosts
 examples/test        the three driven through the same steps
 examples/graphs      a pack: graphs drawn on a plane
+examples/blocks      pages made of core's blocks, no spacing said; GUIDE.md is what `xtmd guide` prints,
+                       PROMPT.md an agent's role before it; each/: a page for each, `xtmd show`'s
+  pages/               five pages of them, and frames.xtmd, core's own frames;
+                       renderers/dom/test/blocks.test.mjs holds their layout
+  host/                shows each at any width beside its source; Dockerfile for a preview
 examples/pack-migration    a pack's version 2 and the document it moves
 
 brand/               logo and icons; render.mjs makes the files from the SVGs
 devbench/takes/      scripts of recorded demos
+devbench/lathe/      build recipes: blocks.yaml builds the npm packages and tests the blocks

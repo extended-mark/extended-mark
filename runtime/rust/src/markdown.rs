@@ -253,7 +253,7 @@ impl Writer<'_> {
             Value::View(view) => {
                 let who = view.at.as_deref().unwrap_or(key);
                 let made = Env { owner: view.owner, bindings: view.captured.clone(), path: path.to_string(), key: Some(who.to_string()), keep: None };
-                self.widget(m, &view.widget, path, view.args.clone(), Args::Values(&view.args), &view.slots, &made, who, &view.events)
+                self.widget(m, &view.widget, path, view.args.clone(), Args::Held(&view.args, &view.exprs), &view.slots, &made, who, &view.events)
             }
             _ => Ok(Vec::new()),
         }

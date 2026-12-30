@@ -93,4 +93,21 @@ class XtmdLiveDocTest {
         done("the page") { doc.page != null }
         assertEquals("Twice: 8\n", doc.markdown())
     }
+
+    @Test
+    fun aTextThatIsArrivingIsDrawnToItsLastWord() = runAndroidComposeUiTest<ComponentActivity> {
+        val errors = mutableListOf<DocError>()
+        var source by mutableStateOf("Two trips are **pla")
+        var streaming by mutableStateOf(true)
+        val doc = XtmdDocState()
+        setContent { XtmdLiveDoc(source = source, streaming = streaming, docState = doc, onError = { errors += it }) }
+        done("the first words") { doc.page != null && doc.markdown() == "Two trips are **pla**\n" }
+        source = "Two trips are **planned**.\n\n@card {\n    @label(value = \"Oslo\");\n    @lab"
+        done("the card so far") { "Oslo" in doc.markdown() }
+        assertEquals(emptyList<DocError>(), errors)
+        // it ended there: a page that was cut off, and the last one stays
+        streaming = false
+        done("the error") { errors.isNotEmpty() }
+        assertTrue("Oslo" in doc.markdown())
+    }
 }

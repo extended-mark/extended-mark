@@ -58,6 +58,8 @@ const SENTENCES: Record<string, string[]> = {
 };
 
 class Generator {
+  /** How many lists the page has written out so far. */
+  private lists = 0;
   private readonly decls = new Map<string, ir.Decl>();
   private readonly templates = new Map<string, ir.Template>();
   private readonly fns = new Map<string, ir.FnDecl>();
@@ -452,7 +454,7 @@ class Generator {
       const dot = e.token.lastIndexOf(".");
       return this.constant(`${this.k("kase")}(${str(e.token.slice(0, dot))},${str(e.token.slice(dot + 1))})`);
     }
-    if ("list" in e) return `m.makeList([${e.list.map((x) => this.x(x, at)).join(",")}])`;
+    if ("list" in e) return `m.listed(${this.lists++},[${e.list.map((x) => this.x(x, at)).join(",")}])`;
     if ("record" in e) {
       this.types.add(e.record.type);
       return `m.makeRecord(${str(e.record.type)},${this.entries(e.record.fields, at)},false)`;
@@ -481,7 +483,9 @@ class Generator {
     if ("view" in e) {
       const v = e.view;
       const of = this.templates.has(v.widget) ? this.tpl(v.widget) : this.widget(v.widget);
-      const n = this.constantLater(`{of:${of},${this.slots(v.slots, at)}${this.events(v.events, at)}}`, "v");
+      const places = Object.entries(v.args ?? {}).flatMap(([k, x]) => ("place" in x ? [[k, x.place] as [string, ir.Place]] : []));
+      const wr = places.length ? `wr:${this.writes(places, v.widget, at)},` : "";
+      const n = this.constantLater(`{of:${of},${wr}${this.slots(v.slots, at)}${this.events(v.events, at)}}`, "v");
       return `m.view(${n},${this.entries(v.args, at)},${this.around(at)},o)`;
     }
     if ("get" in e) return this.get(e.get, at);
@@ -685,14 +689,19 @@ class Generator {
     return opt("ev", Object.entries(of ?? {}).map(([k, h]) => `${str(k)}:${this.handler(h, at)}`));
   }
 
+  /** Where a widget's `mut` inputs write: the place, and what a value of it has to fit. */
+  private writes(places: readonly (readonly [string, ir.Place])[], widget: string, at: At): string {
+    const decl = this.widgets.get(widget);
+    return `[${places.map(([k, place]) => `[${str(k)},(m,b,o)=>${this.place(place, at)},${this.contract(this.placeType(place, at) ?? decl?.inputs?.find((f) => f.name === k)?.type)}]`).join(",")}]`;
+  }
+
   private part(n: ir.Node, at: At): string {
     if ("declare" in n) return `{d:${this.k("local")},s:${str(`let ${n.declare.let.name}`)},x:${this.fnAt(n.declare.let.value, at)}}`;
     if ("extern" in n) {
       const x = n.extern;
       const p = Object.entries(x.props ?? {}).map(([k, e]) => `[${str(k)},${this.fnAt(e, at)}]`);
-      const decl = this.widgets.get(x.name);
-      const wr = Object.entries(x.writes ?? {}).map(([k, place]) => `[${str(k)},(m,b,o)=>${this.place(place, at)},${this.contract(this.placeType(place, at) ?? decl?.inputs?.find((f) => f.name === k)?.type)}]`);
-      return `{d:${this.k("extern")},s:${str(x.site)},w:${this.widget(x.name)},${opt("p", p, "[", "]")}${opt("wr", wr, "[", "]")}${this.slots(x.slots, at)}${this.events(x.events, at)}}`;
+      const wr = Object.entries(x.writes ?? {});
+      return `{d:${this.k("extern")},s:${str(x.site)},w:${this.widget(x.name)},${opt("p", p, "[", "]")}${wr.length ? `wr:${this.writes(wr, x.name, at)},` : ""}${this.slots(x.slots, at)}${this.events(x.events, at)}}`;
     }
     if ("use" in n) {
       const u = n.use;

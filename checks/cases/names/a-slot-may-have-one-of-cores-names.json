@@ -1,0 +1,8 @@
+{
+  "id": "names.a-slot-may-have-one-of-cores-names",
+  "about": "core's names give way to a slot's, a fn's and a let's, as to anything a file names",
+  "source": "a-slot-may-have-one-of-cores-names.xtmdpack",
+  "expect": {
+    "diagnostics": []
+  }
+}

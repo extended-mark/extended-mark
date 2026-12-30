@@ -1,0 +1,10 @@
+@@@
+@frame(direction = direction.ACROSS, room = room.TO(3)) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, room = room.TO(2)) {
+    @label(value = "One");
+    @label(value = "Two");
+}

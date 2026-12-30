@@ -56,3 +56,13 @@ function ordered(all) {
   for (const p of all) place(p);
   return order;
 }
+
+/**
+ * What a package is built and tested with here: the compiler of this repository, once it is built. npm brings the
+ * platform's released binary, and until VERSION is raised that is an older compiler under the same version.
+ * extended-mark's own tests look for the binary themselves.
+ */
+export function compilerOf(name, exists = existsSync) {
+  const own = join(repo, "compiler/target/release", process.platform === "win32" ? "xtmd.exe" : "xtmd");
+  return name === "extended-mark" || process.env.XTMD_BINARY || !exists(own) ? {} : { XTMD_BINARY: own };
+}

@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { packages } from "../packages.mjs";
 import { migrationFindings, migrationTree, npmFindings, releaseBefore, tokenFindings } from "../preflight.mjs";
 
 const names = ["@extended-mark/runtime", "extended-mark", "@extended-mark/react"];
@@ -32,6 +33,15 @@ test("a version npm has already is passed over, with a note", () => {
   const f = npmFindings(["extended-mark"], { "extended-mark": { status: 200, versions: { "0.3.1": {} } } }, { version: "0.3.1", trusted: false });
   assert.deepEqual(f.errors, []);
   assert.deepEqual(f.notes, ["extended-mark@0.3.1 is on npm already: passed over"]);
+});
+
+test("our site's own packages are built and never published: the playground, and its Material UI adapter", () => {
+  const names = (published) => packages({ published }).map((p) => p.pkg.name);
+  assert.ok(names(false).includes("@extended-mark/mui"));
+  assert.ok(!names(true).includes("@extended-mark/mui"));
+  assert.ok(!names(true).some((n) => n.includes("playground")));
+  // what is published needs nothing that isn't
+  for (const { pkg } of packages()) assert.ok(!Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }).includes("@extended-mark/mui"), pkg.name);
 });
 
 test("a token limited to the @extended-mark scope may not write extended-mark", () => {
@@ -86,7 +96,7 @@ test("a release whose front end is an older release's, or whose readers read ano
   assert.match(migrationFindings("0.4.0", tags, { ...whole, copied: null }).errors[0], /^compiler\/xtmd\/previous\/ holds no front end, not v0\.3\.2's/);
 });
 
-test("this repository can ship its VERSION: 0.4.0 moves 0.3.2's trees", () => {
-  const f = migrationFindings("0.4.0", tags, migrationTree());
+test("this repository can ship its VERSION: 0.4.1 moves 0.4.0's trees", () => {
+  const f = migrationFindings("0.4.1", [...tags, "v0.4.0"], migrationTree());
   assert.deepEqual(f.errors, []);
 });

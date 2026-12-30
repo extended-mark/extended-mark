@@ -58,6 +58,11 @@ fn d128_cx() -> Context<Wide> {
     c
 }
 
+/// Results from here up are worked out in `Wide`. libdecnumber's own decimal128 sums round a number past 10^6111
+/// from a buffer whose scope has ended (decFinalize, in decCommon.c): right as gcc builds it, and wrong digits, or
+/// a crash, as clang does. The bound is well below that, for an exponent says nothing of the digits above it.
+const LARGE: i32 = 6000;
+
 fn wide(n: Num) -> Wide {
     Wide::from(n.0)
 }
@@ -114,6 +119,9 @@ impl Num {
                 return None;
             }
         }
+        if whole.trim_start_matches('0').len() as i32 >= LARGE {
+            return Num::from_wide(&d128_cx().parse(t.as_str()).ok()?).ok();
+        }
         let mut c = cx();
         let d = c.parse(t.as_str()).ok()?;
         Num::checked(d).ok()
@@ -123,21 +131,45 @@ impl Num {
         self.0
     }
 
+    fn is_large(self) -> bool {
+        self.0.exponent() >= LARGE
+    }
+
+    /// A result too large for `cx()`, rounded once to decimal128.
+    fn largely(self, o: Num, work: impl FnOnce(&mut Context<Wide>, &mut Wide, &Wide)) -> NumResult {
+        let mut c = d128_cx();
+        let mut w = wide(self);
+        work(&mut c, &mut w, &wide(o));
+        Num::from_wide(&w)
+    }
+
     pub fn add(self, o: Num) -> NumResult {
+        if self.is_large() || o.is_large() {
+            return self.largely(o, |c, a, b| c.add(a, b));
+        }
         Num::checked(cx().add(self.0, o.0))
     }
 
     pub fn sub(self, o: Num) -> NumResult {
+        if self.is_large() || o.is_large() {
+            return self.largely(o, |c, a, b| c.sub(a, b));
+        }
         Num::checked(cx().sub(self.0, o.0))
     }
 
     pub fn mul(self, o: Num) -> NumResult {
+        if self.0.exponent() + o.0.exponent() >= LARGE {
+            return self.largely(o, |c, a, b| c.mul(a, b));
+        }
         Num::checked(cx().mul(self.0, o.0))
     }
 
     pub fn div(self, o: Num) -> NumResult {
         if o.is_zero() {
             return Err(NumError::DivisionByZero);
+        }
+        if self.0.exponent() - o.0.exponent() >= LARGE {
+            return self.largely(o, |c, a, b| c.div(a, b));
         }
         Num::checked(cx().div(self.0, o.0))
     }
@@ -146,6 +178,9 @@ impl Num {
     pub fn rem(self, o: Num) -> NumResult {
         if o.is_zero() {
             return Err(NumError::DivisionByZero);
+        }
+        if self.is_large() {
+            return self.largely(o, |c, a, b| c.rem(a, b));
         }
         Num::checked(cx().rem(self.0, o.0))
     }
@@ -167,7 +202,7 @@ impl Num {
     }
 
     pub fn is_int(&self) -> bool {
-        self.0.is_integer() || cx().reduce(self.0).exponent() >= 0
+        self.0.is_integer() || self.shortest().1 >= 0
     }
 
     /// -1, 0 or 1.
@@ -205,10 +240,10 @@ impl Num {
         if !self.is_int() {
             return None;
         }
-        let r = cx().reduce(self.0);
-        if r.exponent() > 18 {
+        if self.shortest().1 > 18 {
             return None;
         }
+        let r = cx().reduce(self.0);
         let mut c = cx();
         let mut q = r;
         c.rescale(&mut q, 0);
@@ -216,16 +251,23 @@ impl Num {
         i64::try_from(v).ok()
     }
 
+    /// Its digits with no zeros around them, and the power of ten the last stands for: not `reduce`, which goes the
+    /// way of a sum (`LARGE`).
+    fn shortest(&self) -> (String, i32) {
+        let all = self.0.coefficient_digits();
+        let end = all.iter().rposition(|d| *d != 0).map_or(0, |k| k + 1);
+        let digits = all[..end].iter().skip_while(|d| **d == 0).map(|d| (b'0' + d) as char).collect();
+        (digits, if end == 0 { 0 } else { self.0.exponent() + (all.len() - end) as i32 })
+    }
+
     /// Its shortest exact form: no exponent and no trailing zeros. `42`, `3.5`, `0.3`, `-7`.
     pub fn show(&self) -> String {
         if self.is_zero() {
             return "0".into();
         }
-        let r = cx().reduce(self.0);
-        let digits: String = r.coefficient_digits().iter().skip_while(|d| **d == 0).map(|d| (b'0' + d) as char).collect();
-        let exp = r.exponent();
+        let (digits, exp) = self.shortest();
         let mut out = String::new();
-        if r.is_negative() {
+        if self.is_negative() {
             out.push('-');
         }
         if exp >= 0 {
@@ -703,6 +745,30 @@ mod tests {
         let squared = x.pow(Num::int(2)).unwrap().unwrap();
         assert_eq!(squared, x.mul(x).unwrap());
         assert_eq!(squared.show(), "10000000000000001000000000000000020");
+    }
+
+    /// Past 10^6111 decimal128 has to write a number with zeros after its digits, which is where libdecnumber's own
+    /// sums went wrong in the released binaries (`LARGE`). `cargo zigbuild` is what builds those.
+    #[test]
+    fn the_largest_numbers_are_exact() {
+        let e = |digits: &str, zeros: usize| n(&format!("{}{}", digits, "0".repeat(zeros)));
+        assert_eq!(e("9", 6143).sub(e("6", 6141)).unwrap(), e("894", 6141));
+        assert_eq!(e("9", 6143).sub(e("6", 6141)).unwrap().show(), format!("894{}", "0".repeat(6141)));
+        assert_eq!(e("8", 6144).sub(e("9", 6144)).unwrap(), e("1", 6144).neg());
+        assert_eq!(e("7", 6140).sub(e("6", 6104)).unwrap(), e("7", 6140));
+        assert_eq!(e("5", 6144).add(e("4", 6144)).unwrap(), e("9", 6144));
+        assert_eq!(e("3", 3000).mul(e("2", 3130)).unwrap(), e("6", 6130));
+        assert_eq!(e("6", 6130).div(e("2", 0)).unwrap(), e("3", 6130));
+        assert_eq!(e("6", 6100).div(n("0.0000000000000000000000000000002")).unwrap(), e("3", 6131));
+        assert_eq!(e("7", 6130).rem(e("4", 6130)).unwrap(), e("3", 6130));
+        assert_eq!(e("5", 6144).add(e("5", 6144)).unwrap_err(), NumError::TooLarge);
+        assert_eq!(e("1", 6000).mul(e("1", 200)).unwrap_err(), NumError::TooLarge);
+        assert!(Num::parse(&"9".repeat(6146)).is_none());
+        assert!(e("1", 6144).is_int());
+        assert!(e("1", 6144).to_i64().is_none());
+        // what the bound itself does not change
+        assert_eq!(e("1", 5999).add(e("1", 5999)).unwrap(), e("2", 5999));
+        assert_eq!(e("1", 6000).sub(n("1")).unwrap(), e("1", 6000));
     }
 
     #[test]

@@ -2,7 +2,7 @@ package t;
 
 widget w() {
     view {
-        @column {
+        @frame {
             mut for (i: number = 0; i < 3; i = i + 1) {
                 @label(value = "x");
             }

@@ -79,3 +79,48 @@ test("a compiler that can't be loaded is told as a load error", async () => {
   assert.equal(errors[0].kind, "load");
   assert.equal(live.ir, undefined);
 });
+
+test("a text that is arriving: the page follows it to its last word, and the end says whether it was whole", async () => {
+  const c = await compiler();
+  const errors = [];
+  const live = new Live(() => {});
+  const give = (source, streaming) => live.update({ source, compiler: c, streaming }, (e) => errors.push(e));
+  const html = () => toHtml(new Doc({ ir: live.ir }).render());
+  give("$state {\n    n: in", true);
+  assert.equal(live.ir, undefined);
+  assert.deepEqual(errors, [], "only definitions have come");
+  const text = counter("Count");
+  give(text.slice(0, text.indexOf("# Count") + 5), true);
+  assert.ok(html().includes("Cou"));
+  give(text.slice(0, text.indexOf("$state.n + 1")), true);
+  assert.ok(html().includes("Count: 0") && !html().includes("Add one"));
+  assert.deepEqual(errors, []);
+  // it ended there: it was cut off, and the last page stays
+  give(text.slice(0, text.indexOf("$state.n + 1")), false);
+  assert.equal(errors.length, 1);
+  assert.ok(html().includes("Count: 0"));
+  give(text, false);
+  assert.ok(html().includes("Add one"));
+  // a mistake in what is finished is one while it arrives too
+  give("@lable(value = 1);\n\nAnd th", true);
+  assert.equal(errors.length, 2);
+});
+
+test("a text that arrives faster than it compiles shows on its way, and its last word at its end", async () => {
+  const c = await compiler();
+  const waiting = [];
+  const slow = { build: (path, text, packs, options) => new Promise((done) => waiting.push(() => done(c.build(path, text, packs, options)))) };
+  const live = new Live(() => {});
+  const words = ["One ", "One two ", "One two three ", "One two three four "];
+  for (const source of words) live.update({ source, compiler: slow, streaming: true });
+  // one at a time: those that came meanwhile wait, and only the newest of them is compiled
+  assert.equal(waiting.length, 1);
+  waiting.shift()();
+  await tick();
+  assert.ok(toHtml(new Doc({ ir: live.ir }).render()).includes("One"));
+  assert.equal(waiting.length, 1);
+  waiting.shift()();
+  await tick();
+  assert.ok(toHtml(new Doc({ ir: live.ir }).render()).includes("three four"));
+  assert.equal(waiting.length, 0);
+});

@@ -78,3 +78,17 @@ fn packs_are_given_as_text_and_the_compiler_is_the_apps() {
     assert_eq!(doc.doc().unwrap().markdown(), "Twice: 8\n");
     assert!(std::rc::Rc::ptr_eq(&compiler(), &compiler()));
 }
+
+#[test]
+fn a_text_that_is_arriving_is_drawn_to_its_last_word() {
+    let mut doc = XtmdLiveDoc::with(compiler(), "page.xtmd", vec![], "", DocOptions::default());
+    doc.set_streaming(true);
+    assert_eq!(doc.set_text("$state {\n    n: in"), Followed::Waiting);
+    assert_eq!(doc.set_text("Two trips are **pla"), Followed::Compiled);
+    assert_eq!(doc.set_text("Two trips are **planned**.\n\n@card {\n    @label(value = \"Oslo\");\n    @lab"), Followed::Compiled);
+    assert!(doc.why().is_none());
+    // it ended there: a page that was cut off, and the last one stays
+    doc.set_streaming(false);
+    assert_eq!(doc.set_text("Two trips are **planned**.\n\n@card {\n    @label(value = \"Oslo\");\n    @lab"), Followed::Broken);
+    assert!(doc.doc().is_some());
+}

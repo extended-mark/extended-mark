@@ -4,12 +4,14 @@
 // onto a live tree through whatever makes its elements.
 
 export { widgets } from "./widgets/index.js";
+export { LEAST, need, widest } from "./least.js";
 export { children, drawn, type Drawing, type ViewContext, type ViewWidget } from "./draw.js";
 export { h, s, attr, cls, css, prop, on, slotsOf, textOf, type Child, type Component, type Hook, type VNode, type WidgetProps } from "./vnode.js";
 export { toHtml, toJson, escapeHtml, walk } from "./html.js";
 export { Patcher, type Host, type Reads } from "./patch.js";
 export { domHost, domReads, focusOf } from "./dom.js";
 export { act, type Action } from "./act.js";
+export { endsOf, snap } from "./widgets/controls.js";
 export { Tokens, tokenVar, type Theme, type TokenSource } from "./tokens.js";
 export { layoutPlanes, measured, type Measure } from "./planes.js";
 export { Held, type HeldPage, type HeldProps } from "./held.js";

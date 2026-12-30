@@ -1,10 +1,14 @@
 // The Extended Mark playground's server: the UI and the examples. The page compiles in the browser, with
 // xtmd.wasm in a worker, so there is no compiler here.
 //
-//   GET  /                 the playground (index.html, and dist/: app.js, app.css, the workers, xtmd.wasm)
-//   GET  /built            a page the web engine built ahead (dist/built.html, dist/built/)
+//   GET  /                 the home page, and each page's files in dist/: scripts, fonts, the workers, xtmd.wasm
+//   GET  /playground       the editor (dist/playground.html); /?example=x, where it was, goes there
+//   GET  /built            a page built ahead (dist/built.html)
 //   GET  /embedded         a page in a React app (dist/embedded.html)
 //   GET  /live             a page compiled as its text changes (dist/live.html)
+//   GET  /download         what there is to download, and every release with its notes (dist/download.html)
+//   GET  /demos            the demos, and the examples working (dist/demos.html)
+//   GET  /docs, /docs/<x>  the docs, built ahead from docs/ (dist/docs/)
 //   GET  /api/examples     the example pages, and the packs a page may import with their files' text
 //   POST /api/report       {kind, message, bytes?, agent?}: a failure in the browser (the compiler
 //                          couldn't load, or stopped on a page), logged and told to the team
@@ -37,10 +41,8 @@ const SERVICE = "xtmd-playground";
 /** The packs a page may import, by the name it imports them by. */
 export const PACKS = { graphs: join(repo, "examples/graphs") };
 
-/** The page itself; everything else the UI loads is a file in dist/ (build.mjs). */
-const PAGES = { "/": "index.html", "/index.html": "index.html" };
-/** The pages beside it, which build.mjs writes. */
-const BUILT = { "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html" };
+/** The pages, each a file in dist/ (build.mjs), as everything they load is. */
+const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/demos": "demos.html", "/download": "download.html", "/docs": "docs/index.html", "/docs/": "docs/index.html" };
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -53,10 +55,11 @@ const TYPES = {
   ".wasm": "application/wasm",
 };
 
-/** A file in dist/ is named by one path segment, or by one in built/assets/, where the engine's are: nothing outside
- * them is reachable. */
-const DIST_NAME = /^\/((?:built\/assets\/)?[A-Za-z0-9][A-Za-z0-9._-]*)$/;
-/** esbuild's `[name]-[hash]` assets (the font) never change under their name. */
+/** A file in dist/ is named by one path segment: nothing outside it is reachable. */
+const DIST_NAME = /^\/([A-Za-z0-9][A-Za-z0-9._-]*)$/;
+/** A doc's page: /docs/<name>. */
+const DOC = /^\/(docs\/[a-z][a-z-]*)$/;
+/** esbuild's `[name]-[hash]` files (the fonts, what the pages share) never change under their name. */
 const HASHED = /-[A-Z0-9]{8}\.[a-z0-9]+$/;
 
 // ---- logging and alerts
@@ -185,7 +188,7 @@ async function send(req, res, status, body, headers = {}) {
 
 /**
  * The UI's files, read once and kept with their gzip and an ETag, until the file changes on disk:
- * app.js is a few MB with Monaco in it, too much to read and compress for every request.
+ * playground.js is a few MB with Monaco in it, too much to read and compress for every request.
  */
 function fileCache() {
   const cache = new Map();
@@ -244,9 +247,15 @@ async function listExamples(dir) {
   );
 }
 
+/** What GET /api/examples answers. */
+export async function examplesAndPacks(dir = join(here, "examples")) {
+  const files = Object.fromEntries(await Promise.all(Object.entries(PACKS).map(async ([name, at]) => [name, await packFiles(name, at)])));
+  return { examples: await listExamples(dir), packs: Object.keys(PACKS), packFiles: files };
+}
+
 /** Makes the bundle when it isn't there: dev convenience; `npm run build` makes it ahead of time. */
 async function ensureBundle(log, distDir) {
-  if (existsSync(join(distDir, "app.js"))) return;
+  if (existsSync(join(distDir, "playground.js"))) return;
   log.info("bundle missing: building it with esbuild");
   try {
     const { buildBundle } = await import("./build.mjs");
@@ -315,27 +324,29 @@ export async function startServer(options = {}) {
       }
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "only GET here");
       if (path === "/healthz") {
-        const missing = ["app.js", "compiler.worker.js", "xtmd.wasm"].filter((f) => !existsSync(join(distDir, f)));
+        const missing = ["home.html", "playground.js", "compiler.worker.js", "xtmd.wasm"].filter((f) => !existsSync(join(distDir, f)));
         const ok = !missing.length;
         await send(req, res, ok ? 200 : 503, ok ? { ok: true, service: SERVICE } : { ok: false, service: SERVICE, error: `dist/ has no ${missing.join(", ")}: run npm run build` });
         return;
       }
       if (path === "/api/examples") {
-        const examples = await listExamples(examplesDir);
-        const files = Object.fromEntries(await Promise.all(Object.entries(PACKS).map(async ([name, dir]) => [name, await packFiles(name, dir)])));
-        await send(req, res, 200, { examples, packs: Object.keys(PACKS), packFiles: files });
+        await send(req, res, 200, await examplesAndPacks(examplesDir));
         return;
       }
-      const page = PAGES[path];
-      const name = page ? undefined : (BUILT[path] ?? DIST_NAME.exec(path)?.[1]);
-      if (page || name) {
-        const file = page ? join(here, page) : join(distDir, name);
-        const found = await files.get(file);
+      const example = path === "/" && new URL(req.url, "http://x").searchParams.get("example");
+      if (example) {
+        res.writeHead(302, { location: `/playground?example=${encodeURIComponent(example)}` }).end();
+        return;
+      }
+      const doc = DOC.exec(path)?.[1];
+      const name = PAGES[path] ?? (doc ? `${doc}.html` : DIST_NAME.exec(path)?.[1]);
+      if (name) {
+        const found = await files.get(join(distDir, name));
         if (!found) {
-          const bundle = ["/app.js", "/app.css", "/editor.worker.js", "/compiler.worker.js", "/xtmd.wasm"].includes(path);
+          const bundle = path in PAGES || ["/playground.js", "/editor.worker.js", "/compiler.worker.js", "/xtmd.wasm"].includes(path);
           throw new HttpError(bundle ? 503 : 404, bundle ? "the bundle is not built: run npm run build" : "not found");
         }
-        sendFile(req, res, found, name && HASHED.test(name) ? "public, max-age=31536000, immutable" : "no-cache");
+        sendFile(req, res, found, HASHED.test(name) ? "public, max-age=31536000, immutable" : "no-cache");
         return;
       }
       throw new HttpError(404, "not found");

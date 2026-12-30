@@ -1,0 +1,23 @@
+[
+  {
+    "file": "trip",
+    "claim": "The button that matters is off the screen",
+    "fix": "@frame(direction = direction.ACROSS) {"
+  },
+  {
+    "file": "places",
+    "claim": "A list that outgrows its line",
+    "fix": "@frame(direction = direction.ACROSS) {"
+  },
+  {
+    "file": "hello",
+    "claim": "A long name pushes the button away",
+    "fixes": 8,
+    "fix": "    @label(value = \"Signed in as \\{$state.name}\");"
+  },
+  {
+    "file": "stay",
+    "claim": "Room kept for something that isn’t there",
+    "fix": "@frame(direction = direction.ACROSS, narrow = narrow.KEEP, shares = [2, 1]) {"
+  }
+]

@@ -6,3 +6,7 @@ then in renderers/compose: ./gradlew testDebugUnitTest --continue
 Add --rerun after rebuilding a library: Gradle doesn't see that it changed.
 They run on the JVM (Robolectric). Compose is not idle while work runs off the main thread:
 wait with Idling.kt, in the tests' check folder.
+A test that needs the page busy measures how long that takes first (XtmdPageTest's drag that ends while
+a write is in flight): a fixed size was over too soon on a fast runner, now and then.
+Gradle never reuses a test's result (renderers/compose/build.gradle.kts): the tests read the native libraries,
+the compiler and pages it isn't told of, so an old result would look current.

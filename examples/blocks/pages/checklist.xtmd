@@ -1,0 +1,34 @@
+record task {
+    title: text[1...];
+    mut done: bool = false;
+}
+
+$state {
+    tasks: list<task> = [
+        task { title = "Freeze the release branch", done = true },
+        task { title = "Run the whole test suite on every platform", done = true },
+        task { title = "Write the release notes" },
+        task { title = "Tell support what changes for customers who still use the old export" },
+        task { title = "Publish" },
+    ];
+}
+
+fn done(): number {
+    return $state.tasks.count(fn(t) { return t.done; });
+}
+@@@
+# Before the release
+
+@card {
+    @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
+        @meter(value = done().clamp(0, $state.tasks.len()), max = $state.tasks.len(), label = "Done", tone = color.OK);
+        @label(value = "\{done()} of \{$state.tasks.len()} done", size = text_size.SMALL, tone = color.MUTED);
+    }
+    @items(plain = true) {
+        @mut for (i in $state.tasks) {
+            @if (mut t: task = i) {
+                @press(label = t.title, kind = press_kind.CHECK, selected = t.done, click = fn() { t.done = !t.done; });
+            }
+        }
+    }
+}

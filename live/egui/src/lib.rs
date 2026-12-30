@@ -52,7 +52,7 @@ impl XtmdLiveDoc {
     pub fn set_text(&mut self, text: &str) -> Followed {
         let followed = self.live.follow(&self.compiler, text);
         match followed {
-            Followed::Same => {}
+            Followed::Same | Followed::Waiting => {}
             Followed::Broken => self.errors.push(DocError::Compile(self.live.why().unwrap_or_default())),
             Followed::Compiled => {
                 let file = self.live.ir().cloned().expect("a text that compiled has its IR");
@@ -67,6 +67,12 @@ impl XtmdLiveDoc {
             }
         }
         followed
+    }
+
+    /// Whether the text is still arriving, as an agent writes it: the page follows it to its last word, and what
+    /// isn't finished yet is waited for. Set to false before the last of it is given, or that is given again.
+    pub fn set_streaming(&mut self, streaming: bool) {
+        self.live.set_streaming(streaming);
     }
 
     /// The files of the packs the text uses; the next text is built with them.

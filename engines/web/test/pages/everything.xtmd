@@ -52,11 +52,11 @@ widget frame_of(title: text, open: bool = true) {
     mut times: int 0..100 = 0;
 
     view {
-        @column(gap = space.S) {
-            @press(label = "\{title} \{times}", click = fn() {
-                times = (times + 1).clamp(0, 100);
-                invoke toggled(!open);
-            });
+        @frame(gap = space.S) {
+            @press(
+                label = "\{title} \{times}",
+                click = fn() { times = (times + 1).clamp(0, 100); invoke toggled(!open); },
+            );
             if (open) {
                 @body;
             }
@@ -65,7 +65,6 @@ widget frame_of(title: text, open: bool = true) {
             }
         }
     }
-
     markdown {
         \{body}
     }
@@ -76,12 +75,11 @@ widget row_of(t: task) {
     mut votes: int 0..9 = 0;
 
     view {
-        @row {
+        @frame(direction = direction.ACROSS, gap = space.NONE) {
             @press(label = "\{t.title}: \{votes}", click = fn() { votes = (votes + 1).clamp(0, 9); });
             @press(label = "Drop", click = fn() { invoke gone(); });
         }
     }
-
     markdown {
         \{t.title}
     }
@@ -93,7 +91,11 @@ widget board() {
 
     view {
         let count: int = $state.tasks.len();
-        @frame_of(title = count > 4 ? "boom" : "Tasks (\{count})", open = shown, toggled = fn(now: bool) { shown = now; }) {
+        @frame_of(
+            title = count > 4 ? "boom" : "Tasks (\{count})",
+            open = shown,
+            toggled = fn(now: bool) { shown = now; },
+        ) {
             body {
                 mut for (k, t in $state.tasks) {
                     if (mut x: task = t) {
@@ -101,13 +103,17 @@ widget board() {
                         @press(label = x.done ? "Undo \{k}" : "Do \{k}", click = fn() { x.done = !x.done; });
                     }
                 }
-                @field(value = word, label = "New", submit = fn() {
-                    if (let made: task = try task { title = word }) {
-                        $state.tasks.add(made);
-                        word = "";
-                        host.saved(count);
-                    }
-                });
+                @field(
+                    value = word,
+                    label = "New",
+                    submit = fn() {
+                        if (let made: task = try task { title = word }) {
+                            $state.tasks.add(made);
+                            word = "";
+                            host.saved(count);
+                        }
+                    },
+                );
             }
             foot {
                 @label(value = "\{count} \{host.unit}");
@@ -124,19 +130,16 @@ widget board() {
                 @label(value = "done");
             }
         }
-        @press(label = "Next stage", click = fn() {
-            match ($state.at) {
-                case stage.DRAFT {
-                    $state.at = stage.REVIEW("Grace");
+        @press(
+            label = "Next stage",
+            click = fn() {
+                match ($state.at) {
+                    case stage.DRAFT { $state.at = stage.REVIEW("Grace"); }
+                    case stage.REVIEW(by) { $state.at = stage.DONE; }
+                    case else { $state.at = stage.DRAFT; }
                 }
-                case stage.REVIEW(by) {
-                    $state.at = stage.DONE;
-                }
-                case else {
-                    $state.at = stage.DRAFT;
-                }
-            }
-        });
+            },
+        );
         if (let s: text = $state.note) {
             @label(value = "note: \{s}");
         } else {
@@ -147,9 +150,7 @@ widget board() {
         }
         @label(value = "sum \{total([1, 2.5, $state.price])}, share \{100 / $state.n}");
     }
-
-    markdown {
-    }
+    markdown { }
 }
 @@@
 # Everything

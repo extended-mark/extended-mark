@@ -337,7 +337,7 @@ impl<'a> Moving<'a> {
             if todos.is_empty() {
                 continue;
             }
-            if crate::migrate::rir::v1::walk::holds(key, &items[i]) {
+            if crate::migrate::rir::walk::holds(key, &items[i]) {
                 for t in todos {
                     put_todo(items, i, key, &t);
                 }
@@ -1741,7 +1741,7 @@ fn printed_use(v: &Value, prose: bool) -> String {
         let file = json!({ "path": "kept.xtmd", "kind": "document", "imports": [], "declarations": [], "prose": [item] });
         crate::decompile::file(&file).map(|p| p.text.trim_start_matches("@@@\n").trim().to_string()).unwrap_or_default()
     } else {
-        crate::migrate::rir::v1::walk::printed(&[item]).join("\n")
+        crate::migrate::rir::walk::printed(&[item]).join("\n")
     }
 }
 

@@ -1,0 +1,15 @@
+@@@
+@split {
+    @slot main {
+        @section(title = "Order 1042") {
+            Two bags of coffee and a grinder, sent this morning.
+        }
+    }
+    @slot side {
+        @card {
+            @label(value = "Total", tone = color.MUTED);
+            @label(value = "64 €", size = text_size.LARGE, weight = weight.BOLD);
+            @press(label = "Pay", tone = color.ACCENT);
+        }
+    }
+}

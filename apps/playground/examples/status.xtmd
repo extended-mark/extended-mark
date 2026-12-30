@@ -1,0 +1,51 @@
+enum health { UP, SLOW, DOWN }
+
+record service {
+    name: text;
+    now: health;
+    note: text;
+}
+
+let services: list<service> = [
+    service { name = "Sign-in", now = health.UP, note = "No trouble in 30 days" },
+    service { name = "Payments", now = health.SLOW, note = "Cards take up to 20 seconds" },
+    service { name = "Search", now = health.UP, note = "No trouble in 12 days" },
+    service { name = "Exports", now = health.DOWN, note = "Paused since 14:10" },
+];
+
+$state {
+    only_trouble: bool = false;
+}
+@@@
+# Is it up?
+
+Two of four services need attention.
+
+@press(label = "Only what needs attention", kind = press_kind.SWITCH, selected = $state.only_trouble, click = fn() { $state.only_trouble = !$state.only_trouble; });
+
+@items {
+    @for (s in services) {
+        @if (!$state.only_trouble || s.now != health.UP) {
+            @entry(title = s.name, note = s.note) {
+                @if (s.now == health.UP) {
+                    @badge(value = "Up", icon = glyph.CHECK, tone = color.OK);
+                } else if (s.now == health.SLOW) {
+                    @badge(value = "Slow", icon = glyph.CLOCK, tone = color.WARN);
+                } else {
+                    @badge(value = "Down", icon = glyph.CROSS, tone = color.BAD);
+                }
+            }
+        }
+    }
+}
+
+@section(title = "Today") {
+    | Time | What happened |
+    |---|---|
+    | 14:10 | Exports paused, to spare the database |
+    | 13:52 | Card payments slow down |
+}
+
+@fold(title = "Will my export be lost?") {
+    No. It waits, and runs once exports are back.
+}

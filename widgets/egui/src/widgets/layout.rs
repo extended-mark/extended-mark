@@ -1,6 +1,5 @@
-//! Layout: flex as egui's horizontal and vertical layouts, grid as columns placed by hand (with
-//! spans and explicit rows and columns), cell as a grid item, and sizing as the limits it says.
-//! Lengths are core's tokens.
+//! Layout: a frame's children placed as `frame` works them out, and a card, the surface around one. flex, grid, cell and
+//! sizing are what 0.4.0's core laid out with: a page built then still draws. Lengths are core's tokens.
 
 use std::collections::HashMap;
 
@@ -10,7 +9,7 @@ use xtmd_runtime::Drawn;
 
 use super::kit;
 use crate::values::{case, field, list, num};
-use crate::{a11y, Act, Ctx, Props, Widget};
+use crate::{a11y, frame, least, Act, Ctx, Props, Widget};
 
 /// Which sides an edge draws: top, right, bottom, left.
 fn edges(name: Option<&str>) -> [bool; 4] {
@@ -25,7 +24,7 @@ fn edges(name: Option<&str>) -> [bool; 4] {
     }
 }
 
-/// The look flex and grid share: padding, fill, stroke on its edges, radius and shadow.
+/// The look a card, a flex and a grid share: padding, fill, stroke on its edges, radius and shadow.
 struct Look {
     pad: f32,
     gap: f32,
@@ -129,6 +128,7 @@ pub fn flex(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
     };
     let mut layout = if across { Layout::left_to_right(cross) } else { Layout::top_down(cross) };
     layout = layout.with_main_wrap(p.flag("wrap", false)).with_cross_justify(stretch && !across).with_main_align(main);
+    let fill = kit::filled(ui);
     let role = if on { Role::Button } else { group_role(kids).unwrap_or(if label.is_empty() { Role::GenericContainer } else { Role::Group }) };
     let mut b = UiBuilder::new().layout(layout).accessibility_role(role);
     if on {
@@ -148,6 +148,10 @@ pub fn flex(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
         ui.spacing_mut().item_spacing = egui::vec2(l.gap, l.gap);
         let inner = egui::Frame::new().inner_margin(l.pad).show(ui, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(l.gap, l.gap);
+            // a box is as wide as the frame, the cell or the column that holds it
+            if let Some(w) = fill {
+                ui.set_min_width(w - 2.0 * l.pad);
+            }
             for d in kids {
                 ctx.child(ui, d);
             }
@@ -159,6 +163,134 @@ pub fn flex(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
         }
     });
     clicks(ctx, &r.response, on);
+}
+
+/// What belongs together, with the room between worked out (page 5, "Frames"): each child at its place, as `frame` and
+/// `least` work it out. A child's height is known once it was drawn, so one of another height draws the frame again.
+#[derive(Default)]
+pub struct Frame {
+    heights: HashMap<String, f32>,
+}
+
+impl Widget for Frame {
+    fn show(&mut self, ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
+        let kids = p.slot("children");
+        let gap = least::gap(ctx, p.drawn());
+        let pad = ctx.length(p.get("pad")).unwrap_or(0.0);
+        let across = p.case("direction") == Some("ACROSS");
+        let sums = frame::Frame {
+            across,
+            align: match p.case("align") {
+                Some("CENTER") => frame::Align::Center,
+                Some("END") => frame::Align::End,
+                Some("STRETCH") => frame::Align::Stretch,
+                _ => frame::Align::Start,
+            },
+            narrow: match p.case("narrow") {
+                Some("KEEP") => frame::Narrow::Keep,
+                Some("STACK") => frame::Narrow::Stack,
+                Some("SCROLL") => frame::Narrow::Scroll,
+                _ => frame::Narrow::Wrap,
+            },
+            between: p.case("room") == Some("BETWEEN"),
+            to: num(field(p.get("room"), "child")).map(|n| n as usize),
+            shares: list(p.get("shares")).into_iter().map(|s| num(Some(s)).unwrap_or(1.0) as f32).collect(),
+            columns: p.num("columns").map(|n| n as usize),
+            each: ctx.length(p.get("each")),
+            width: ctx.length(p.get("width")),
+            gap,
+        };
+        let role = group_role(kids);
+        let had = &mut self.heights;
+        ctx.root(ui, UiBuilder::new().layout(Layout::top_down(Align::Min)).accessibility_role(role.unwrap_or(Role::GenericContainer)), |ui, ctx| {
+            if role.is_some() {
+                a11y::edit(ui, ui.unique_id(), |n| n.set_orientation(if across { Orientation::Horizontal } else { Orientation::Vertical }));
+            }
+            arrange(ui, ctx, p, &sums, pad, had);
+        });
+    }
+}
+
+/// The children, each at its place, with `pad` around them; gives how high they are, with it.
+fn arrange(ui: &mut Ui, ctx: &mut Ctx<'_>, p: &Props<'_>, sums: &frame::Frame, pad: f32, had: &mut HashMap<String, f32>) -> f32 {
+    let kids = p.slot("children");
+    let between = ctx.space_step("M");
+    let own: Vec<frame::Child> = kids.iter().map(|k| least::child(ui, ctx, k)).collect();
+    // in a ui sized to its content, it is as wide as it likes to be
+    let room = kit::room(ui);
+    let room = if room.is_finite() { room } else { least::child(ui, ctx, p.drawn()).likes }.min(sums.width.unwrap_or(f32::INFINITY));
+    let at = sums.widths((room - 2.0 * pad).max(0.0), &own);
+    let last: Vec<f32> = kids.iter().map(|k| had.get(&k.id).copied().unwrap_or(20.0)).collect();
+    let (places, high) = sums.heights(&at, &last);
+    let fills = sums.align == frame::Align::Stretch && (sums.across || sums.columns.is_some());
+    let mut heights = HashMap::new();
+    let mut draw = |ui: &mut Ui| {
+        let origin = ui.cursor().min + egui::vec2(pad, pad);
+        for ((k, a), (y, h)) in kids.iter().zip(&at).zip(&places) {
+            let rect = Rect::from_min_size(origin + egui::vec2(a.x, *y), egui::vec2(a.width, f32::INFINITY));
+            let mut child = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::top_down(Align::Min).with_cross_justify(true)));
+            child.spacing_mut().item_spacing = egui::vec2(between, between);
+            let own = if fills { ctx.child_on(&mut child, k, *h) } else { ctx.child(&mut child, k); None };
+            heights.insert(k.id.clone(), own.unwrap_or_else(|| child.min_rect().height()));
+        }
+        let wide = at.iter().map(|a| a.x + a.width).fold(room - 2.0 * pad, f32::max);
+        ui.allocate_rect(Rect::from_min_size(origin - egui::vec2(pad, pad), egui::vec2(wide + 2.0 * pad, high + 2.0 * pad)), Sense::hover());
+    };
+    if sums.across && sums.narrow == frame::Narrow::Scroll && sums.columns.is_none() && sums.shares.is_empty() {
+        egui::ScrollArea::horizontal().id_salt("line").show(ui, draw);
+    } else {
+        draw(ui);
+    }
+    if heights.len() != had.len() || heights.iter().any(|(k, h)| had.get(k).is_none_or(|was| (was - h).abs() > 0.5)) {
+        ui.ctx().request_discard("a frame's child has another height");
+        ui.ctx().request_repaint();
+    }
+    *had = heights;
+    high + 2.0 * pad
+}
+
+/// A surface with an edge, around one group: its children go down, as a frame's do. On a line whose children are as
+/// high as it, so is the card.
+#[derive(Default)]
+pub struct Card {
+    heights: HashMap<String, f32>,
+}
+
+impl Widget for Card {
+    fn show(&mut self, ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
+        let on = ctx.listens("click");
+        let sides = edges(p.case("edge"));
+        let look = Look {
+            pad: least::card_edge(ctx, p.drawn()),
+            gap: 0.0,
+            fill: ctx.color(p.get("fill")),
+            stroke: Some(ctx.color(p.get("tone")).unwrap_or_else(|| ctx.core_color("LINE"))),
+            edges: sides,
+            radius: if sides == [true; 4] { ctx.radius_step("CARD") } else { 0.0 },
+            shadow: None,
+        };
+        let sums = frame::Frame { gap: least::gap(ctx, p.drawn()), ..Default::default() };
+        let had = &mut self.heights;
+        let mut b = UiBuilder::new().layout(Layout::top_down(Align::Min)).accessibility_role(if on { Role::Button } else { Role::GenericContainer });
+        if on {
+            b = b.sense(Sense::click());
+        }
+        let r = ctx.root(ui, b, |ui, ctx| {
+            let idx = kit::behind(ui);
+            let own = arrange(ui, ctx, p, &sums, look.pad, had);
+            if let Some(more) = ctx.line(own).map(|h| h - own).filter(|m| *m > 0.0) {
+                // not a space allocated: that would stand a gap below what is there
+                let bottom = ui.min_rect().bottom() + more;
+                ui.expand_to_include_y(bottom);
+            }
+            let rect = ui.min_rect();
+            paint_box(ui, idx, rect, &look);
+            if on && ui.response().has_focus() {
+                kit::focus_ring(ui, rect, look.radius);
+            }
+        });
+        clicks(ctx, &r.response, on);
+    }
 }
 
 /// One track of a grid's columns: a share of the room left, or a length.

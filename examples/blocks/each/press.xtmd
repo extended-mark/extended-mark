@@ -1,0 +1,17 @@
+$state {
+    sent: number = 0;
+    ticked: bool = false;
+    wide: bool = true;
+}
+@@@
+@actions {
+    @press(label = "Send", tone = color.ACCENT, click = fn() { $state.sent = $state.sent + 1; });
+    @press(label = "Not now", disabled = true);
+}
+
+@items {
+    @press(label = "Water the beans", kind = press_kind.CHECK, selected = $state.ticked, click = fn() { $state.ticked = !$state.ticked; });
+    @press(label = "Wide pages", kind = press_kind.SWITCH, selected = $state.wide, click = fn() { $state.wide = !$state.wide; });
+}
+
+Sent \{$state.sent} times.

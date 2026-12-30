@@ -45,19 +45,19 @@ function tokenOf(page, v) {
 }
 
 /** Widgets that hold others: their size is their children's, with their gap and pad. */
-const CONTAINERS = new Set(["core/flex", "core/grid", "core/cell", "core/sizing", "core/spot"]);
+const CONTAINERS = new Set(["core/frame", "core/card", "core/spot"]);
 
 /** A drawn widget's size: [width, height]. */
 export function sizeOf(page, d) {
   const kids = [...d.slots.values()].flat();
   const pad = tokenOf(page, d.props.get("pad"));
   const gap = tokenOf(page, d.props.get("gap"));
-  const axis = d.props.get("axis");
+  const direction = d.props.get("direction");
   if (CONTAINERS.has(d.widget)) {
     const sizes = kids.map((k) => sizeOf(page, k));
     const between = gap * Math.max(0, sizes.length - 1);
-    // a flex lines its children up along its axis; everything else here stacks them
-    const across = d.widget === "core/flex" && axis?.kind === "case" && axis.name === "X";
+    // a frame lines its children up the way it goes; everything else here stacks them
+    const across = d.widget === "core/frame" && direction?.kind === "case" && direction.name === "ACROSS";
     const w = across ? sizes.reduce((a, [x]) => a + x, 0) + between : Math.max(0, ...sizes.map(([x]) => x));
     const h = across ? Math.max(0, ...sizes.map(([, y]) => y)) : sizes.reduce((a, [, y]) => a + y, 0) + between;
     return [w + 2 * pad, h + 2 * pad];

@@ -1,6 +1,6 @@
 {
   "name": "@extended-mark/widgets",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Extended Mark's widget set for the web: every core extern widget as plain elements, for any renderer or engine to put on a page",
   "license": "MIT",
   "homepage": "https://github.com/extended-mark/extended-mark",

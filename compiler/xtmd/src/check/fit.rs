@@ -312,6 +312,38 @@ impl Checker {
         }
     }
 
+    fn case_names(&self, d: DefId) -> Vec<String> {
+        match &self.defs[d].kind {
+            DefKind::Enum { cases } | DefKind::Token { cases, .. } => cases.iter().map(|c| c.name.clone()).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What to write where a value of one type stands in the place of another, where there is one usual answer.
+    fn instead_of(&mut self, want: &Ty, got: &Ty) -> String {
+        let (mut want, got) = (self.vars.resolve(want), self.vars.resolve(got));
+        if let Ty::Opt(w) = &want {
+            want = self.vars.resolve(&w.clone());
+        }
+        match (&want, &got) {
+            (w, Ty::Opt(g)) if self.vars.resolve(&g.clone()) == *w => ": it may not be there, so say what then, with `.or(…)`".into(),
+            (Ty::Text, Ty::Num) => ": put it in a text, `\"\\{…}\"`".into(),
+            (Ty::Def(d, _), Ty::Text) => match &self.defs[*d].kind {
+                DefKind::Token { .. } | DefKind::Enum { .. } => {
+                    let name = self.defs[*d].name.clone();
+                    let cases: Vec<String> = self.case_names(*d);
+                    match cases.first() {
+                        Some(c) if cases.len() > 1 && cases.len() <= 40 => format!(": a {} is one of its names, `{}.{}`; it has {}", name, name, c, crate::check::listed(&cases.iter().map(String::as_str).collect::<Vec<_>>())),
+                        Some(c) => format!(": write `{}.{}`", name, c),
+                        None => String::new(),
+                    }
+                }
+                _ => String::new(),
+            },
+            _ => String::new(),
+        }
+    }
+
     /// The expression, converted to the type wanted, or a mismatch reported.
     pub fn coerce(&mut self, file: usize, x: ir::Expr, got: &Ty, want: &Ty, span: Span, bounds: &[TParam]) -> ir::Expr {
         match self.accepts(want, got, bounds) {
@@ -329,7 +361,8 @@ impl Checker {
             }
             None => {
                 let (w, g) = (self.show(want), self.show(got));
-                self.error(file, codes::MISMATCH, span, format!("expected {}, found {}", w, g));
+                let instead = self.instead_of(want, got);
+                self.error(file, codes::MISMATCH, span, format!("expected {}, found {}{}", w, g, instead));
                 x
             }
         }

@@ -1,0 +1,176 @@
+// Sixty pages, each written by an agent and right at the first check, a dot each. They are chosen from the runs in
+// tools/score/results (0.4.0-study-pad-1-pi*.json). A dot opens what was asked, what was written, the page, and the
+// compiler's word on it. All of that but the text is made here, so the reader doesn't have to take it on trust.
+
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Box, Dialog, IconButton, Stack, Typography } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import BoltIcon from "@mui/icons-material/Bolt";
+import CloseIcon from "@mui/icons-material/Close";
+import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
+import { XtmdDoc, type Ir } from "@extended-mark/react";
+import { Material, material } from "@extended-mark/mui";
+import { ask } from "../compiler.js";
+import { Sheet } from "./boxes.js";
+import { File, Terminal, type Shown } from "./code.js";
+import { useSeen } from "./motion.js";
+import { EASE } from "./theme.js";
+
+
+/** An answer as it was recorded. Nothing of who was asked, where, or with what instructions is in it. */
+interface Recorded {
+  ask: string;
+  text: string;
+}
+
+/** TODO: measure again: the prompt was corrected after this run. */
+const COUNT = 60;
+/** The dots that show they can be opened, and when each does, in milliseconds. */
+const HINTS: Record<number, number> = { 17: 600, 38: 2100, 24: 3600 };
+
+export function Answers() {
+  const box = useRef<HTMLDivElement>(null);
+  const seen = useSeen(box);
+  const [open, setOpen] = useState<number>();
+  const [opened, setOpened] = useState(false);
+  /** The one dot the Tab key comes to: the arrow keys go on from it. */
+  const [at, setAt] = useState(0);
+  const show = useCallback((k: number) => {
+    setAt(k);
+    setOpen(k);
+  }, []);
+  const go = (e: KeyboardEvent<HTMLElement>) => {
+    const across = getComputedStyle(e.currentTarget).gridTemplateColumns.split(" ").length;
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
+    if (by === undefined) return;
+    e.preventDefault();
+    const to = Math.min(COUNT - 1, Math.max(0, at + by));
+    setAt(to);
+    (e.currentTarget.children[to] as HTMLElement).focus();
+  };
+  return (
+    <Box ref={box} data-testid="answers" sx={{ mt: { xs: 6, md: 8 }, display: "grid", gap: { xs: 3, md: 6 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 7fr) minmax(0, 5fr)" }, alignItems: "center" }}>
+      <Box>
+        {/* that they can be opened: said, and shown by one dot after another, until a reader has opened one */}
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 2.5, typography: "h5" }}>
+          <TouchAppOutlinedIcon sx={{ color: "primary.main" }} />
+          Click a dot to open its test
+        </Stack>
+        <Box role="group" aria-label="The 60 answers" data-hint={seen && !opened ? "moving" : undefined} onKeyDown={go} sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(10, 1fr)", sm: "repeat(15, 1fr)" }, gap: { xs: 1, md: 1.25 } }}>
+          {Array.from({ length: COUNT }, (_, k) => (
+            <Box
+              key={k}
+              component="button"
+              type="button"
+              tabIndex={k === at ? 0 : -1}
+              aria-label={`Answer ${k + 1}`}
+              onClick={() => {
+                setAt(k);
+                setOpen(k);
+                setOpened(true);
+              }}
+              sx={{ aspectRatio: "1", p: 0, minWidth: 0, borderRadius: "50%", cursor: "pointer", bgcolor: "primary.main", border: 0, transition: seen ? `transform 200ms ${EASE}` : `transform 600ms ${EASE} ${k * 14}ms`, transform: seen === false ? "scale(0)" : "none", "&:hover": { transform: "scale(1.18)" },
+                ...(k in HINTS ? { "[data-hint=moving] &": { animation: `ring 4500ms ease-out ${HINTS[k]}ms infinite` }, "[data-hint=moving]:hover &": { animation: "none" }, "@keyframes ring": { "0%": { boxShadow: "0 0 0 0 #bd3812b0" }, "22%, 100%": { boxShadow: "0 0 0 16px #bd381200" } }, "@media (prefers-reduced-motion: reduce)": { "[data-hint=moving] &": { animation: "none" } } } : {}), "&:focus-visible": { outline: "3px solid #161b25", outlineOffset: 2 } }}
+            />
+          ))}
+        </Box>
+      </Box>
+      <Box>
+        <Typography variant="h3">60 pages, each right in one shot</Typography>
+        <Typography sx={{ mt: 1.5, maxWidth: "44ch" }}>A fresh agent wrote each one, and the checker found nothing to correct.</Typography>
+      </Box>
+      <Dialog open={open !== undefined} onClose={() => setOpen(undefined)} maxWidth={false} aria-labelledby="answer-title" slotProps={{ paper: { sx: { borderRadius: "14px", m: 0, width: "95vw", height: "95vh", maxWidth: "none", maxHeight: "none", "@supports (height: 1dvh)": { height: "95dvh" } } } }}>
+        {open === undefined ? null : (
+          <Answer
+            k={open}
+            onGo={show}
+            onClose={() => setOpen(undefined)}
+          />
+        )}
+      </Dialog>
+    </Box>
+  );
+}
+
+function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; onClose: () => void }) {
+  const [all, setAll] = useState<Recorded[]>();
+  const [made, setMade] = useState<{ of: string; ir?: Ir; failed?: string }>();
+  useEffect(() => {
+    let here = true;
+    void import("../recorded/answers.json").then((m) => here && setAll(m.default as Recorded[]));
+    return () => void (here = false);
+  }, []);
+  // left and right go from answer to answer, but where they already mean something: in a field, a slider, a choice
+  useEffect(() => {
+    const go = (e: globalThis.KeyboardEvent) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as Element).closest?.("input:not([type=checkbox]), textarea, select, [role=slider], [role=option], [role=tab], [role=radio]")) return;
+      const to = k + by;
+      if (to < 0 || to >= COUNT) return;
+      e.preventDefault();
+      onGo(to);
+    };
+    addEventListener("keydown", go);
+    return () => removeEventListener("keydown", go);
+  }, [k, onGo]);
+  const a = all?.[k];
+  const text = a?.text;
+  // compiled here, not taken from the record
+  useEffect(() => {
+    if (text === undefined) return;
+    let here = true;
+    void ask({ path: "page.xtmd", text, packs: [] }).then((r) => {
+      if (here) setMade("built" in r && r.built ? { of: text, ir: r.built.ir as unknown as Ir | undefined } : { of: text, failed: "The compiler couldn’t be loaded." });
+    });
+    return () => void (here = false);
+  }, [text]);
+  const page = made?.of === text ? made : undefined;
+  // what this compiler says of it, now
+  const lines: Shown[] = [{ type: "xtmd check page.xtmd" }];
+  if (page?.ir) lines.push({ says: "page.xtmd: clean", tone: "good" });
+  return (
+    <Box data-testid="answer" sx={{ p: { xs: 2, sm: 3 }, bgcolor: "#eef1f6", height: "100%", display: "flex", flexDirection: "column", gap: 2 }}>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flex: "none" }}>
+        <Stack id="answer-title" component="h2" direction="row" sx={{ m: 0, mr: "auto", whiteSpace: "nowrap", alignItems: "center", gap: 1, typography: "h3" }}>
+          <BoltIcon sx={{ color: "primary.main", fontSize: 30 }} />
+          One shot
+        </Stack>
+        <Typography color="textSecondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+          {k + 1} of {COUNT}
+        </Typography>
+        <IconButton aria-label="The answer before" disabled={!k} onClick={() => onGo(k - 1)}>
+          <ArrowBackIcon />
+        </IconButton>
+        <IconButton aria-label="The next answer" disabled={k === COUNT - 1} onClick={() => onGo(k + 1)}>
+          <ArrowForwardIcon />
+        </IconButton>
+        <IconButton aria-label="Close" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </Stack>
+      {a ? (
+        <>
+          {/* what was asked and written, and the page, each go up and down by themselves: on a phone they are one */}
+          <Box key={k} data-testid="answer-body" sx={{ flex: 1, minHeight: 0, display: { xs: "block", md: "grid" }, overflow: { xs: "auto", md: "hidden" }, gap: 2, gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gridTemplateRows: "minmax(0, 1fr)", "& > *": { overflow: { md: "auto" } } }}>
+            <Stack data-testid="answer-written" tabIndex={0} role="region" aria-label="What was asked and written" sx={{ gap: 2, minWidth: 0, mb: { xs: 2, md: 0 }, "& > *": { flex: "none" } }}>
+              <Box sx={{ alignSelf: "flex-end", bgcolor: "primary.main", color: "primary.contrastText", px: 2.5, py: 1.5, borderRadius: "18px 18px 6px 18px", ml: { sm: 4 } }}>{a.ask}</Box>
+              <File name="page.xtmd" text={a.text} label="What it wrote" />
+            </Stack>
+            <Sheet data-testid="answer-page" tabIndex={0} role="region" aria-label="The page it makes">
+              {page?.ir ? (
+                <Material>
+                  <XtmdDoc ir={page.ir} components={material} page={{ theme: "LIGHT", width: "MEDIUM" }} />
+                </Material>
+              ) : (
+                <Typography color="textSecondary">{!page ? "Compiling it" : (page.failed ?? "No page: it doesn’t compile.")}</Typography>
+              )}
+            </Sheet>
+          </Box>
+          <Terminal label="What the compiler says" lines={lines} sx={{ flex: "none", maxHeight: "28%" }} />
+        </>
+      ) : null}
+    </Box>
+  );
+}

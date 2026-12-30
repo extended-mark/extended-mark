@@ -1,0 +1,7 @@
+@@@
+@actions {
+    @badge(value = "Paid", icon = glyph.CHECK, tone = color.OK);
+    @badge(value = "Waiting", icon = glyph.CLOCK, tone = color.WARN);
+    @badge(value = "Late", icon = glyph.ALERT, tone = color.BAD);
+    @badge(value = "Draft");
+}

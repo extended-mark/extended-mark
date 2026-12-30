@@ -41,13 +41,21 @@ export interface WidgetProps {
 export interface Component {
   of: unknown;
   props: WidgetProps;
-  /** An input's widgets, for the framework to draw where the component puts them. */
+  /** An input's widgets, for the framework to draw where the component puts them; in a list, by place (`rows.1.0`). */
   children(input: string): Child[];
 }
 
-/** The inputs of a widget that hold widgets: what its component may place. */
+/** What a widget's component may place, by name: each input that holds widgets, and what a list of them holds by its
+ * place in it, as a table's second row's first cell is `rows.1.0`. */
 export function slotsOf(node: Node): string[] {
-  return Object.entries(node.inputs).flatMap(([k, x]) => ("nodes" in x ? [k] : []));
+  const within = (name: string, x: Input): string[] => ("nodes" in x ? [name] : "list" in x ? x.list.flatMap((y, k) => within(`${name}.${k}`, y)) : []);
+  return Object.entries(node.inputs).flatMap(([k, x]) => within(k, x));
+}
+
+/** What an input holds, or a list in it, by such a name. */
+export function at(node: Node, name: string): Input | undefined {
+  const [input, ...places] = name.split(".");
+  return places.reduce<Input | undefined>((x, k) => (x && "list" in x ? x.list[Number(k)] : undefined), node.inputs[input]);
 }
 
 export type Child = VNode | string;

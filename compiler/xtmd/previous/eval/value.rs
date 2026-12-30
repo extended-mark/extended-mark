@@ -6,9 +6,10 @@
 //! writes, so `mut for` can find the real item and rows can follow their items.
 
 use crate::previous::eval::num::Num;
-use crate::previous::ir::ir::{Expr, Node, Param, Stmt};
+use crate::previous::formats::ir::{Expr, Node, Param, Stmt};
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub enum Value {
@@ -25,6 +26,8 @@ pub enum Value {
     Range(Rc<RangeValue>),
     Fn(Rc<Closure>),
     View(Rc<ViewValue>),
+    /// Calls held as a value: a `rich_text`, or what a slot was filled with.
+    Content(Rc<Content>),
 }
 
 #[derive(Clone, Debug)]
@@ -92,6 +95,33 @@ pub struct ViewValue {
     pub captured: Vec<(Rc<str>, crate::previous::eval::interp::Binding)>,
     /// The widget instance it was made in, for its cells and inputs.
     pub owner: Option<u64>,
+    /// Who it is on the page, for a call of a slot: where its caller wrote it, not where it is placed.
+    pub at: Option<Rc<str>>,
+}
+
+/// Calls held as a value, drawn where they are placed.
+#[derive(Debug)]
+pub struct Content {
+    pub of: ContentOf,
+    /// Blocks, and not a sentence.
+    pub blocks: bool,
+}
+
+#[derive(Debug)]
+pub enum ContentOf {
+    Nodes {
+        nodes: Arc<Vec<Node>>,
+        /// The locals where it was made, which its nodes read.
+        captured: Vec<(Rc<str>, crate::previous::eval::interp::Binding)>,
+        /// The widget instance it was made in.
+        owner: Option<u64>,
+        /// Where its nodes are on the page, for a slot's: its caller's place, not where it is placed.
+        at: Option<(Rc<str>, Rc<str>)>,
+    },
+    /// Others one after another: rich_texts, or views.
+    Parts(Vec<Value>),
+    /// Drawn, by a runtime: which of the drawn widget's it is.
+    Drawn(usize),
 }
 
 impl Value {
@@ -153,12 +183,13 @@ impl Value {
             Value::Range(_) => "core/range",
             Value::Fn(_) => "fn",
             Value::View(_) => "core/view",
+            Value::Content(_) => "core/rich_text",
         }
     }
 
     /// The IR's form of a value, for the IR, observations and Markdown.
     pub fn to_ir(&self) -> Expr {
-        use crate::previous::ir::ir::{Empty, ExprCase, ExprRange, ExprRecord};
+        use crate::previous::formats::ir::{Empty, ExprCase, ExprRange, ExprRecord};
         match self {
             Value::Num(n) => Expr::Num(n.show()),
             Value::Text(t) => Expr::Text(t.to_string()),
@@ -182,12 +213,35 @@ impl Value {
                 step: r.step.as_ref().map(|v| v.to_ir()),
             })),
             Value::Fn(_) => Expr::Text("<fn>".into()),
-            Value::View(v) => Expr::View(crate::previous::ir::ir::ViewValue {
+            Value::View(v) => Expr::View(crate::previous::formats::ir::ViewValue {
                 widget: v.widget.to_string(),
                 args: v.args.iter().map(|(k, x)| (k.clone(), x.to_ir())).collect(),
                 slots: v.slots.clone(),
                 events: v.events.clone(),
+                reads: Default::default(),
             }),
+            Value::Content(c) => {
+                let nodes = match &c.of {
+                    ContentOf::Nodes { nodes, captured, .. } => {
+                        // the locals it was made with, declared in front of it
+                        let mut out: Vec<Node> = captured
+                            .iter()
+                            .filter_map(|(n, b)| match b {
+                                crate::previous::eval::interp::Binding::Value(v) => Some(Node::Declare(crate::previous::formats::ir::NodeDeclare { let_: crate::previous::formats::ir::Local { name: n.to_string(), ty: crate::previous::formats::ir::Type::named(v.type_name()), value: v.to_ir() }, reads: Default::default() })),
+                                _ => None,
+                            })
+                            .collect();
+                        if out.is_empty() {
+                            return Expr::Rich(crate::previous::formats::ir::Rich { blocks: c.blocks, nodes: nodes.clone() });
+                        }
+                        out.extend(nodes.iter().cloned());
+                        out
+                    }
+                    ContentOf::Drawn(_) => Vec::new(),
+                    ContentOf::Parts(parts) => parts.iter().enumerate().map(|(k, v)| Node::Place(crate::previous::formats::ir::NodePlace { sentence: !c.blocks, site: format!("j{}", k), view: v.to_ir(), reads: Default::default() })).collect(),
+                };
+                Expr::Rich(crate::previous::formats::ir::Rich { blocks: c.blocks, nodes: Arc::new(nodes) })
+            }
         }
     }
 }

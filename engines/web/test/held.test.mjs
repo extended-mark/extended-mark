@@ -4,7 +4,6 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -15,7 +14,7 @@ import { everyNode } from "@extended-mark/runtime";
 import { toJson } from "@extended-mark/widgets";
 import { buildComponents } from "../dist/components.js";
 import { changeOf, random } from "./changes.mjs";
-import { documents, irOf, repo, source } from "./side.mjs";
+import { irOf, pages, repo, source } from "./side.mjs";
 
 const packs = ["checks/packs/badge", "examples/graphs"].map((p) => join(repo, p));
 const folders = ["checks", "examples", "apps", "runtime/typescript/test/cases", "renderers/testing", "engines/web/test/pages", "renderers/compose/sample/pages"];
@@ -80,16 +79,7 @@ async function same(id, ir, make, steps = 20) {
 }
 
 test("every document of ours is held as the runtime's page is, whatever is done to it", async () => {
-  const was = new Set();
-  const all = [];
-  for (const f of folders.flatMap((d) => documents(join(repo, d)))) {
-    const ir = irOf(f, packs) ?? irOf(f);
-    if (!ir) continue;
-    const h = createHash("md5").update(JSON.stringify(ir)).digest("hex");
-    if (was.has(h)) continue;
-    was.add(h);
-    all.push({ name: `p${all.length}`, ir, id: f.slice(repo.length + 1) });
-  }
+  const all = (await pages(folders, packs)).map((d, k) => ({ ...d, name: `p${k}` }));
   const makes = await built(all.map(({ name, ir }) => ({ name, ir })));
   const bad = [];
   for (const [k, d] of all.entries()) await same(d.id, d.ir, makes[k]).catch((e) => bad.push(e.message.slice(0, 1200)));

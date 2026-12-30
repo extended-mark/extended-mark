@@ -9,16 +9,16 @@ use xtmd_runtime::ir::Expr;
 use xtmd_runtime::{Drawn, Page, PageOptions};
 
 const SLOTS: &[(&str, &str)] = &[
-    ("a let, two slots deep", "@column {\n @row {\n @label(value = \"on \\{on}\");\n }\n }"),
-    ("a let's branch", "@column {\n if (on) {\n @label(value = \"yes\");\n } else {\n @label(value = \"no\");\n }\n }"),
-    ("a match on a let", "@frame(title = \"f\") {\n body {\n match (on) {\n case true {\n @label(value = \"yes\");\n }\n case false {\n @label(value = \"no\");\n }\n }\n }\n }"),
-    ("a let in a loop", "@column {\n for (i in 0..2) {\n let mine: text = on ? \"yes \\{i}\" : \"no \\{i}\";\n @row {\n @label(value = mine);\n }\n }\n }"),
+    ("a let, two slots deep", "@frame {\n @frame(direction = direction.ACROSS) {\n @label(value = \"on \\{on}\");\n }\n }"),
+    ("a let's branch", "@frame {\n if (on) {\n @label(value = \"yes\");\n } else {\n @label(value = \"no\");\n }\n }"),
+    ("a match on a let", "@section(title = \"f\") {\n match (on) {\n case true {\n @label(value = \"yes\");\n }\n case false {\n @label(value = \"no\");\n }\n }\n }"),
+    ("a let in a loop", "@frame {\n for (i in 0..2) {\n let mine: text = on ? \"yes \\{i}\" : \"no \\{i}\";\n @frame(direction = direction.ACROSS) {\n @label(value = mine);\n }\n }\n }"),
     ("a widget that places its slot twice", "@twice {\n @label(value = \"on \\{on}\");\n }"),
 ];
 
 fn page(view: &str) -> String {
     format!(
-        "widget twice() {{\n slot body: view;\n view {{\n @column {{\n @body;\n }}\n @column {{\n @body;\n }}\n }}\n markdown {{\n x\n }}\n}}\n\nwidget w() {{\n mut turned: bool = false;\n fn odd(): bool {{\n return turned;\n }}\n view {{\n let on: bool = odd();\n @press(label = \"turn\", click = fn() {{ turned = !turned; }});\n {}\n }}\n markdown {{\n \\{{turned}}\n }}\n}}\n@@@\n@w;\n",
+        "widget twice() {{\n slot body: view;\n view {{\n @frame {{\n @body;\n }}\n @frame {{\n @body;\n }}\n }}\n markdown {{\n x\n }}\n}}\n\nwidget w() {{\n mut turned: bool = false;\n fn odd(): bool {{\n return turned;\n }}\n view {{\n let on: bool = odd();\n @press(label = \"turn\", click = fn() {{ turned = !turned; }});\n {}\n }}\n markdown {{\n \\{{turned}}\n }}\n}}\n@@@\n@w;\n",
         view
     )
 }

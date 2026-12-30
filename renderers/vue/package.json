@@ -1,6 +1,6 @@
 {
   "name": "@extended-mark/vue",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Extended Mark documents in Vue 3, run time: <XtmdDoc src={…} /> or ir={…}, drawn by Vue itself with core's widgets, on a server and in the browser. No compiler; @extended-mark/vue-live compiles in the browser",
   "license": "MIT",
   "homepage": "https://github.com/extended-mark/extended-mark",
@@ -39,7 +39,7 @@
     "@extended-mark/widgets": "file:../../widgets/web"
   },
   "peerDependencies": {
-    "@extended-mark/web": "0.4.0",
+    "@extended-mark/web": "0.4.1",
     "vue": "^3.5.0"
   },
   "devDependencies": {

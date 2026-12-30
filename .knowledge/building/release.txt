@@ -1,5 +1,7 @@
 A RELEASE  (tools/release/README.md)
 A merge into main that raises VERSION publishes it. staging has the tests and publishes nothing.
-A tree of files is tested once (an artifact named by its hash); changing .github tests afresh.
+CI tests in parts, each once for the files it depends on (tools/ci/parts.mjs, artifacts passed-<part>-…).
+A part's job deletes every other file first: a test that needs a new folder fails until parts.mjs names it.
+What goes into main is tested whole, once a tree (tested-…); changing ci.yml tests everything afresh.
 Before: the dry run asks every registry. What a registry has taken can't be taken back.
 Never push to main or staging directly; never publish by hand what the workflow publishes.

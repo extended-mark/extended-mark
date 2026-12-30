@@ -1,0 +1,35 @@
+record plan {
+    name: text;
+    chosen: bool;
+}
+
+$state {
+    picked: text = "Small";
+    yearly: bool = false;
+}
+
+widget offer(p: plan) {
+    mut seen: int = 0;
+    view {
+        @press(label = "\{p.name}\{p.chosen ? " (yours)" : ""}: \{seen}", click = fn() { seen = seen + 1; });
+    }
+    markdown {
+        \{p.name}: \{seen}
+    }
+}
+
+widget offers() {
+    view {
+        for (p in $state.yearly ? [plan { name = "One year", chosen = true }, plan { name = "Two years", chosen = false }] : [plan { name = "Small", chosen = $state.picked == "Small" }, plan { name = "Large", chosen = $state.picked == "Large" }]) {
+            @offer(p = p);
+            @press(label = "Take \{p.name}", click = fn() { $state.picked = p.name; });
+        }
+    }
+    markdown {
+        \{$state.picked}
+    }
+}
+@@@
+@offers;
+
+@press(label = "Yearly", click = fn() { $state.yearly = !$state.yearly; });

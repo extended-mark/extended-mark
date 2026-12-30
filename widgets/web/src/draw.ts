@@ -4,7 +4,7 @@
 import type { Input, Node as Drawn } from "@extended-mark/runtime";
 import { nodes } from "./values.js";
 import type { Tokens } from "./tokens.js";
-import { h, type Child, type VNode } from "./vnode.js";
+import { at, h, type Child, type VNode } from "./vnode.js";
 
 /** What a widget can do where it is drawn. */
 export interface ViewContext {
@@ -94,7 +94,7 @@ function componentOf(dr: Drawing, d: Drawn, of: unknown): VNode {
       write: (input, value) => dr.write(d.id, input, value),
       call: (input, args) => dr.call(d.id, input, args),
     },
-    children: (input) => children(dr, nodes(d.inputs[input])),
+    children: (input) => children(dr, nodes(at(d, input))),
   };
   return v;
 }

@@ -35,6 +35,25 @@ test("a document renders its page with the host's externs and the `$state` it st
   assert.equal(doc.markdown(), "# Count: 2 items\n\nAdd one\n");
 });
 
+test("other components from the host draw the page again, at once, and the same ones don't", () => {
+  const doc = new Doc({ ir: irs.v1, externs });
+  let drawn = 0;
+  doc.subscribe(() => drawn++);
+  const ours = toHtml(doc.render());
+  const Mine = () => null;
+  const press = () => JSON.stringify(doc.render(), (k, v) => (k === "of" && v === Mine ? "Mine" : k === "hook" ? undefined : v)).includes('"of":"Mine"');
+  assert.equal(press(), false);
+  doc.update({ ir: irs.v1, externs, components: { "core/press": Mine } });
+  assert.equal(drawn, 1, "told");
+  assert.equal(press(), true);
+  // a host that writes the object anew at each of its renders gives the same components
+  doc.update({ ir: irs.v1, externs, components: { "core/press": Mine } });
+  assert.equal(drawn, 1, "not told twice");
+  doc.update({ ir: irs.v1, externs });
+  assert.equal(drawn, 2);
+  assert.equal(toHtml(doc.render()), ours);
+});
+
 test("a controlled `$state` is checked: what fits is shown and heard once, what doesn't is refused and the page keeps the last that fit", async () => {
   const errors = [];
   const states = [];

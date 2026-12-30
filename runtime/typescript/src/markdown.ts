@@ -5,7 +5,7 @@
 import type * as ir from "./generated/ir.js";
 import { Failure, type Binding } from "./eval/index.js";
 import type { Value as V } from "./eval/value.js";
-import { type Env, Core, checkSentence, setMarkdownWriter } from "./page.js";
+import { type Env, Core, Held, checkSentence, setMarkdownWriter } from "./page.js";
 import { writeMarkdown, type Block, type Inline, type Item } from "./write.js";
 
 type Piece = { block: Block } | { item: Item } | { run: Inline };
@@ -166,7 +166,7 @@ class Writer {
       const props = new Map<string, V>();
       for (const [k, e] of Object.entries(n.extern.props ?? {})) props.set(k, this.page.evalIn(env, e));
       for (const [k, p] of Object.entries(n.extern.writes ?? {})) props.set(k, this.page.machine.evalWith(env.bindings, env.owner, { place: p } as ir.Expr));
-      out.push(...this.widget(n.extern.name, join(env.path, n.extern.site), props, props, n.extern.slots ?? {}, env, join(env.key ?? env.path, n.extern.site)));
+      out.push(...this.widget(n.extern.name, join(env.path, n.extern.site), props, {}, n.extern.slots ?? {}, env, join(env.key ?? env.path, n.extern.site)));
     } else if ("use" in n) {
       out.push(...this.widget(n.use.name, join(env.path, n.use.site), new Map(), n.use.args ?? {}, n.use.slots ?? {}, env, join(env.key ?? env.path, n.use.site), n.use.events ?? {}));
     }
@@ -184,7 +184,7 @@ class Writer {
     if (v.kind !== "view") return [];
     const who = v.at ?? key;
     const made: Env = { owner: v.owner, bindings: [...v.captured] as [string, Binding][], path, key: who };
-    return this.widget(v.widget, path, new Map(v.args), v.args as Map<string, V>, v.slots as Record<string, ir.Node[]>, made, who, v.events as Record<string, string>);
+    return this.widget(v.widget, path, new Map(v.args), Held.of(v), v.slots as Record<string, ir.Node[]>, made, who, v.events as Record<string, string>);
   }
 
   /** A sentence's calls as runs. */
@@ -206,7 +206,7 @@ class Writer {
   /** A widget: one that is a piece of Markdown is written as it; any other writes its markdown. */
   /** `key` and `events` are the call's, as drawing gives them: entering a widget to write its
    * Markdown must find the instance the page drew and leave it as it was. */
-  widget(name: string, path: string, props: Map<string, V>, args: Record<string, ir.Expr> | Map<string, V>, slots: Record<string, ir.Node[]>, env: Env, key: string = path, events: Record<string, string> = {}): Piece[] {
+  widget(name: string, path: string, props: Map<string, V>, args: Record<string, ir.Expr> | Held, slots: Record<string, ir.Node[]>, env: Env, key: string = path, events: Record<string, string> = {}): Piece[] {
     if (++this.depth > 64) {
       this.depth--;
       throw new Failure("Limit", `${name} places itself more than 64 deep`);
@@ -222,7 +222,7 @@ class Writer {
     }
   }
 
-  private widgetInner(name: string, path: string, props: Map<string, V>, args: Record<string, ir.Expr> | Map<string, V>, slots: Record<string, ir.Node[]>, env: Env, key: string, events: Record<string, string>): Piece[] {
+  private widgetInner(name: string, path: string, props: Map<string, V>, args: Record<string, ir.Expr> | Held, slots: Record<string, ir.Node[]>, env: Env, key: string, events: Record<string, string>): Piece[] {
     const p = (k: string) => props.get(k);
     switch (this.page.externWidget(name)?.piece) {
       case "paragraph": {

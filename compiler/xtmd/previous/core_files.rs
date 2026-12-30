@@ -1,4 +1,4 @@
-//! 0.3.2's core, as its tag has it: the files its checker is given, by name.
+//! 0.4.0's core, as its tag has it: the files its checker is given, by name.
 
 pub const SOURCES: &[(&str, &str)] = &[
     ("core/blocks.xtmdpack", include_str!("core/blocks.xtmdpack")),
@@ -10,6 +10,7 @@ pub const SOURCES: &[(&str, &str)] = &[
     ("core/list.xtmdpack", include_str!("core/list.xtmdpack")),
     ("core/markdown.xtmdpack", include_str!("core/markdown.xtmdpack")),
     ("core/mdblocks.xtmdpack", include_str!("core/mdblocks.xtmdpack")),
+    ("core/mdcalls.xtmdpack", include_str!("core/mdcalls.xtmdpack")),
     ("core/options.xtmdpack", include_str!("core/options.xtmdpack")),
     ("core/pack.xtmdpack", include_str!("core/pack.xtmdpack")),
     ("core/page.xtmdpack", include_str!("core/page.xtmdpack")),

@@ -33,12 +33,13 @@ THE TREE
   checks/                 compiler cases, the rule table, CommonMark, shared pages
   docs/                   specs (the language), guides (host, runtime, engine)
   notes/                  release notes, a file a version
-  tools/                  release, llm (checks these notes), cli-usability
+  tools/                  release, llm (checks these notes), cli-usability, score, frames
   brand/                  logo and icons
-  devbench/               video takes, recorded for demos
+  devbench/               video takes, recorded for demos; build recipes (lathe/)
   .github/                workflows, rulesets, pre-commit: the checks before a commit
   VERSION                 the release's version; tools/release/bump.mjs raises it everywhere
   README.md, CLAUDE.md    for people, for agents
+  FRAMES.md               a plan, not the spec: UI blocks, frames, and a check that a layout holds
   install.sh, install.ps1 one-line installers of the xtmd binary
 
 THE SHORTEST WAY THROUGH THE CODE

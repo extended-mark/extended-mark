@@ -2,7 +2,7 @@
 //!
 //! It reads every file of core, of the packs a build is given, and the document, finds what
 //! each name means (pass 1, names), works out the type of every expression (pass 2, types),
-//! and writes the checked program as IR. Constants are worked out with xtmd-eval, the same
+//! and writes the checked program as IR. Constants are worked out with eval, the same
 //! evaluator the native runtime uses.
 
 mod body;
@@ -13,19 +13,24 @@ mod fit;
 pub mod levels;
 mod passes;
 pub mod proof;
+mod rich;
 pub mod ty;
 mod migrations;
+pub use migrations::in_order;
+pub mod pieces;
 mod rir;
-pub use rir::{compile_rir, compile_rir_with, sha256_hex, RirOptions};
+mod shared;
+pub use rir::{compile_rir, compile_rir_with, sha256_hex, RirOptions, RIR_VERSION};
 mod versions;
 mod view;
 
-use crate::previous::ir::ir;
+use crate::previous::formats::ir;
 use crate::previous::syntax::ast::{self, Item};
 use crate::previous::syntax::diag::Diagnostic;
 use crate::previous::syntax::span::Span;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use shared::{Diags, Shared};
 use ty::{DefId, FnParam, Ty, Vars};
 
 /// Every code the checker reports.
@@ -53,9 +58,11 @@ pub mod codes {
     pub const EXPOSED_MUT: &str = "types.exposed-mut-parameter";
     pub const INTERFACE_ALONE: &str = "types.interface-alone";
     pub const CONSTANT: &str = "types.constant-failed";
+    pub const LET_NOT_CONSTANT: &str = "types.let-not-constant";
     pub const POSITIONAL: &str = "views.positional-argument";
     pub const UNKNOWN_INPUT: &str = "views.unknown-input";
     pub const MISSING_INPUT: &str = "views.missing-input";
+    pub const MISSING_SLOT: &str = "views.missing-slot";
     pub const CHILDREN_ONE_SLOT: &str = "views.children-need-one-slot";
     pub const UNKNOWN_SLOT: &str = "views.unknown-slot";
     pub const NAMED_TO_FN: &str = "views.named-arguments-to-fn";
@@ -63,7 +70,7 @@ pub mod codes {
     pub const NOT_A_VIEW: &str = "views.not-a-view";
     pub const EMPTY_MARKDOWN: &str = "widget.markdown-empty";
     pub const OPT_HOLE: &str = "prose.opt-hole";
-    pub const MD_HOLE: &str = "prose.md-in-hole";
+    pub const SENTENCE: &str = "prose.sentence-wanted";
     pub const SLOT_TYPE: &str = "views.slot-takes-its-type";
     pub const SLOT_LENGTH: &str = "views.slot-length";
     pub const BUILT_MARKDOWN: &str = "widget.built-markdown-reads-a-variable";
@@ -97,8 +104,11 @@ pub mod codes {
     pub const VIEW_NAMED_LIKE_WIDGET: &str = "names.view-named-like-a-widget";
     pub const DEPRECATED: &str = "names.deprecated";
     pub const BARE_STATE: &str = "prose.bare-state";
-    pub const SHADE_XTMD_FN: &str = "views.shade-given-an-xtmd-fn";
-    pub const SPOT_OUTSIDE: &str = "views.spot-outside-bounds";
+    pub const RENDERER_XTMD_FN: &str = "views.renderer-given-an-xtmd-fn";
+    pub const WARN: &str = "views.warn-false";
+    pub const MARKDOWN_PIECE: &str = "widget.markdown-piece";
+    pub const EXTERN_TOKENS: &str = "widget.extern-tokens";
+    pub const EXTERN_USES: &str = "widget.extern-uses";
     pub const HTML_COMMENT: &str = "prose.html-comment";
     pub const SURFACE: &str = "pack.surface";
     pub const VERSION_BREAK: &str = "pack.version-break";
@@ -106,7 +116,6 @@ pub mod codes {
     pub const MIGRATION_INCOMPLETE: &str = "pack.migration-incomplete";
     pub const MIGRATION_WHY: &str = "pack.migration-why";
     pub const REMOVED_USED: &str = "effects.removed-item-used";
-    pub const SIZING_TWICE: &str = "views.sizing-set-twice";
     pub const FN_CLASH: &str = "names.fn-clash";
     pub const WIDGET_REQUIRE: &str = "views.widget-require-false";
     pub const INLINE_REFUSED: &str = "prose.inline-refused";
@@ -135,6 +144,45 @@ pub struct Compiled {
     pub constants: HashMap<String, crate::previous::eval::Value>,
     /// Where each call this compile made into a node is written, for an editor: no IR holds it.
     pub sites: Vec<CallSite>,
+    /// Each slot a call leaves or gives wrongly, and each place a widget reads a slot of its own: what
+    /// `xtmd migrate` moves a file from 0.3's slots with.
+    pub slots: Vec<SlotFind>,
+}
+
+/// A slot where a call or its widget's own code uses it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SlotFind {
+    pub file: String,
+    /// The call's name, or the slot's name where it is read.
+    pub at: Span,
+    /// The call's own text, its block in code included; a prose call's block is after it.
+    pub whole: Span,
+    /// The widget, in full (`kit/box`), and the file it is declared in.
+    pub widget: String,
+    pub declared: String,
+    pub slot: String,
+    pub ty: ir::Type,
+    pub kind: SlotUse,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlotUse {
+    /// A call leaves it out, and it isn't `opt`.
+    LeftOut,
+    /// A prose call's plain block, for a widget with several slots: this is the first.
+    PlainBlock,
+    /// The widget's own code reads it.
+    Read,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct SlotRec {
+    pub file: usize,
+    pub at: Span,
+    pub whole: Span,
+    pub widget: DefId,
+    pub slot: String,
+    pub kind: SlotUse,
 }
 
 #[derive(Clone, Debug)]
@@ -275,6 +323,9 @@ pub struct ChannelSym {
     pub file: usize,
     pub values: Vec<FieldSym>,
     pub fns: Vec<(String, Vec<ParamSym>, Option<Ty>, Option<ir::Type>)>,
+    /// Its `tokens` line, as written and by their full names.
+    pub token_refs: Vec<ast::TokenRef>,
+    pub tokens: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -313,7 +364,7 @@ pub struct PackRec {
     pub provides: Option<HashSet<String>>,
 }
 
-pub const BUILTINS: &[&str] = &["number", "bool", "text", "duration", "list", "opt", "range", "view"];
+pub const BUILTINS: &[&str] = &["number", "bool", "text", "duration", "list", "opt", "range", "view", "rich_text"];
 
 /// Where the files, declarations and fns a compile adds start, after the ones it was given.
 #[derive(Clone, Copy, Default)]
@@ -344,40 +395,47 @@ pub enum RefTarget {
     /// An input, a slot, an event or a field of the declaration, by its name.
     Member(DefId, String),
     Case(DefId, String),
-    /// A fn called by its name: `slug` in `title.slug()`.
+    /// A fn called by its name, `slug` in `title.slug()`, imported by it or given as a value.
     Fn(usize),
+    /// A `let` read or imported by its name.
+    Let(usize),
 }
 
 #[derive(Clone)]
 pub struct Checker {
-    pub files: Vec<FileRec>,
-    pub packs: BTreeMap<String, PackRec>,
-    pub defs: Vec<Def>,
-    pub fns: Vec<FnSym>,
-    pub lets: Vec<LetSym>,
-    pub channels: Vec<ChannelSym>,
-    pub methods: HashMap<Recv, HashMap<String, Vec<usize>>>,
+    pub files: Shared<FileRec>,
+    pub packs: BTreeMap<String, Rc<PackRec>>,
+    pub defs: Shared<Def>,
+    pub fns: Shared<FnSym>,
+    pub lets: Shared<LetSym>,
+    pub channels: Shared<ChannelSym>,
+    pub methods: HashMap<Recv, Rc<HashMap<String, Vec<usize>>>>,
     pub vars: Vars,
-    pub diags: Vec<Found>,
-    pub decls: Vec<ir::Declaration>,
-    pub templates: Vec<ir::Template>,
+    pub diags: Diags,
     pub handlers: Vec<ir::Handler>,
     pub next_handler: usize,
     /// Token values from every tokens block: (token def, case) -> (file, value).
-    pub token_values: Vec<(DefId, String, usize, ast::Expr)>,
+    pub token_values: Shared<(DefId, String, usize, ast::Expr)>,
     /// The document's `$state` fields, and its extern channels' expose blocks.
     pub state: Option<(usize, ast::StateBlock)>,
     pub exposes: Vec<(usize, ast::Expose)>,
     /// Constants worked out at compile time, by the let's full name.
     pub constants: HashMap<String, crate::previous::eval::Value>,
+    /// The program of what this compile is made on.
+    pub(crate) base: Option<Rc<crate::previous::eval::Program>>,
     pub module: String,
     pub out: decl::Out,
     pub pending: Vec<body::Pending>,
+    /// What a sentence is wanted for, while the value given for it is checked: a heading, a cell.
+    pub sentence_for: Option<String>,
     pub next_site: usize,
     /// The template whose view is being made: `doc`, or a widget's full name.
     pub(crate) template_now: String,
     /// Each call made into a node, in which template, and where it is written.
     pub(crate) sites: Vec<SiteRec>,
+    pub(crate) slot_finds: Vec<SlotRec>,
+    /// Each migration's own fns: the file, the name, the fn.
+    pub(crate) migration_fns: Vec<(usize, ast::Ident, usize)>,
     /// The document's link reference definitions, by their normalized labels.
     pub prose_links: Vec<(String, String)>,
     pub prose_span: Span,
@@ -398,15 +456,9 @@ pub struct Checker {
     pub type_rules: Vec<declared::TypeRule>,
     /// `//@deprecated` declarations, by their file and where their name starts: the message.
     pub deprecated: HashMap<(usize, u32), String>,
-    /// The bounds of each plane being checked, innermost last, for its spots.
-    pub planes: Vec<Option<ir::Expr>>,
-    /// A spot's point and its plane's bounds, compared once the constants are known.
-    pub spot_checks: Vec<(usize, Span, ir::Expr, ir::Expr)>,
-    /// Sizing properties already reported as set twice, by file and where.
-    pub sizing_reported: std::collections::HashSet<(usize, u32)>,
     /// Calls of widgets that have `require` blocks, with their arguments: run at compile time
     /// when the inputs are constants.
-    pub require_checks: Vec<(usize, Span, DefId, BTreeMap<String, ir::Expr>)>,
+    pub require_checks: Vec<(usize, Span, DefId, BTreeMap<String, ir::Expr>, BTreeMap<String, Vec<ir::Node>>)>,
     /// Lets whose checking reported an error: not reported again when worked out.
     pub failed_lets: std::collections::HashSet<usize>,
     /// The declared fn type the lambda being checked is given to, contracts and all: what its
@@ -417,29 +469,31 @@ pub struct Checker {
 impl Checker {
     pub fn new() -> Checker {
         Checker {
-            files: Vec::new(),
+            files: Shared::default(),
             packs: BTreeMap::new(),
-            defs: Vec::new(),
-            fns: Vec::new(),
-            lets: Vec::new(),
-            channels: Vec::new(),
+            defs: Shared::default(),
+            fns: Shared::default(),
+            lets: Shared::default(),
+            channels: Shared::default(),
             methods: HashMap::new(),
             vars: Vars::default(),
-            diags: Vec::new(),
-            decls: Vec::new(),
-            templates: Vec::new(),
+            diags: Diags::default(),
             handlers: Vec::new(),
             next_handler: 0,
-            token_values: Vec::new(),
+            token_values: Shared::default(),
             state: None,
             exposes: Vec::new(),
             constants: HashMap::new(),
+            base: None,
             module: "doc".into(),
             out: decl::Out::default(),
             pending: Vec::new(),
+            sentence_for: None,
             next_site: 0,
             template_now: String::new(),
             sites: Vec::new(),
+            slot_finds: Vec::new(),
+            migration_fns: Vec::new(),
             prose_links: Vec::new(),
             prose_span: Span::default(),
             from: From::default(),
@@ -451,9 +505,6 @@ impl Checker {
             effects: effects::Effects::default(),
             type_rules: Vec::new(),
             deprecated: HashMap::new(),
-            planes: Vec::new(),
-            spot_checks: Vec::new(),
-            sizing_reported: Default::default(),
             require_checks: Vec::new(),
             lambda_want: None,
             failed_lets: Default::default(),
@@ -486,10 +537,7 @@ impl Checker {
 
     /// A diagnostic, once: a name read in several passes is reported where it is, not once a pass.
     fn report(&mut self, f: Found) {
-        let d = &f.diagnostic;
-        if !self.diags.iter().any(|x| x.file == f.file && x.diagnostic.code == d.code && x.diagnostic.span == d.span && x.diagnostic.message == d.message) {
-            self.diags.push(f);
-        }
+        self.diags.once(f);
     }
 
     /// A reference, logged when the log is on.
@@ -538,7 +586,7 @@ impl Checker {
         };
         let id = self.files.len();
         self.files.push(FileRec { path: src.path.clone(), src: Rc::from(src.text.as_str()), ast: Rc::new(file), pack: pack.clone(), scope: Scope::default() });
-        self.packs.entry(pack).or_default().files.push(id);
+        Rc::make_mut(self.packs.entry(pack).or_default()).files.push(id);
         Some(id)
     }
 
@@ -555,6 +603,7 @@ impl Checker {
             Ty::Text => "text".into(),
             Ty::Dur => "duration".into(),
             Ty::View => "view".into(),
+            Ty::Rich => "rich_text".into(),
             Ty::List(x) => format!("list<{}>", self.show(x)),
             Ty::Opt(x) => format!("opt<{}>", self.show(x)),
             Ty::Range(x) => format!("range<{}>", self.show(x)),
@@ -590,6 +639,7 @@ impl Checker {
             Ty::Text => ir::Type::named("core/text"),
             Ty::Dur => ir::Type::named("core/duration"),
             Ty::View => ir::Type::named("core/view"),
+            Ty::Rich => ir::Type::named("core/rich_text"),
             Ty::List(x) => ir::Type::of("core/list", vec![self.ir_ty(x)]),
             Ty::Opt(x) => ir::Type::of("core/opt", vec![self.ir_ty(x)]),
             Ty::Range(x) => ir::Type::of("core/range", vec![self.ir_ty(x)]),
@@ -627,7 +677,7 @@ impl Checker {
     }
 
     fn declare_type(&mut self, file: usize, pack: &str, name: &ast::Ident, def: DefId) {
-        let p = self.packs.get_mut(pack).unwrap();
+        let p = Rc::make_mut(self.packs.get_mut(pack).unwrap());
         if p.types.contains_key(&name.name) {
             self.error(file, codes::DUPLICATE, name.span, format!("`{}` is declared twice in pack `{}`", name.name, pack));
             return;
@@ -636,7 +686,7 @@ impl Checker {
     }
 
     fn declare_value(&mut self, file: usize, pack: &str, name: &ast::Ident, v: ValueSym) {
-        let p = self.packs.get_mut(pack).unwrap();
+        let p = Rc::make_mut(self.packs.get_mut(pack).unwrap());
         if p.values.contains_key(&name.name) {
             self.error(file, codes::DUPLICATE, name.span, format!("`{}` is declared twice in pack `{}`", name.name, pack));
             return;
@@ -731,7 +781,7 @@ impl Checker {
             }
             K::ExternBlock(b) => {
                 let id = self.channels.len();
-                self.channels.push(ChannelSym { full: format!("{}/{}", pack, b.name.name), name: b.name.name.clone(), pack: pack.to_string(), file, values: Vec::new(), fns: Vec::new() });
+                self.channels.push(ChannelSym { full: format!("{}/{}", pack, b.name.name), name: b.name.name.clone(), pack: pack.to_string(), file, values: Vec::new(), fns: Vec::new(), token_refs: Vec::new(), tokens: Vec::new() });
                 self.declare_value(file, pack, &b.name, ValueSym::Channel(id));
             }
             K::Pack(p) => {
@@ -743,12 +793,40 @@ impl Checker {
                         }
                     }
                 }
-                let rec = self.packs.get_mut(pack).unwrap();
+                let rec = Rc::make_mut(self.packs.get_mut(pack).unwrap());
                 rec.provides.get_or_insert_with(HashSet::new).extend(names);
             }
             K::Tokens(_) => {}
             // read against the surfaces when the pack is checked, never part of a page
-            K::Migration(_) | K::MigrationFn(_) => {}
+            K::MigrationFn(_) => {}
+            // a migration's own fns are named in its file, and run only when migrating
+            K::Migration(m) => {
+                for item in m.items.iter() {
+                    let ast::MigrationItem::Fn(f) = item else { continue };
+                    if let Some((on, _)) = &f.sig.on {
+                        self.error(file, codes::MIGRATION, on.span.to(f.sig.name.span), format!("a migration's own fn is called by its name: write `fn {}(…)`, with the {} as a parameter", f.sig.name.name, on.name));
+                        continue;
+                    }
+                    let id = self.fns.len();
+                    self.fns.push(FnSym {
+                        full: format!("{}/migration@{}.{}", pack, m.to.version.name, f.sig.name.name),
+                        name: f.sig.name.name.clone(),
+                        pack: pack.to_string(),
+                        file,
+                        span: f.sig.name.span,
+                        on: None,
+                        generics: Vec::new(),
+                        params: Vec::new(),
+                        ret: None,
+                        ret_ir: None,
+                        body: f.body.clone(),
+                        external: false,
+                        widget: None,
+                        sig: Some(f.sig.clone()),
+                    });
+                    self.migration_fns.push((file, f.sig.name.clone(), id));
+                }
+            }
         }
     }
 
@@ -775,6 +853,9 @@ impl Checker {
                     }
                 }
             }
+            // core's names are hidden by the file's own and by those it imports
+            let core_types: HashMap<String, TypeSym> = scope.types.iter().filter(|(_, t)| matches!(t, TypeSym::Def(_))).map(|(n, t)| (n.clone(), *t)).collect();
+            let core_values = scope.values.clone();
             let ast = self.files[file].ast.clone();
             for node in &ast.items {
                 let Item::Import(imp) = &node.item else { continue };
@@ -801,18 +882,23 @@ impl Checker {
                         if let Some(TypeSym::Def(d)) = t {
                             self.note_ref(file, one.span, one.span, RefTarget::Decl(d));
                         }
+                        match v {
+                            Some(ValueSym::Fn(f)) => self.note_ref(file, one.span, one.span, RefTarget::Fn(f)),
+                            Some(ValueSym::Let(l)) => self.note_ref(file, one.span, one.span, RefTarget::Let(l)),
+                            _ => {}
+                        }
                         add.push((name, t, v));
                     }
                 }
                 for (n, t, v) in add {
                     if let Some(t) = t {
-                        if scope.types.get(&n).map_or(false, |x| *x != t) {
+                        if scope.types.get(&n).map_or(false, |x| *x != t && core_types.get(&n) != Some(x)) {
                             self.error(file, codes::IMPORT_CLASH, imp.span, format!("`{}` is already a visible type: rename one with `as`", n));
                         }
                         scope.types.insert(n.clone(), t);
                     }
                     if let Some(v) = v {
-                        if scope.values.get(&n).map_or(false, |x| *x != v) {
+                        if scope.values.get(&n).map_or(false, |x| *x != v && core_values.get(&n) != Some(x)) {
                             self.error(file, codes::IMPORT_CLASH, imp.span, format!("`{}` is already a visible name: rename one with `as`", n));
                         }
                         scope.values.insert(n.clone(), v);
@@ -825,6 +911,15 @@ impl Checker {
             }
             for (n, v) in &own.values {
                 scope.values.insert(n.clone(), *v);
+            }
+            let of_migrations: Vec<(ast::Ident, usize)> = self.migration_fns.iter().filter(|(f, _, _)| *f == file).map(|(_, n, id)| (n.clone(), *id)).collect();
+            for (n, id) in of_migrations {
+                let own = scope.values.get(&n.name).map_or(false, |x| core_values.get(&n.name) != Some(x));
+                if own {
+                    self.error(file, codes::DUPLICATE, n.span, format!("`{}` is declared twice in this file", n.name));
+                    continue;
+                }
+                scope.values.insert(n.name.clone(), ValueSym::Fn(id));
             }
             self.files[file].scope = scope;
         }
@@ -855,6 +950,7 @@ impl Checker {
                             "text" => Ty::Text,
                             "duration" => Ty::Dur,
                             "view" => Ty::View,
+                            "rich_text" => Ty::Rich,
                             "list" => Ty::list(one()),
                             "opt" => Ty::opt(one()),
                             "range" => Ty::Range(Box::new(one())),
@@ -993,7 +1089,7 @@ impl Checker {
             // rules that need every signature: checked once they are known
             if let B::Named { name, .. } = &t.base {
                 match (self.lookup_type(file, &name.name), written) {
-                    (Some(TypeSym::Builtin(b @ ("bool" | "list" | "opt" | "view" | "range"))), ast::Contract::Range(r)) => {
+                    (Some(TypeSym::Builtin(b @ ("bool" | "list" | "opt" | "view" | "rich_text" | "range"))), ast::Contract::Range(r)) => {
                         self.error(file, codes::RANGE_UNORDERED, r.span, format!("a range is for numbers, durations, dates and other types that fit `ordered`; `{}` doesn't", b));
                     }
                     (Some(TypeSym::Def(d)), ast::Contract::Range(r)) => self.type_rules.push(declared::TypeRule::Range { file, span: r.span, def: d }),
@@ -1135,6 +1231,20 @@ impl Checker {
         }
     }
 
+    /// The declaration of a full name.
+    pub(crate) fn full_def(&self, full: &str) -> Option<DefId> {
+        self.defs.iter().position(|d| d.full == full)
+    }
+
+    /// Ready to compile on: what is here is shared from now on, and what only checking it needed is gone.
+    fn settle(&mut self) {
+        self.base = Some(Rc::new(self.program()));
+        self.out.settle();
+        self.known_at = HashMap::new();
+        self.sites = Vec::new();
+        self.slot_finds = Vec::new();
+    }
+
     pub fn generics(&mut self, file: usize, g: &Option<ast::Generics>) -> Vec<TParam> {
         let Some(g) = g else { return Vec::new() };
         let mut out = Vec::new();
@@ -1196,7 +1306,12 @@ fn core_checker(core: &[Source], logged: bool) -> Checker {
     }
     c.module = "core".into();
     for s in core {
-        c.add_file(s);
+        // the table of named characters is checked already, when the compiler is built
+        if !logged && s.text == crate::previous::syntax::markdown::ENTITIES_FILE {
+            c.add_file(&Source { path: s.path.clone(), text: passes::NO_ENTITIES.into() });
+        } else {
+            c.add_file(s);
+        }
     }
     c.collect();
     c.scopes();
@@ -1204,6 +1319,7 @@ fn core_checker(core: &[Source], logged: bool) -> Checker {
     c.signatures();
     c.check_declarations();
     c.bodies();
+    c.settle();
     c
 }
 
@@ -1225,8 +1341,8 @@ pub(crate) fn compile_with(mut c: Checker, packs: &[Vec<Source>], main: &[Source
         texts.entry(s.path.clone()).or_insert_with(|| s.text.clone());
     }
     if c.diags[before..].iter().any(|d| d.diagnostic.is_error()) {
-        let diagnostics = std::mem::take(&mut c.diags);
-        return (Compiled { module: None, diagnostics, texts, constants: HashMap::new(), sites: Vec::new() }, c);
+        let diagnostics = c.diags.take();
+        return (Compiled { module: None, diagnostics, texts, constants: HashMap::new(), sites: Vec::new(), slots: Vec::new() }, c);
     }
     c.collect();
     c.scopes();
@@ -1239,10 +1355,25 @@ pub(crate) fn compile_with(mut c: Checker, packs: &[Vec<Source>], main: &[Source
     }
     let failed = c.diags.iter().any(|d| d.diagnostic.is_error());
     let module = if failed { None } else { Some(c.module_ir()) };
-    let diagnostics = std::mem::take(&mut c.diags);
+    let diagnostics = c.diags.take();
     let constants = std::mem::take(&mut c.constants);
     let sites = c.sites.iter().filter(|s| s.file >= c.from.files).map(|s| CallSite { template: s.template.clone(), site: s.site.clone(), file: c.files[s.file].path.clone(), span: s.span }).collect();
-    (Compiled { module, diagnostics, texts, constants, sites }, c)
+    let slots = c
+        .slot_finds
+        .iter()
+        .filter(|r| r.file >= c.from.files)
+        .filter_map(|r| {
+            let DefKind::Widget { slots, .. } = &c.defs[r.widget].kind else { return None };
+            let ty = slots.iter().find(|s| s.name == r.slot)?.ir.clone();
+            Some(SlotFind { file: c.files[r.file].path.clone(), at: r.at, whole: r.whole, widget: c.defs[r.widget].full.clone(), declared: c.files[c.defs[r.widget].file].path.clone(), slot: r.slot.clone(), ty, kind: r.kind })
+        })
+        .fold(Vec::new(), |mut out: Vec<SlotFind>, f| {
+            if !out.contains(&f) {
+                out.push(f);
+            }
+            out
+        });
+    (Compiled { module, diagnostics, texts, constants, sites, slots }, c)
 }
 
 /// A reference in a file, as `xtmd migrate` reads it: the declaration's full name (`kit/chart`),
@@ -1274,6 +1405,7 @@ pub fn compile_refs(base: &Checker, packs: &[Vec<Source>], main: &[Source], modu
             RefTarget::Member(d, m) => (c.defs[*d].full.clone(), Some(m.clone()), false),
             RefTarget::Case(d, m) => (c.defs[*d].full.clone(), Some(m.clone()), true),
             RefTarget::Fn(f) => (c.fns[*f].full.clone(), None, false),
+            RefTarget::Let(l) => (c.lets[*l].full.clone(), None, false),
         };
         let found = FoundRef { file, at: r.at, whole: r.whole, decl, member, case };
         if !out.contains(&found) {
@@ -1281,6 +1413,44 @@ pub fn compile_refs(base: &Checker, packs: &[Vec<Source>], main: &[Source], modu
         }
     }
     (compiled, out)
+}
+
+/// As `compile_on`, with the names each of `main`'s files sees, by their full names: `quote` as
+/// `core/quote`.
+pub fn compile_scopes(base: &Checker, packs: &[Vec<Source>], main: &[Source], module: &str) -> (Compiled, HashMap<String, HashMap<String, String>>) {
+    let (compiled, c) = compile_with(base.clone(), packs, main, module);
+    let mut out = HashMap::new();
+    for f in c.files.iter().filter(|f| main.iter().any(|m| m.path == f.path)) {
+        let mut names: HashMap<String, String> = HashMap::new();
+        for (n, v) in &f.scope.values {
+            match v {
+                ValueSym::Fn(x) => names.insert(n.clone(), c.fns[*x].full.clone()),
+                ValueSym::Let(x) => names.insert(n.clone(), c.lets[*x].full.clone()),
+                ValueSym::Channel(x) => names.insert(n.clone(), c.channels[*x].full.clone()),
+            };
+        }
+        for (n, t) in &f.scope.types {
+            if let TypeSym::Def(d) = t {
+                names.insert(n.clone(), c.defs[*d].full.clone());
+            }
+        }
+        out.insert(f.path.clone(), names);
+    }
+    (compiled, out)
+}
+
+/// What the expression at `at` in a pack's file comes to, when it is a constant: what a migration
+/// works out (page 6). `None` when it isn't one, or the file doesn't compile.
+pub fn work_out(base: &Checker, packs: &[Vec<Source>], file: &Source, at: Span) -> Option<crate::previous::eval::Value> {
+    let mut c = base.clone();
+    c.typed = Some(HashMap::new());
+    let (compiled, c) = compile_with(c, packs, std::slice::from_ref(file), "doc");
+    let f = c.files.iter().position(|f| f.path == file.path)?;
+    let (_, x) = c.typed.as_ref()?.get(&(f, at.start, at.end))?.clone();
+    let mut prog = crate::previous::eval::Program::from_module(&compiled.module?);
+    prog.lets.extend(compiled.constants);
+    let mut m = crate::previous::eval::Machine::new(&prog, Box::new(crate::previous::eval::interp::Constants));
+    m.eval(&x).ok()
 }
 
 /// Compiles core, the packs and the document (or a pack) into one IR module.

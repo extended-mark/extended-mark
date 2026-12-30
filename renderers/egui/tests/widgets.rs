@@ -436,3 +436,78 @@ fn two_pages_share_a_window() {
     assert_eq!(presses.len(), 2);
     assert_ne!(presses[0], presses[1]);
 }
+
+const FRAMES: &str = r#"frame check_line(said: text) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
+            @icon(name = glyph.CHECK);
+            @label(value = said);
+        }
+    }
+}
+@@@
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP, room = room.TO(1)) {
+    @label(value = "A long sentence that says what this row is about, and goes on another line where it must, as this one does here.");
+    @press(label = "Change");
+}
+
+@frame(columns = 2) {
+    @press(label = "A");
+    @press(label = "B");
+    @press(label = "C");
+}
+
+@frame(direction = direction.ACROSS) {
+    @for (n in ["Ana", "Benedikt", "Charlotte-Alexandra", "Dee"]) {
+        @press(label = n);
+    }
+}
+
+@check_line(said = "Everything that was asked for is here, and it was looked at twice, by two people.");
+"#;
+
+/// Every root of a widget on the page, by its kind, in order from the top and the left.
+fn roots(h: &Headless, kind: &str) -> Vec<egui::Rect> {
+    let start = format!("{}@", kind);
+    let mut all: Vec<egui::Rect> = check::all(h.root()).into_iter().filter(|n| n.author_id().is_some_and(|a| a.starts_with(&start))).filter_map(|n| check::rect(&n)).collect();
+    all.sort_by(|a, b| (a.top().round(), a.left()).partial_cmp(&(b.top().round(), b.left())).unwrap());
+    all
+}
+
+#[test]
+fn a_frame_puts_its_children_where_there_is_room_for_them() {
+    for width in [320.0, 360.0, 800.0] {
+        let page = Page::new(common::ir(FRAMES, &[]), XtmdPage::options()).unwrap();
+        let mut h = Headless::new(XtmdPage::new(page).with_registry(set()), egui::vec2(width, 900.0), false);
+        h.settle().unwrap();
+        let labels = roots(&h, "label");
+        let press = roots(&h, "press");
+        assert_eq!((labels.len(), press.len()), (2, 8), "at {}", width);
+        // nothing sticks out of the page, and no two buttons overlap
+        for r in labels.iter().chain(&press) {
+            assert!(r.right() <= width + 0.5, "{:?} at {}", r, width);
+        }
+        for (k, a) in press.iter().enumerate() {
+            assert!(press[k + 1..].iter().all(|b| !a.shrink(0.5).intersects(b.shrink(0.5))), "{:?} at {}", press, width);
+        }
+        // the sentence gives way to the button beside it
+        assert!(labels[0].right() <= press[0].left(), "{:?} {:?}", labels[0], press[0]);
+        // columns: equally wide, the third under the first
+        assert!((press[1].width() - press[2].width()).abs() < 1.0 && (press[1].left() - press[3].left()).abs() < 1.0, "{:?}", press);
+        // a row wraps on a phone, and doesn't on a desk
+        let lines: std::collections::BTreeSet<i32> = press[4..].iter().map(|r| r.top().round() as i32).collect();
+        assert_eq!(lines.len() > 1, width < 400.0, "{:?} at {}", press, width);
+    }
+}
+
+#[test]
+fn cards_on_a_line_at_stretch_are_as_high_as_one_another() {
+    let page = std::fs::read_to_string(common::repo().join("renderers/testing/equal-heights.xtmd")).unwrap();
+    let h = common::mount(&page);
+    let mut cards: Vec<egui::Rect> = check::all(h.root()).into_iter().filter(|n| n.author_id().is_some_and(|a| a.starts_with("card@"))).map(|n| check::rect(&n).unwrap()).collect();
+    cards.sort_by(|a, b| (a.top(), a.left()).partial_cmp(&(b.top(), b.left())).unwrap());
+    assert_eq!(cards.len(), 4, "{cards:?}");
+    let high: Vec<f32> = cards.iter().map(|c| c.height()).collect();
+    assert!((high[0] - high[1]).abs() < 1.0 && cards[0].top() == cards[1].top(), "at align.STRETCH: {cards:?}");
+    assert!(high[3] > high[2] + 10.0, "left out, each is as high as what it holds: {cards:?}");
+}

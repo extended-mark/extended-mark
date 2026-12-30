@@ -11,8 +11,8 @@ package kit;
 
 //@about A set of components for documents.
 pack kit@1 {
-    uses core@2, charts@2;
-    provides card, stats, stat, checklist, task, tab, tabs, box, unit;
+    uses core@3, charts@2;
+    provides panel, stats, stat, checklist, task, tab, tabs, box, unit;
 }
 
 tokens brand {
@@ -23,17 +23,17 @@ tokens brand {
 ```
 
 | Line | Meaning |
-|---|---|
+| --- | --- |
 | `pack kit@1` | The pack's name and its version, a whole number. A new number means something that used the old one may break |
-| `uses core@2, charts@2;` | The packs this one imports from, each at the version it needs. `core` is imported by every file anyway; listing it pins the version of the language and of `core` the pack is written for |
+| `uses core@3, charts@2;` | The packs this one imports from, each at the version it needs. `core` is imported by every file anyway; listing it pins the version of the language and of `core` the pack is written for |
 | `provides …;` | Every name other packs may import: widgets, records, enums, types, interfaces, fns, `let` constants such as `unit` (page 7), and extern blocks. Anything not listed can only be used inside the pack |
 
-- **`import kit;`** makes every name `kit` provides usable in the file. **`import kit.stats;`** brings in that one name, and **`import kit.stats as kit_stats;`** brings it in under another name.
+- `import kit;` makes every name `kit` provides usable in the file. `import kit.stats;` brings in that one name, and `import kit.stats as kit_stats;` brings it in under another name.
 - **Fns added to a type, and the token cases a pack gives values to,** come with the pack: importing any of it brings them in. `as` renames a fn added to a type too: `import b.slug as b_slug;` brings `b`'s `text.slug` in as `text.b_slug`.
 - **A clash** between two imported names, two fns with one name on one type, or an import and a declaration in the file, is a compile error on the import. Core's names are no clash: a name the file imports or declares hides core's. Import the single names you need, or rename one with `as`. Names are never written with their pack in front.
 - **A pack has no state.** It holds no variables outside its widgets and no `expose` block: those belong to a document (below). Its widgets share values through `mut` inputs.
 - **A document** has no `package` line and no `pack` block. It imports above its `@@@` line and writes no versions: `import kit;`. Whoever builds the page decides which version of each pack it gets, by the packs it builds it with.
-- **`@` followed by a digit** names a version, and never starts a view, because a view's `@` is always followed by a name.
+- `@` **followed by a digit** names a version, and never starts a view, because a view's `@` is always followed by a name.
 
 ### Versions and migrations
 
@@ -72,12 +72,12 @@ migration kit@1 to kit@2 {
 - **A block** says what happens to the uses of one declaration. It is headed by the declaration's kind and its `kit@1` name: `widget chart`, `record stat`, `enum state`, `token color`, `fn text.slug`. A widget's event has a block of its own inside the widget's, `event click { … }`.
 - **Statements apply in order**, each to what the one before it left: after `rename(to = plot)`, the block is working on `plot`.
 - **A statement is a call with named arguments.** Where a parameter takes a name, the argument is written bare and checked: `input = color` is an input `chart` had in `kit@1`, and `to = tone` one `plot` has in `kit@2`. Anywhere else a name is the value the use gave, so in `set(input = values, value = values.map(…))` the first `values` is the input and the second its value. A case is written in full, `state.LATE`.
-- **`why`** is a text any statement takes. It is shown to whoever migrates, beside each change. Leaving it out of a statement that changes a use is a warning, `rename` aside, whose new name says what changed; `notify` says nothing without it, so there it is a compile error.
-- **`when`** is a condition some statements take, over the use: its inputs by name, `given(name)`, constants, and `&&`, `||` and `!`. The statement applies to the uses where it holds.
+- `why` is a text any statement takes. It is shown to whoever migrates, beside each change. Leaving it out of a statement that changes a use is a warning, `rename` aside, whose new name says what changed; `notify` says nothing without it, so there it is a compile error.
+- `when` is a condition some statements take, over the use: its inputs by name, `given(name)`, constants, and `&&`, `||` and `!`. The statement applies to the uses where it holds.
 - **The words** `migration` and `execute` are keywords. `to` means something only where a migration is written, so it stays free as a name.
 
 | Statement | What it does to each use |
-|---|---|
+| --- | --- |
 | `rename(to = …)` | The declaration has a new name. Every reference changes: calls, imports, types, record literals and `match` cases. With `input =`, `slot =`, `field =` or `arg =`, a member has one, and with `from =`, a case. The new name may be one a pack `kit@2` uses provides; a file that then needs an import is given it |
 | `move(from = …, to = …)` | What the use gives moves to another place: an input, a field of a record input (`style.color`), a slot, or, after a `wrap`, an input or slot of the widget around it (`frame.title`). The two places' types decide the conversion: a text moved into a slot becomes prose, a variable becomes a hole, and a slot moves into a text only where it holds plain text. A use that gives nothing moves nothing |
 | `set(input = …, value = …, when = …)` | The value is written where `when` holds, or into every use without it. The value may read the use's inputs, so `set` also converts. `field =` and `arg =` name a record's field and a fn's argument |
@@ -86,13 +86,13 @@ migration kit@1 to kit@2 {
 | `notify(why = …, when = …)` | Nothing changes. Whoever migrates is told, beside each use where `when` holds |
 | `execute { … }` | Any change. A fn body from the `kit@1` use to the `kit@2` one |
 
-- **`execute`** sees the `kit@1` use's inputs, slots and events by name. An input the use left out reads as `kit@1`'s default, and `given(name)` says whether the use wrote it. It returns the `kit@2` use, or nothing to remove the use. Every other statement is shorthand for an `execute`, and `notify`, `ask` and `confirm` can be called in one.
+- `execute` sees the `kit@1` use's inputs, slots and events by name. An input the use left out reads as `kit@1`'s default, and `given(name)` says whether the use wrote it. It returns the `kit@2` use, or nothing to remove the use. Every other statement is shorthand for an `execute`, and `notify`, `ask` and `confirm` can be called in one.
 - **On a fn and on an event**, `rename`, `add` and `drop` work from both sides of the call. A fn's use is a call: `add(arg = sep, value = "-")` writes the argument into every call. An event's use is a handler: `add(arg = at)` gives every handler the parameter, which the widget supplies. A handler written in place changes in place, and one given by name is wrapped in a fn that calls it.
 - **A value is worked out when migrating** where the use gives a constant. Anything else passes through as the code it is, so `values.map(…)` is written as `sales.map(…)`. A decision about a value that isn't a constant can't be made then, so that use is put to the person, as `ask` does.
-- **`ask(why = …, options = […])`** is a choice about one use, made by whoever migrates. **`confirm(why = …)`** is one yes or no for the whole migration. Each `confirm` is numbered in the order it comes up, so a yes can be given to some and not others. Whoever migrates sees every question before answering any. Where no one can be asked, the answers come from a file, and a question nothing answers stops the migration before anything is written. A use nobody answers, or that no statement can finish, stops its file from being written; whoever migrates can instead have the file written with that use left as it was and a TODO above it.
+- `ask(why = …, options = […])` is a choice about one use, made by whoever migrates. `confirm(why = …)` is one yes or no for the whole migration. Each `confirm` is numbered in the order it comes up, so a yes can be given to some and not others. Whoever migrates sees every question before answering any. Where no one can be asked, the answers come from a file, and a question nothing answers stops the migration before anything is written. A use nobody answers, or that no statement can finish, stops its file from being written; whoever migrates can instead have the file written with that use left as it was and a TODO above it.
 - **A migration fn**, `migration fn name(…) { … }`, is a migration to reuse. Its parameters are names, such as an `input` or a `list<input>`, or values; its body is statements, `for`, `if` and other migration fns. Called in a block, it works on that block's declaration, and it is checked there, against that declaration. Core declares the statements and four helpers written as migration fns: `add`, a `set` for a member `kit@1` didn't have; `nest` and `flatten`, `move`s into a record and out of one; and `split`, which puts each use of one case to the person, with the cases it may become.
 - **A fn in a migration** works out values for its statements, and runs only when migrating. A use that gives a variable can't have it written in, so that use is asked, unless the fn calls one that `kit@2` provides.
-- **`example(before = …, after = …)`** is a test. The compiler runs `before` through its block, and an `after` that doesn't match is a compile error.
+- `example(before = …, after = …)` is a test. The compiler runs `before` through its block, and an `after` that doesn't match is a compile error.
 
 **A surface** is what a released version provided, kept beside the later ones: a file in the pack's folder whose `package` line carries the version. It holds declarations only, each widget and fn as an `extern` signature, and records, enums, token types, `tokens` blocks, aliases, interfaces and `let` constants as they were, without `require` blocks. The tools write it from the pack when a version is released, and nobody edits it. Its names are never in the pack's scope and can't be imported; it is read only against the pack and its migrations.
 
@@ -125,14 +125,14 @@ The compiler writes a build in two forms. The **IR** is what a page runs from: c
 `xtmd decompile` is the other way: it writes a resolved IR back as source, every name as its file knows it and every comment in its place, in `xtmd fmt`'s layout, and what it writes compiles to the same resolved IR. It reads an IR too, and then writes the page again from what it runs: what an IR doesn't keep, such as comments, the Markdown's spelling and the order of a call's arguments, is written anew, and each kind of it is said, as a warning.
 
 | Resolved IR | Written by |
-|---|---|
+| --- | --- |
 | 1 | xtmd 0.3.0 to 0.3.2 |
 | 2 | xtmd 0.4 |
 
 **A release moves what was written for the release right before it**, and nothing older: a tree written for an earlier release is moved by each release in between, in turn, patch releases too, each by its own `xtmd`. It moves it by what each release understands of it, never by its text:
 
 1. **The release before reads it.** Each release's command line carries the front end of the release before it, and only that one: it gives each file's resolved IR, the snapshot of what is written, and each document's Markdown, as that release understood them. A tree the release before doesn't take as valid is not moved.
-2. **One step.** The resolved IR is moved to this release's by its one step, from JSON to JSON, by names and types. core is a pack like any other, with a surface for each version a release shipped and a migration to the next: Extended Mark 0.4's core is `core@2`, and the step from 0.3 applies core's migration from `core@1` after what the language changed, before any of the tree's packs. A release whose files need moving has a step even when the resolved IR's shape stays. What the step is given is checked against the schema its version had, which is kept, and what it makes against this version's.
+2. **One step.** The resolved IR is moved to this release's by its one step, from JSON to JSON, by names and types. core is a pack like any other, with a surface for each version a release shipped and a migration to the next: Extended Mark 0.4.1's core is `core@3`, and the step from 0.4.0 applies core's migration from `core@2` after what the language changed, before any of the tree's packs. A release whose files need moving has a step even when the resolved IR's shape stays. What the step is given is checked against the schema its version had, which is kept, and what it makes against this version's.
 3. **What a person decides.** The step asks what only a person can decide, by a question with an id; whoever migrates answers it, or a file does. What no answer can move is left as it was, with a TODO above it.
 4. **Printed and checked.** Every file is written again from the resolved IR, in `xtmd fmt`'s layout with its comments, and compiled back to its resolved IR, which must be what the step made: the files written mean what the step decided. Each document's Markdown is compared with the release before's, and a difference is a warning: the Markdown misses what a page does, and a step may change it on purpose.
 5. **Said out loud.** A migration moves what is plain and never promises the result. Every TODO, question and warning is listed, and a run that writes a TODO, or waits on a question, ends with exit code 3.
@@ -150,13 +150,13 @@ A page's IR is whole, never changes as the page runs, and holds only what the pa
 - **Tokens.** The cases the page names, and the ones the widgets it calls and core's `page` say they are drawn with (`tokens`).
 - **What is read and written.** Each place in a view says what it reads of what may change (`reads`): each input and argument, a loop's list, a condition, a `match`'s value, a view placed, a `let` and a rule, each by the name of the variable, input, slot or extern value, or `any` for what only the running page can tell. A place that says nothing reads nothing that changes, and is the same for as long as the page is open. A fn, a handler and an exposed fn say what they may read and write (`writes`), the fns they call included.
 - **What is proved of a number.** An operator says `whole` when the compiler has proved that what it works on, and the number it gives, are whole and within 9007199254740991 of zero, so any platform's whole numbers hold them exactly.
-- **`needs`** is every extern the page takes, by who gives it: core's widgets and fns from the platform (the runtime and the widget set), a pack's externs, by its version, from whoever supplies the pack, and from the host every value and fn it takes, a value of core's `page` among them (`core/page.width`).
+- `needs` is every extern the page takes, by who gives it: core's widgets and fns from the platform (the runtime and the widget set), a pack's externs, by its version, from whoever supplies the pack, and from the host every value and fn it takes, a value of core's `page` among them (`core/page.width`).
 - **Short.** What is empty is left out, and so is a widget's Markdown that is its view. A call lists the levels it needs beyond `core.draw`.
 
 Its `version` is a whole number of its own, apart from xtmd's: 4 here. It moves only when what reads one version would read the next wrongly. A runtime and an engine are each written for one version and say which; each refuses a page of another, with both numbers and what to do: "this page is IR 3, this runtime reads IR 4: run xtmd migrate". A runtime checks `needs` when a page loads, and an engine when it builds one: a fn of core it doesn't have refuses the page, an extern widget nobody supplies shows its Markdown, and the host can ask for the fns and values nobody gives yet.
 
 | IR | Written by | Read by the modules of |
-|---|---|---|
+| --- | --- | --- |
 | 3 | xtmd 0.3.0 to 0.3.2 | Extended Mark 0.3.0 to 0.3.2 |
 | 4 | xtmd 0.4 | Extended Mark 0.4 |
 
@@ -205,7 +205,7 @@ widget tally(mut points: int) {
     }
 
     view {
-        @row(gap = space.S, align = align.CENTER) {
+        @frame(direction = direction.ACROSS, align = align.CENTER) {
             @label(value = "\{points} \{scores.unit}");
             @press(label = "Add a point", click = add);
             if (let top: list<number> = scores.best) {
@@ -226,9 +226,9 @@ widget tally(mut points: int) {
 @tally(points = $state.points);
 ```
 
-- **`$state`** holds the only variables outside widgets: one block per document, above its `@@@` line. Every widget and fn in the document reads a field as `$state.name`, and only actions assign one. Contracts and `require` blocks link the fields, and every change checks the rules that read it (page 2).
+- `$state` holds the only variables outside widgets: one block per document, above its `@@@` line. Every widget and fn in the document reads a field as `$state.name`, and only actions assign one. Contracts and `require` blocks link the fields, and every change checks the rules that read it (page 2).
 - **A pack's widget** can't see `$state`. It takes what it shares as a `mut` input, as `tally` takes `points`, and the document passes it a field. So everything shared is in one place, where the document's own rules can link it. `tally`'s input is an `int` with no range, so whole-number arithmetic proves `points + 1`; each write back is checked against the field's own `int 0...` (page 2, sharing).
-- **The host reads and writes `$state`.** It can get the whole of it and set any field. A write from the host is checked like any change: one that breaks a contract or a `require` is refused, and the host is told; one that fits redraws the page once. The host never watches `$state`. It hears what happened only when Extended Mark calls one of a channel's fns, as an event.
+- **The host reads and writes** `$state`**.** It can get the whole of it and set any field. A write from the host is checked like any change: one that breaks a contract or a `require` is refused, and the host is told; one that fits redraws the page once. The host never watches `$state`. It hears what happened only when Extended Mark calls one of a channel's fns, as an event.
 - **extern values** flow from the host to Extended Mark. Each has a type and a default, and is constant to Extended Mark code. When the host changes one, everything that reads it is worked out again. The runtime checks each value against its type as it arrives. One that doesn't fit is dropped, the default is used, and the host is told.
 - **extern fns** are the same two kinds as every fn. Without a return type, one is an action sent to the host, and can only be called from event handlers, never while drawing: that is how the page tells the host what happened, as `saved` does. With a return type, it changes nothing: it is a value only its supplier can work out, such as `moment.local`, and may be called while drawing. The supplier has to give the same answer for the same arguments. A shader for `shade` (page 5) is one of these, and the renderer runs it for every pixel.
 - **Waiting.** Extended Mark has no waiting and no callbacks. Something that isn't there yet is an `opt` extern value, and the view says what to show for both cases, as `best` does above.
@@ -238,15 +238,16 @@ widget tally(mut points: int) {
 **extern in front of a declaration** means it is supplied from outside Extended Mark: `extern type`, `extern fn` and `extern widget`. Who supplies it depends on where it is declared.
 
 | Declared in | Supplied by |
-|---|---|
+| --- | --- |
 | `core` | The widget set, for its widgets, each of which a host may replace; the runtime, for its fns; the renderer, for what only its platform knows (`page`, `moment.local`) |
 | A pack | The pack, for each platform it supports. Any pack may declare extern widgets and fns of its own |
 | A document's `extern` block | The host, when it mounts the page |
 
 - **Its declaration is all of it.** What an extern widget takes in, what comes back, what it needs and what it looks like as Markdown are in its declaration, for core's externs and any pack's alike, and nothing may depend on anything else about it.
-- **`tokens color.LINE, radius.CARD;`**, in an extern widget's body or an extern block's, lists the tokens its look comes from, a token on its own standing for every case that carries no value. A page holds the tokens it names itself and those its externs list, and no others. An extern block's are the page's own: core's `page` lists what the page's background and words are drawn with.
-- **`uses core.gfx;`** says which level drawing it needs (below).
-- **`require` and `warn`** say what it expects of its inputs and slots (page 2).
+- `tokens color.LINE, radius.CARD;`, in an extern widget's body or an extern block's, lists the tokens its look comes from, a token on its own standing for every case that carries no value. A page holds the tokens it names itself and those its externs list, and no others. An extern block's are the page's own: core's `page` lists what the page's background and words are drawn with.
+- `uses core.gfx;` says which level drawing it needs (below).
+- `least` says the smallest width the widget is of use at, as a number of the text's size: `least 8;`. With `for` it names the input whose text the widget shows, a `text` or a `rich_text`, and a shorter text needs only its own width: `least 5 for label;`. After `+` stands what the widget draws around it: `least 5 for label + 2.1;`. A widget that holds children needs what they need, and what is after the `+`. One that says nothing is taken to need 5. A frame is held to these widths (page 5), and its implementer draws the widget whole at that width.
+- `require` **and** `warn` say what it expects of its inputs and slots (page 2).
 - **Its Markdown** is required. It is a block, as any widget's (page 3), or `markdown { }`, which writes nothing, or one of Markdown's own pieces: `markdown #quote;` (page 5).
 - **Nobody supplies it.** An extern widget nobody supplies shows its Markdown instead, whether it is core's or a pack's. A shader nobody supplies draws nothing, and is reported when the page is mounted.
 - **A default.** Only an `extern fn` may have a body, which is its default: it runs when its supplier gives none, and a supplier may replace it.
@@ -273,7 +274,7 @@ An engine is a program. `xtmd export docs --out dist --engine web` runs it: ever
 package acme;
 
 pack acme@1 {
-    uses core@2;
+    uses core@3;
     implements core.draw@1, core.live@1;
     provides jump;
 }
@@ -295,9 +296,9 @@ extern widget jump(to: opt<view>, label: text) {
 `core.draw`, `core.live` and `core.gfx` are levels, fixed by this spec. They are not interfaces and are not declared in any file. An extern widget says the levels it needs beside `core.draw` with `uses`.
 
 | Level | What the platform can do | What needs it |
-|---|---|---|
+| --- | --- | --- |
 | Markdown only | Compile, and write every widget's Markdown | Nothing more. Every widget has a markdown block, perhaps an empty one, or is a Markdown block, so this always works |
-| `core.draw` | Draw the 33 extern widgets of `core.draw`, Markdown's own blocks and what its sentences are made of, `plane` and `spot` among them, glyphs, tokens and page values. The other base widgets are written in Extended Mark on top of them | Every widget |
+| `core.draw` | Draw the 34 extern widgets of `core.draw`, Markdown's own blocks and what its sentences are made of, `plane` and `spot` among them, glyphs, tokens and page values. The other base widgets are written in Extended Mark on top of them | Every widget |
 | `core.live` | Hold variables and change `$state`, run events and redraw, and move a plane as the reader drags, pinches or scrolls | A call that has variables of its own, gives a variable to a `mut` input, or sets an event to a handler that can change something (one that assigns a variable, calls an extern action, or invokes an event its own caller set), or that places one that does. An event that is declared but never set needs nothing. Without `core.live`, `$state` keeps its starting values and never changes, and a plane is drawn where its centre puts it and doesn't move |
 | `core.gfx` | Draw its 7 widgets: a `canvas`, and the `layer`s of `circle`s, `path`s, `place`d widgets, `handle`s and `shade`s that go on a canvas or on a plane's background | Those widgets, so a plane with a background too, and any pack's extern widget that `uses core.gfx` |
 | `core.motion` | A reserved name for timed controls | Nothing in this spec. See page 8 |
@@ -324,7 +325,7 @@ A host draws any page from the tree with no more than this page, page 5's extern
 **The tree.** It is the page's calls of extern widgets, in order, worked out. Extended Mark's own widgets aren't in it: the calls they make are. A node has:
 
 | Part | What it is |
-|---|---|
+| --- | --- |
 | `id` | Who it is: its own on the page, and the same for as long as it is there. A loop's widget follows its item, so a row that moves keeps its id, and with it its place on the screen, its focus and what is typed in it. The same IR and data give the same ids, on a server as in a browser |
 | `widget` | The extern widget, by its full name |
 | `inputs` | Every input by its name, worked out, with its default when the call gave none, in the IR's form: `{ "num": "3" }`. A token is its name, `{ "token": "core/color.OK" }`. A slot is an input like any other, and holds widgets: `{ "nodes": [ … ] }`. So does an input that is a `rich_text` or a `view`, wherever in a value it is. A fn is `{ "fn": { "version": 3 } }` |
@@ -337,7 +338,7 @@ A sentence is nodes too: `words`, the marks around them, and any other widget am
 **What a host calls.**
 
 | Call | What it does |
-|---|---|
+| --- | --- |
 | `tree()` | The tree now |
 | `event(id, name, arguments)` | The reader's event on a widget |
 | `write(id, input, value)` | A widget writing a `mut` input: checked, then done or refused |
@@ -364,7 +365,7 @@ Every value in either direction is JSON in the IR's form. A runtime gives these 
 A failure is a bug that could not be caught at compile time. There are no exceptions to catch. Each failure is contained and reported, and the rest of the page carries on.
 
 | Failure | When |
-|---|---|
+| --- | --- |
 | A number that doesn't fit | A division by zero, or a result too large for decimal128 |
 | A broken rule | A `require` or a slot's length contract, false for values that are not constants: a widget's, a record's when it is made without `try`, and every one that reads a value that has just changed, `$state`'s among them |
 | A position outside a list | `xs[i] = value`, `remove_at` or `move` with one |
@@ -374,11 +375,11 @@ A failure is a bug that could not be caught at compile time. There are no except
 | A limit passed | Steps, items or depth |
 
 | Where it happens | What the reader sees | What is kept |
-|---|---|---|
+| --- | --- | --- |
 | While drawing a widget, or a call, a branch, a loop or a `let` of the document's own | The widget's node, or the document's, says why (`failed`), and a short notice with the message is shown in its place. In Markdown it is a quote block. The page has no source to point into: an editor that has it shows where the failed call is written. It is tried again when an input or variable it reads changes | The rest of the page, and all variables |
 | In an event handler | Nothing changes on the page | Everything the handler changed is undone, and the handler stops |
 | In a write from the host or a widget, or a call of an exposed fn with an argument that isn't of its type | Nothing changes on the page | Everything: the write is refused, and the host is told |
-| At compile time, when the compiler can see it | A compile error on the line | |
+| At compile time, when the compiler can see it | A compile error on the line |  |
 
 Every failure is also reported to the host with its message and line. A broken rule inside `try` is not a failure: it gives `opt.NONE`.
 
@@ -389,7 +390,7 @@ A literal is never a failure. Its type's `from` runs only at compile time, with 
 A warning never stops a page from compiling.
 
 | Warning | When |
-|---|---|
+| --- | --- |
 | An empty `markdown { }` | Where the widget is declared, so it shows whenever that file is compiled, a pack's included |
 | A `warn` that is false | At compile time when what it reads is constant. When the page runs, it is told to the host, not as a failure: nothing is refused |
 | An Extended Mark fn given to `shade` | At compile time: the runtime calls it for every pixel within the step limit, so only small areas fit |
@@ -402,9 +403,11 @@ A warning never stops a page from compiling.
 Every loop ends, but a fn can call itself and a list can keep growing, so the runtime also counts.
 
 | Limit | Value | Applies to |
-|---|---|---|
+| --- | --- | --- |
 | Items | 10,000 | Any list, text split, or range that is walked |
 | Steps | 1,000,000 | One redraw or one event handler. A step is one statement, one call or one turn of a loop |
 | Depth | 64 | Calls inside calls, and widgets inside widgets. The same as the renderer the docs use today |
 
 The compiler uses the same limits when it runs `from`, `require` and contracts on constants, where passing one is a compile error.
+
+<!-- Made from 06-hosts-packs-implementers.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

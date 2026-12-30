@@ -18,6 +18,9 @@ XtmdLiveDoc(
 )
 ```
 
+`streaming = true` says the text is still arriving, as an agent writes it: the page follows it to its last word. False
+with the last of it ([how](../../docs/guides/runtime.md#a-text-that-is-still-arriving)).
+
 - A text that compiles replaces the page, keeping `$state` where its fields still exist. One that
   doesn't leaves the last page that did.
 - The compile runs off the main thread (`LiveCompiler.build`). Core is compiled the first time,

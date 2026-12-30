@@ -38,7 +38,7 @@ private fun tokenOf(v: Val?): Double = when (v) {
     else -> 0.0
 }
 
-private val CONTAINERS = setOf("core/flex", "core/grid", "core/cell", "core/sizing", "core/spot")
+private val CONTAINERS = setOf("core/frame", "core/card", "core/spot")
 
 /** A drawn widget's size: width and height. */
 fun sizeOf(d: Node): Pair<Double, Double> {
@@ -48,8 +48,8 @@ fun sizeOf(d: Node): Pair<Double, Double> {
     if (d.widget in CONTAINERS) {
         val sizes = kids.map(::sizeOf)
         val between = gap * maxOf(0, sizes.size - 1)
-        // a flex lines its children up along its axis; everything else here stacks them
-        val across = d.widget == "core/flex" && (d.props["axis"] as? Val.Case)?.name == "X"
+        // a frame lines its children up the way it goes; everything else here stacks them
+        val across = d.widget == "core/frame" && (d.props["direction"] as? Val.Case)?.name == "ACROSS"
         val w = if (across) sizes.sumOf { it.first } + between else maxOf(0.0, sizes.maxOfOrNull { it.first } ?: 0.0)
         val h = if (across) maxOf(0.0, sizes.maxOfOrNull { it.second } ?: 0.0) else sizes.sumOf { it.second } + between
         return (w + 2 * pad) to (h + 2 * pad)

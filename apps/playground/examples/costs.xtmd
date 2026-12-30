@@ -1,0 +1,62 @@
+record cost {
+    what: text;
+    amount: number;
+}
+
+$state {
+    costs: list<cost> = [
+        cost { what = "Train tickets", amount = 184 },
+        cost { what = "The cabin", amount = 420 },
+        cost { what = "Groceries", amount = 96 },
+    ];
+    people: int 1..8 = 4;
+    what: text = "";
+    amount: number 0..500 = 50;
+}
+
+fn total(): number {
+    return $state.costs.map(fn(c) { return c.amount; }).sum().or(0);
+}
+
+//@about Puts what the form says on the list, and empties it.
+fn add_cost() {
+    if ($state.what.trim() != "") {
+        $state.costs.add(cost { what = $state.what.trim(), amount = $state.amount });
+        $state.what = "";
+    }
+}
+@@@
+# A weekend away
+
+What it cost, and what each of us owes.
+
+@tiles {
+    @tile(label = "In all", value = "\{total()} €");
+    @tile(label = "Each", value = "\{(total() / $state.people).fmt(2)} €");
+}
+
+@slider(value = $state.people, label = "People");
+
+@items {
+    @mut for (item in $state.costs) {
+        @if (mut c: cost = item) {
+            @entry(title = c.what, note = "\{c.amount} €") {
+                @press(label = "Remove \{c.what}", kind = press_kind.PLAIN, click = fn() { $state.costs.remove(c); });
+            }
+        }
+    }
+}
+
+@if ($state.costs.len() == 0) {
+    @empty(title = "Nothing spent yet", icon = glyph.CART);
+}
+
+@form {
+    @slot fields {
+        @field(value = $state.what, label = "What for", placeholder = "Firewood", submit = add_cost);
+        @slider(value = $state.amount, label = "Euros");
+    }
+    @slot buttons {
+        @press(label = "Add it", tone = color.ACCENT, disabled = $state.what.trim() == "", click = add_cost);
+    }
+}

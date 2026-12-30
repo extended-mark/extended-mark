@@ -1,0 +1,11 @@
+$state {
+    size: text = "M";
+}
+@@@
+@choices {
+    @for (s in ["XS", "S", "M", "L", "XL"]) {
+        @press(label = s, kind = press_kind.OPTION, selected = $state.size == s, click = fn() { $state.size = s; });
+    }
+}
+
+You picked \{$state.size}.

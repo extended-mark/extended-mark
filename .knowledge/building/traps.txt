@@ -1,5 +1,7 @@
 TRAPS
 - npm tests pass against an old dist or an old xtmd binary: rebuild what you changed.
+- Until VERSION is raised, npm brings the RELEASED binary under its number, and the npm packages prefer it:
+  tools/release/build-ts.mjs names compiler/target/release/xtmd in XTMD_BINARY; by hand, set it yourself.
 - cargo's workspace is in compiler/: from the root use --manifest-path compiler/Cargo.toml.
 - Adding lines to a spec page moves the lines in checks/rules.json.
 - Svelte and Angular ship or compile their own sources: run their tests, not only React's.
@@ -8,4 +10,5 @@ TRAPS
 - A package moved or renamed leaves old links in node_modules: remove it and install again.
 - Robolectric fetches its Android from Maven while tests run: a module whose every test fails at once may be
   that (tools/release/android-failures.py).
-- compiler/npm/wasm's tests start the binary twice a case: minutes on a busy machine, not a hang.
+- Each start of `xtmd` compiles core first, most of what a small page costs. A test over many documents gives
+  them to one run (`xtmd compile a b … --out dir --format json`: a line a file says where its IR went).

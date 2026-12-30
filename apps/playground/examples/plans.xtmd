@@ -1,0 +1,43 @@
+record plan {
+    name: text;
+    price: number;
+    about: text;
+}
+
+$state {
+    plans: list<plan> = [
+        plan { name = "Solo", price = 9, about = "One person, ten projects." },
+        plan { name = "Studio", price = 24, about = "Five people, as many projects as you like." },
+        plan { name = "Company", price = 60, about = "Everybody, and a person to call." },
+    ];
+    yearly: bool = false;
+    chosen: text = "";
+}
+
+//@about What a plan costs a month: a year paid at once is a fifth less.
+fn monthly(p: plan): number {
+    return $state.yearly ? p.price * 0.8 : p.price;
+}
+@@@
+# Choose a plan
+
+Every plan starts with 14 days for free.
+
+@press(label = "Pay by the year, and a fifth less", kind = press_kind.SWITCH, selected = $state.yearly, click = fn() { $state.yearly = !$state.yearly; });
+
+@cards {
+    @for (p in $state.plans) {
+        @card {
+            @label(value = p.name, weight = weight.BOLD);
+            @label(value = "\{monthly(p).fmt(2)} € a month", size = text_size.LARGE);
+            @label(value = p.about, tone = color.MUTED);
+            @press(label = $state.chosen == p.name ? "\{p.name} is yours" : "Take \{p.name}", tone = $state.chosen == p.name ? color.OK : color.ACCENT, click = fn() { $state.chosen = p.name; });
+        }
+    }
+}
+
+@if ($state.chosen != "") {
+    @card(tone = color.OK) {
+        **\{$state.chosen} it is.** Nothing is charged for 14 days.
+    }
+}

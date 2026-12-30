@@ -13,6 +13,8 @@
 
 pub mod a11y;
 pub mod fns;
+pub mod frame;
+pub mod least;
 pub mod look;
 pub mod rich;
 pub mod values;
@@ -262,6 +264,9 @@ pub struct Drawing {
     look: Look,
     measured: Measured,
     spaces: Vec<Space>,
+    /// By a widget's id: how high the line it stands on is, for one that is as high as its line, and how high it is of
+    /// itself, once drawn.
+    lines: HashMap<String, (f32, Option<f32>)>,
     errors: Vec<String>,
     /// The page's own id: every widget's id is made from it, so two pages can share a window.
     page_id: Id,
@@ -280,6 +285,7 @@ impl Drawing {
             look: Look::default(),
             measured: Measured::default(),
             spaces: Vec::new(),
+            lines: HashMap::new(),
             errors: Vec::new(),
             page_id,
         }
@@ -324,7 +330,13 @@ impl Drawing {
         let gap = self.look.space(host, "M");
         ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
         ui.style_mut().interaction.selectable_labels = false;
-        for d in nodes {
+        // two groups in a row are two parts of the page, and stand a page's room apart
+        let part = |d: &Drawn| matches!(d.widget.as_str(), "core/frame" | "core/card");
+        let parts = self.look.space(host, "XL");
+        for (k, d) in nodes.iter().enumerate() {
+            if k > 0 && part(&nodes[k - 1]) && part(d) {
+                ui.add_space(parts - gap);
+            }
             draw(host, self, ui, d);
         }
         // a widget that left the page leaves with its instance
@@ -460,6 +472,21 @@ impl<'a> Ctx<'a> {
         draw(self.host, self.frame, ui, d);
     }
 
+    /// Draws a child on a line this high: a surface in it fills the line. Gives how high the child is of itself, when it
+    /// said.
+    pub fn child_on(&mut self, ui: &mut Ui, d: &Drawn, high: f32) -> Option<f32> {
+        self.frame.lines.insert(d.id.clone(), (high, None));
+        self.child(ui, d);
+        self.frame.lines.remove(&d.id).and_then(|l| l.1)
+    }
+
+    /// How high the line is that this widget fills, if it is to fill one; it says how high it is of itself.
+    pub fn line(&mut self, own: f32) -> Option<f32> {
+        let l = self.frame.lines.get_mut(&self.at.id)?;
+        l.1 = Some(own);
+        Some(l.0)
+    }
+
     /// Draws a slot's widgets into a ui, in order.
     pub fn slot(&mut self, ui: &mut Ui, name: &str) {
         let at = self.at;
@@ -535,6 +562,16 @@ impl<'a> Ctx<'a> {
     /// A length token, in points.
     pub fn length(&self, v: Option<&Value>) -> Option<f32> {
         self.frame.look.number(self.host, v)
+    }
+
+    /// One of core's spaces by name: `M`, `L`.
+    pub fn space_step(&self, name: &str) -> f32 {
+        self.frame.look.space(self.host, name)
+    }
+
+    /// One of core's corners by name: `CARD`.
+    pub fn radius_step(&self, name: &str) -> f32 {
+        self.frame.look.radius(self.host, name)
     }
 
     /// The root of one of our widgets: a ui with this widget's id, named as its root for the

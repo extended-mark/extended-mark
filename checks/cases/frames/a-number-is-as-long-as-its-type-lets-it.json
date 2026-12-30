@@ -1,0 +1,14 @@
+{
+  "id": "frames.a-number-is-as-long-as-its-type-lets-it",
+  "about": "a whole number between two ends is as long as the longer of them, and one without ends may be of any length",
+  "source": "a-number-is-as-long-as-its-type-lets-it.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.too-narrow",
+        "line": 24,
+        "column": 1
+      }
+    ]
+  }
+}

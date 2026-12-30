@@ -1,0 +1,19 @@
+{
+  "id": "frames.shares-has-a-number-for-each-child",
+  "about": "shares has a number for each child, and goes with children across",
+  "source": "shares-has-a-number-for-each-child.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.shares",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "code": "frames.shares",
+        "line": 8,
+        "column": 1
+      }
+    ]
+  }
+}

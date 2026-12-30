@@ -304,7 +304,7 @@ impl Server {
                 None => p.clone(),
             })
             .collect();
-        let built = self.compiler.build_with(&doc.path, &doc.text, &packs, BuildOptions { rir: true, core: false });
+        let built = self.compiler.build_with(&doc.path, &doc.text, &packs, BuildOptions { rir: true, ..BuildOptions::default() });
         let mut texts: HashMap<String, String> = packs.iter().map(|p| (p.path.clone(), p.text.clone())).collect();
         texts.insert(doc.path.clone(), doc.text.clone());
         let mut ix = core;
@@ -318,7 +318,7 @@ impl Server {
 
     fn core_index(&mut self) -> &Index {
         if self.core.is_none() {
-            let b = self.compiler.build_with("core.xtmd", "", &[], BuildOptions { rir: true, core: true });
+            let b = self.compiler.build_with("core.xtmd", "", &[], BuildOptions { rir: true, core: true, ..BuildOptions::default() });
             let texts: HashMap<String, String> = crate::live::core().into_iter().map(|s| (s.path, s.text)).collect();
             let mut core = b.rir.unwrap_or_default();
             // core's files only: the empty document it was built with is no one's

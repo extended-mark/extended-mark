@@ -63,72 +63,83 @@ in prose). The file is written even when it doesn't compile yet, and what it doe
 said beside its TODOs; the TODO is yours to finish. A run that writes one exits with 3, so a script
 can't miss it.
 
-## From 0.3.2 to 0.4.0
+## From 0.4.0 to 0.4.1
 
-`xtmd = "0.3.2"` in the tree's `xtmd.toml`, then 0.4.0's `xtmd migrate`. A tree of 0.3.2:
+`xtmd = "0.4.0"` in the tree's `xtmd.toml`, then 0.4.1's `xtmd migrate`. A page is laid out with frames now
+(page 5, "Frames"), so `row`, `column`, `flex`, `grid`, `cell`, `stack`, `pane`, the wrappers (`grow`, `min_size` and
+the others) and the `frame` with a title are gone. A tree of 0.4.0:
 
 ```xtmd
-let intro: md = "# Hi";
-
-widget card(title: text, warn: text) {
-    slot body: view;
+widget bill(total: text) {
     view {
-        @label(value = warn);
-        @body;
+        @column(gap = space.S, pad = space.M, stroke = color.LINE, radius = radius.CARD) {
+            @row(justify = justify.BETWEEN, gap = space.S) {
+                @label(value = "Total");
+                @label(value = total);
+            }
+            @row(gap = space.S) {
+                @grow {
+                    @press(label = "Pay");
+                }
+                @press(label = "Later");
+            }
+        }
     }
     markdown {
-        \{title}
+        Total: \{total}
     }
 }
 @@@
-@blocks(value = intro);
-
-@card(title = "Deploys", warn = "late");
+@bill(total = "36 €");
 ```
 
 becomes:
 
 ```xtmd
-let intro: rich_text = "# Hi";
-
-widget card(title: text, warn_: text) {
-    slot body: view;
-
+widget bill(total: text) {
     view {
-        @label(value = warn_);
-        @body;
+        @card(pad = space.M) {
+            @frame(gap = space.S) {
+                @frame(direction = direction.ACROSS, room = room.BETWEEN, gap = space.S) {
+                    @label(value = "Total");
+                    @label(value = total);
+                }
+                @frame(direction = direction.ACROSS, room = room.TO(1), gap = space.S) {
+                    @press(label = "Pay");
+                    @press(label = "Later");
+                }
+            }
+        }
     }
     markdown {
-        \{title}
+        Total: \{total}
     }
 }
 @@@
-\{intro}
-
-@card(title = "Deploys", warn_ = "late") {
-    @slot body {
-    }
-}
+@bill(total = "36 €");
 ```
 
-What it moves, each as page 1 to 6 now say:
+What it moves:
 
-- `md` is the built-in `rich_text`, and `@blocks(value = x)` places `x` where it stands: `\{x}` in prose,
-  `@x;` in a view (a value with no name is given one first, `let held_2: rich_text = …;`).
-- A slot a call leaves out is given an empty block where it may be empty; a plain block given to a
-  widget with several slots fills its first, by name.
-- A name that is a keyword now (`warn`) is `warn_`, everywhere it is read.
-- A `let` at the top of a file that reads the page becomes a fn, and each read a call; a field the tree
-  writes is made `mut`; an extern widget that said no Markdown says `markdown { }`.
-- A pack's `uses core@1` is `uses core@2`.
+- What lays out becomes a `frame` that goes the same way, and what had an edge around it a `card`. Room that was set
+  stays set, as `gap` and `pad`, so a page keeps its look. Delete them, and the frame works its room out.
+- `grow` around one child is `room.TO`, and around each of them `shares`. A `grid` of equal columns is `columns`.
+- The `frame` with a title is a `section` in a `card`, with its actions beside the title where it had any.
+- A pack's `uses core@2` is `uses core@3`.
 
-What it leaves for you, with a TODO saying why: code that reads a `rich_text`'s parts (its segments,
-blocks or marks) or compares two, a slot that must hold something and that a call left out, a field of
-another pack's record the tree writes, a field of `$state` or an exposed fn that was renamed (a host
-reads it by its name), and anything a pack's migration can't decide.
+What it leaves for you, with a TODO saying why: a cell that stood over several columns or in a place it named,
+children that stood on one another, columns of widths of their own, and a direction or a count that was worked out as
+the page ran.
 
-A pack the tree only uses (given with `--pack`) that 0.4.0 doesn't take as it is stops the run: migrate
-the pack first, then what uses it.
+A page may not compile afterwards where it never fitted a phone: 0.4.1 refuses a frame that would break on a page 320
+wide, and says which. It is written all the same when there is a TODO in it; otherwise nothing is, until the page is
+changed.
+
+A pack the tree only uses (given with `--pack`) that 0.4.1 doesn't take as it is stops the run: migrate the pack
+first, then what uses it.
+
+A widget of your own may now have the name of one of core's blocks (`section`, `items`, `form`): yours is the one the
+file means.
 
 ## Making a release that changes something
 
@@ -137,22 +148,28 @@ Each release carries the front end of the release before it, and one step from i
 1. **The front end.** At the release, the release tool copies the release before's front end into
    `compiler/xtmd/previous/`, replacing the one there: the repository always holds exactly one older
    front end, built into the command line only.
+
 2. **The schema.** A change to what the resolved IR holds raises its version (`rir` in
    `schemas/rir.schema.json`). Keep the old schema: `schemas/rir-history/<old version>/`, and a copy in
    `compiler/xtmd/src/migrate/rir/`.
+
 3. **The step**, in `compiler/xtmd/src/migrate/rir/`: a function over the JSON, from the release
    before's resolved IR to this one's, by names and types. A release whose files need moving has one
    even when the version stays. It is given `Asked`:
+
    - `asked.ask(id, question, options)` gives the answer, or keeps the question open, and then
      nothing is written;
    - `asked.todo(node, file, why)` leaves a TODO above a node.
+
 4. **Test it** the way `compiler/xtmd/tests/migrate_pipeline.rs` tests a made-up release: a tree read
    by the release before, the step, the files printed and compiled back to what the step made. And on
    every file the release before shipped: `checks/migrate-<x.y>/` holds them, and
-   `compiler/xtmd/tests/migrate_032.rs` migrates each and holds the result to `expected.tsv`.
+   `compiler/xtmd/tests/migrate_040.rs` migrates each and holds the result to `expected.tsv`.
+
 5. **core's version.** A release that changes what core provides raises core's version
    (`pack core@N` in `core/pack.xtmdpack`), keeps the older version's surface in `core/surfaces/`, and
    writes `core/migrations/core@N.xtmdpack`, which `xtmd check` holds to every difference, as any pack's.
+
 6. **On.** `rir::READY` says the step is whole. The release check (`tools/release/preflight.mjs`, in the
    release dry run and the pre-commit checks) refuses a release without the release before's front
    end, its step on, and its corpus.
@@ -161,3 +178,5 @@ A change to a command or a flag works the same way, one release at a time: the r
 keeps the old name only to say where it went, and the next one removes it. The table in
 `.github/pre-commit/Pre Commit checks.md` lists each one and when it goes, and its check fails once
 `VERSION` reaches that release.
+
+<!-- Made from migration.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

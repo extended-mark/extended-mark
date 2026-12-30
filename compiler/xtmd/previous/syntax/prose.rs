@@ -58,6 +58,47 @@ fn spaces(s: &str) -> usize {
     s.bytes().take_while(|c| *c == b' ').count()
 }
 
+/// The line that ends a document's definitions, searched for from `from`: the first that holds only
+/// `@@@` and isn't in a fenced code block, as its three characters. A fence that is never closed
+/// isn't a fence here, so it hides no divider below it.
+pub(crate) fn divider(src: &str, from: usize) -> Option<Span> {
+    let mut off = from;
+    // the lines not yet looked at, where a fence would end
+    while off < src.len() {
+        let end = src[off..].find('\n').map_or(src.len(), |k| off + k);
+        let line = &src[off..end];
+        let lead = spaces(line);
+        if lead <= 3 {
+            if line.trim() == "@@@" {
+                return Some(Span::new(off + lead, off + lead + 3));
+            }
+            if let Some((c, n)) = fence_open(&line[lead..]) {
+                if let Some(after) = fence_end(src, (end + 1).min(src.len()), c, n) {
+                    off = after;
+                    continue;
+                }
+            }
+        }
+        off = end + 1;
+    }
+    None
+}
+
+/// Where the line after a fence's closing line starts: `None` when no line closes it.
+fn fence_end(src: &str, from: usize, c: u8, n: usize) -> Option<usize> {
+    let mut off = from;
+    while off < src.len() {
+        let end = src[off..].find('\n').map_or(src.len(), |k| off + k);
+        let line = &src[off..end];
+        let s = line.trim();
+        if spaces(line) <= 3 && s.len() >= n && s.bytes().all(|b| b == c) {
+            return Some((end + 1).min(src.len()));
+        }
+        off = end + 1;
+    }
+    None
+}
+
 /// What follows the quote and list-item markers that start a line, or `None` when it has none.
 fn inside_quote_or_item(s: &str) -> Option<&str> {
     let mut inner = s;
@@ -157,7 +198,8 @@ impl<'a> Parser<'a> {
         self.rest_empty(from, codes::BRACE_LINE, "an opening brace ends its line: the block's prose starts on the next line")
     }
 
-    /// A whole document: front matter, definitions up to the first `@@@` line, then prose.
+    /// A whole document: front matter, definitions up to the first `@@@` line outside a fenced code
+    /// block, then prose.
     pub fn document(&mut self) -> R<File> {
         let src = self.src;
         let mut pos = 0;
@@ -187,17 +229,7 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        let mut divider = None;
-        let mut off = pos;
-        while off < src.len() {
-            let end = src[off..].find('\n').map(|k| off + k).unwrap_or(src.len());
-            let line = &src[off..end];
-            if spaces(line) <= 3 && line.trim() == "@@@" {
-                divider = Some(Span::new(off + spaces(line), off + spaces(line) + 3));
-                break;
-            }
-            off = end + 1;
-        }
+        let divider = divider(src, pos);
         let mut file = File {
             kind: FileKind::Document,
             front_matter,
@@ -228,15 +260,27 @@ impl<'a> Parser<'a> {
     /// `markdown { … }` in a widget, read as prose with its common indent taken off.
     pub(crate) fn markdown_block(&mut self) -> R<MarkdownBlock> {
         let start = self.expect_kw(Kw::Markdown)?;
-        let open = self.expect(P::LBrace)?;
         let limit = self.lexer_limit();
         let src = self.src;
+        // `#` is a token only here: `markdown #quote;` names one of Markdown's own pieces
+        let hash = start.end as usize + spaces(&src[start.end as usize..limit]);
+        if src[hash..limit].starts_with('#') {
+            self.seek(hash + 1, limit);
+            let name = self.ident("one of Markdown's pieces, as in `markdown #quote;`")?;
+            if name.span.start as usize != hash + 1 {
+                return Err(Diagnostic::error(codes::EXPECTED, name.span, "a piece of Markdown follows its `#` at once: `markdown #quote;`"));
+            }
+            self.semi()?;
+            let end = Span::at(self.prev_end);
+            return Ok(MarkdownBlock { empty: false, piece: Some(name), prose: Prose { nodes: Vec::new() }, span: start.to(end) });
+        }
+        let open = self.expect(P::LBrace)?;
         let after = open.end as usize;
         let line_end = src[after..limit].find('\n').map(|k| after + k).unwrap_or(limit);
         if src[after..line_end].trim() == "}" {
             let close = after + src[after..line_end].find('}').unwrap() + 1;
             self.seek(close, limit);
-            return Ok(MarkdownBlock { empty: true, prose: Prose { nodes: Vec::new() }, span: start.to(Span::at(close)) });
+            return Ok(MarkdownBlock { empty: true, piece: None, prose: Prose { nodes: Vec::new() }, span: start.to(Span::at(close)) });
         }
         let first = self.brace_line(open.end as usize)?;
         let base = self.common_indent(first, limit, start.start as usize);
@@ -247,7 +291,7 @@ impl<'a> Parser<'a> {
                 let close_end = self.src[..next].trim_end_matches('\n').len();
                 // from the end of the `}` line, so the next token knows it starts a line
                 self.seek(close_end.min(limit), limit);
-                Ok(MarkdownBlock { empty: false, prose, span: start.to(Span::at(close_end)) })
+                Ok(MarkdownBlock { empty: false, piece: None, prose, span: start.to(Span::at(close_end)) })
             }
             _ => Err(Diagnostic::error(codes::BLOCK_UNCLOSED, start, "this markdown block is not closed by a line that holds only `}`")),
         }
@@ -321,13 +365,13 @@ impl<'a> Parser<'a> {
     /// tried first; when one of the block's own lines sits less deep, the block is read again.
     fn prose_block(&mut self, first: usize, region: Region, mode: Mode) -> R<(Prose, Stop)> {
         let base = self.first_indent(first, region.end);
-        let (diags, orphans) = (self.diags.len(), self.orphans.len());
+        let (diags, comments) = (self.diags.len(), self.comments_mark());
         let read = self.prose(first, Region { base, end: region.end }, mode)?;
         let least = read.0.nodes.iter().filter_map(|n| self.node_start(n)).map(|at| self.indent_of(at)).min();
         match least {
             Some(least) if least < base => {
                 self.diags.truncate(diags);
-                self.orphans.truncate(orphans);
+                self.comments_reset(comments);
                 self.prose(first, Region { base: least, end: region.end }, mode)
             }
             _ => Ok(read),

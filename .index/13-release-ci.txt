@@ -10,15 +10,23 @@ tools/release/
   preflight.mjs       could every registry take this release; does it move the release before's trees
   previous.mjs        the release before's front end, from its tag, into compiler/xtmd/previous
   README.md           how a release happens; test/
+tools/ci/
+  parts.mjs           what CI tests in parts, and the files each depends on: a change skips the others
+  rust-tests.mjs      Rust's tests with the programs side by side, and the slowest; test/
 tools/migrate/
   chain.py            a tree moved release by release: each release's xtmd fetched, its hash checked,
                       run in turn, stopping at exit 3; test/test_chain.py (stand-in releases)
 tools/llm/check.mjs   holds CLAUDE.md, .index/ and .knowledge/ to the repository; test/
+tools/score/          how well an agent writes xtmd: score.mjs, stream.mjs (a chat), agent.mjs (pi); README.md
+tools/docs/           md.mjs: docs/**/*.md made from the .xtmd beside each; --check in CI
+tools/frames/         the trial of FRAMES.md's check, held against Chromium: check.mjs, run.mjs; README.md
 tools/cli-usability/  harness.py, the command tried as a person would
 
-.github/workflows/ci.yml        tests, once for each tree; the release dry run
+.github/workflows/ci.yml        tests, in parts, each once for the files it depends on; the release dry run
+.github/actions/packages/       what a part of the npm tests starts with
 .github/workflows/notes.yml     on merge requests into main: from staging, release notes and versions
 .github/workflows/release.yml   binaries, wasm, tests, publishing, on main
+.github/workflows/pages.yml     the site on GitHub Pages, on main (apps/playground/pages.mjs)
 .github/rulesets/               what main requires
 .github/pre-commit/             before a commit; test/
   ".github/pre-commit/Pre Commit checks.md"  what to check, what each release removes that one moved

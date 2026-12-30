@@ -37,7 +37,7 @@ anywhere.
 
 ## The vscode renderer
 
-The preview is a renderer like any other: core's 40 extern widgets, drawn by
+The preview is a renderer like any other: core's 41 extern widgets, drawn by
 `src/webview/widgets.ts` as VS Code draws its own UI. press is VS Code's button, checkbox, radio,
 toggle, tab or list option; field its input box; slider, overlay and label in its colours; icon a
 codicon. Markdown's blocks look as VS Code's Markdown preview draws them. The widgets keep the web
@@ -49,7 +49,7 @@ renderer's behaviour (events, keyboard, roles).
 npm install
 npm test              # builds dist/ (types checked first), then the grammar and language tests
 npm run vscode        # VS Code itself (downloaded into .vscode-test), driven and photographed into test/out
-npm run package       # xtmd-0.4.0.vsix
+npm run package       # xtmd-0.4.1.vsix
 ```
 
 `npm run vscode` needs a screen; on a box without one, run it under Xvfb:

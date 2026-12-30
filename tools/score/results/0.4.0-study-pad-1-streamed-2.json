@@ -1,0 +1,459 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 30,
+  "firstTime": 25,
+  "inTheEnd": 30,
+  "doesWhatWasAsked": 30,
+  "tidy": 30,
+  "allRight": 30,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": null,
+  "firstErrors": {
+    "names.unknown-field": 2,
+    "types.mismatch": 2,
+    "syntax.keyword-as-name": 1,
+    "syntax.no-attributes": 1,
+    "types.not-mut": 1
+  },
+  "errors": {
+    "names.unknown-field": 2,
+    "types.mismatch": 2,
+    "names.unknown-name": 1,
+    "syntax.keyword-as-name": 1,
+    "syntax.no-attributes": 1,
+    "types.not-mut": 1
+  },
+  "results": [
+    {
+      "id": "tiles",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "pricing",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "changelog",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "recipe",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "agenda",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "team",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "compare",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "invoice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "status",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "progress",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "faq",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "notice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "counter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "todo",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "basket",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "names.unknown-field",
+        "types.mismatch"
+      ],
+      "codes": [
+        "names.unknown-field",
+        "types.mismatch"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "names.unknown-field: opt<item> has no field `name`",
+        "types.mismatch: expected item, found opt<item>",
+        "names.unknown-field: opt<item> has no field `price`"
+      ]
+    },
+    {
+      "id": "tip",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.no-attributes"
+      ],
+      "codes": [
+        "syntax.no-attributes"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "syntax.no-attributes: Extended Mark has no attributes, so `#` means nothing in code: a token type is declared with `token`, a widget is pointed at through a variable that holds it, and a widget's markdown block decides what it shows"
+      ]
+    },
+    {
+      "id": "signup",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "feedback",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "tabs",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "quiz",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "filter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "search",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "wizard",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.keyword-as-name"
+      ],
+      "codes": [
+        "syntax.keyword-as-name",
+        "names.unknown-name"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "syntax.keyword-as-name: `step` is a keyword, so it can't start an expression here",
+        "names.unknown-name: there is no `stage` here"
+      ]
+    },
+    {
+      "id": "settings",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "types.not-mut"
+      ],
+      "codes": [
+        "types.not-mut"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "types.not-mut: only a `mut` variable, a field of one, or a `mut` input can be assigned"
+      ]
+    },
+    {
+      "id": "convert",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "seats",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "poll",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "inbox",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "names.unknown-field",
+        "types.mismatch"
+      ],
+      "codes": [
+        "names.unknown-field",
+        "types.mismatch"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": [
+        "names.unknown-field: opt<message> has no field `sender`",
+        "types.mismatch: expected message, found opt<message>",
+        "names.unknown-field: opt<message> has no field `body`"
+      ]
+    },
+    {
+      "id": "dashboard",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    },
+    {
+      "id": "books",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": null,
+      "messages": []
+    }
+  ]
+}

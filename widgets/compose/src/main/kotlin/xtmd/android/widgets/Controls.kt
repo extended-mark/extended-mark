@@ -9,10 +9,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -220,6 +223,7 @@ fun XtmdPress(p: Props, ctx: WidgetContext) {
     val content = p.slot("content")
     val tone = color(p["tone"])
     val bubble = LocalAnchorClick.current
+    val pad = if (LocalInFrame.current) PaddingValues(horizontal = 16.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
     val click = {
         ctx.event("click")
         bubble?.invoke()
@@ -263,17 +267,17 @@ fun XtmdPress(p: Props, ctx: WidgetContext) {
         "TOGGLE", "OPTION" -> {
             val m = root.semantics { this.selected = selected }
             if (selected) {
-                FilledTonalButton(click, m, enabled = enabled, colors = tone?.let { ButtonDefaults.filledTonalButtonColors(containerColor = it.copy(alpha = 0.24f)) } ?: ButtonDefaults.filledTonalButtonColors()) { inside() }
+                FilledTonalButton(click, m, contentPadding = pad, enabled = enabled, colors = tone?.let { ButtonDefaults.filledTonalButtonColors(containerColor = it.copy(alpha = 0.24f)) } ?: ButtonDefaults.filledTonalButtonColors()) { inside() }
             } else {
-                OutlinedButton(click, m, enabled = enabled) { inside() }
+                OutlinedButton(click, m, contentPadding = pad, enabled = enabled) { inside() }
             }
         }
         "PLAIN" -> TextButton(click, root.semantics { this.selected = false }, enabled = enabled, colors = tone?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()) { inside() }
         // a press is an outlined button, as @extended-mark/dom's is a bordered one; one with a tone is filled with it
         else -> if (tone != null) {
-            Button(click, root.semantics { this.selected = false }, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = tone)) { inside() }
+            Button(click, root.semantics { this.selected = false }, contentPadding = pad, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = tone)) { inside() }
         } else {
-            OutlinedButton(click, root.semantics { this.selected = false }, enabled = enabled) { inside() }
+            OutlinedButton(click, root.semantics { this.selected = false }, contentPadding = pad, enabled = enabled) { inside() }
         }
     }
 }
@@ -315,6 +319,22 @@ fun XtmdField(p: Props, ctx: WidgetContext) {
             keyboardActions = KeyboardActions(onDone = { ctx.event("submit") }),
         )
     }
+}
+
+// ---- meter
+
+/** How much of something there is, as a bar. */
+@Composable
+fun XtmdMeter(p: Props, ctx: WidgetContext) {
+    val most = p.num("max") ?: 100.0
+    val part = if (most > 0) ((p.num("value") ?: 0.0) / most).coerceIn(0.0, 1.0).toFloat() else 0f
+    val label = p.text("label")
+    LinearProgressIndicator(
+        progress = { part },
+        modifier = Modifier.site(ctx, "meter").fillMaxWidth().height(8.dp).semantics { contentDescription = label },
+        color = color(p["tone"]) ?: MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
 }
 
 // ---- slider

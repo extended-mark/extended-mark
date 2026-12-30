@@ -1,0 +1,14 @@
+{
+  "id": "frames.room-goes-to-a-child-there-is",
+  "about": "room.TO names a child there is",
+  "source": "room-goes-to-a-child-there-is.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.room-to-a-child",
+        "line": 2,
+        "column": 1
+      }
+    ]
+  }
+}

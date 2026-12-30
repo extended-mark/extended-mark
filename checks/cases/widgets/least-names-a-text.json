@@ -1,0 +1,19 @@
+{
+  "id": "widgets.least-names-a-text",
+  "about": "least names an input, whose type is a text",
+  "source": "least-names-a-text.xtmdpack",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "widget.extern-least",
+        "line": 5,
+        "column": 17
+      },
+      {
+        "code": "widget.extern-least",
+        "line": 14,
+        "column": 17
+      }
+    ]
+  }
+}

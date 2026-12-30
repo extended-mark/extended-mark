@@ -1,0 +1,498 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 30,
+  "firstTime": 18,
+  "inTheEnd": 30,
+  "doesWhatWasAsked": 28,
+  "tidy": 30,
+  "allRight": 28,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": 12853,
+  "firstErrors": {
+    "views.children-need-one-slot": 5,
+    "contracts.needs-proof": 4,
+    "effects.for-changes-its-list": 1,
+    "syntax.keyword-as-name": 1,
+    "syntax.mixed-case-name": 1
+  },
+  "errors": {
+    "views.children-need-one-slot": 5,
+    "contracts.needs-proof": 4,
+    "effects.for-changes-its-list": 1,
+    "prose.stray-closing-brace": 1,
+    "syntax.keyword-as-name": 1,
+    "syntax.mixed-case-name": 1
+  },
+  "results": [
+    {
+      "id": "tiles",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9923,
+      "messages": []
+    },
+    {
+      "id": "pricing",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11219,
+      "messages": []
+    },
+    {
+      "id": "changelog",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12421,
+      "messages": [
+        "views.children-need-one-slot: `section` has 2 slots: fill each by its name, with `@slot body {` and `@slot buttons {`"
+      ]
+    },
+    {
+      "id": "recipe",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't say \"20 minutes\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13299,
+      "messages": []
+    },
+    {
+      "id": "agenda",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9966,
+      "messages": []
+    },
+    {
+      "id": "team",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9857,
+      "messages": []
+    },
+    {
+      "id": "compare",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't say \"yes\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10624,
+      "messages": []
+    },
+    {
+      "id": "invoice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11732,
+      "messages": []
+    },
+    {
+      "id": "status",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot",
+        "prose.stray-closing-brace"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13461,
+      "messages": [
+        "views.children-need-one-slot: `section` has 2 slots: fill each by its name, with `@slot body {` and `@slot buttons {`",
+        "prose.stray-closing-brace: a closing brace with no block open: write `\\}` to show one"
+      ]
+    },
+    {
+      "id": "progress",
+      "tries": 3,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 15626,
+      "messages": [
+        "views.children-need-one-slot: `section` has 2 slots: fill each by its name, with `@slot body {` and `@slot buttons {`"
+      ]
+    },
+    {
+      "id": "faq",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9382,
+      "messages": []
+    },
+    {
+      "id": "notice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10692,
+      "messages": []
+    },
+    {
+      "id": "counter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10639,
+      "messages": []
+    },
+    {
+      "id": "todo",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.mixed-case-name"
+      ],
+      "codes": [
+        "syntax.mixed-case-name"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9471,
+      "messages": [
+        "syntax.mixed-case-name: `doneCount` mixes small letters and capitals: a name is small letters, digits and `_`, and only a case or a type parameter is written in capitals"
+      ]
+    },
+    {
+      "id": "basket",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11558,
+      "messages": [
+        "contracts.needs-proof: the return value is an int, and nothing proves this value is: it may not be a whole number. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "tip",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 14974,
+      "messages": [
+        "contracts.needs-proof: `tile`'s `value` is a text[1...], and nothing proves this value is: its length may be under 1. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "signup",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 17011,
+      "messages": []
+    },
+    {
+      "id": "feedback",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12221,
+      "messages": [
+        "views.children-need-one-slot: `section` has 2 slots: fill each by its name, with `@slot body {` and `@slot buttons {`"
+      ]
+    },
+    {
+      "id": "tabs",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 21787,
+      "messages": []
+    },
+    {
+      "id": "quiz",
+      "tries": 3,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13355,
+      "messages": [
+        "contracts.needs-proof: this place is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "filter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12755,
+      "messages": []
+    },
+    {
+      "id": "search",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13316,
+      "messages": []
+    },
+    {
+      "id": "wizard",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.keyword-as-name"
+      ],
+      "codes": [
+        "syntax.keyword-as-name"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 21156,
+      "messages": [
+        "syntax.keyword-as-name: `step` is a keyword, so it can't be a field's name, after a dot included"
+      ]
+    },
+    {
+      "id": "settings",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9986,
+      "messages": []
+    },
+    {
+      "id": "convert",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11691,
+      "messages": []
+    },
+    {
+      "id": "seats",
+      "tries": 3,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11792,
+      "messages": [
+        "views.children-need-one-slot: `section` has 2 slots: fill each by its name, with `@slot body {` and `@slot buttons {`"
+      ]
+    },
+    {
+      "id": "poll",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 18338,
+      "messages": [
+        "contracts.needs-proof: `meter`'s `max` is a number 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`",
+        "contracts.needs-proof: this place is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "inbox",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "effects.for-changes-its-list"
+      ],
+      "codes": [
+        "effects.for-changes-its-list"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10986,
+      "messages": [
+        "effects.for-changes-its-list: a plain `for` reads: its body can't change `messages`, which it walks, with `remove`. Walk it with `mut for`"
+      ]
+    },
+    {
+      "id": "dashboard",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10557,
+      "messages": []
+    },
+    {
+      "id": "books",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 15790,
+      "messages": []
+    }
+  ]
+}

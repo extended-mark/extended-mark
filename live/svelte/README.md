@@ -17,6 +17,7 @@ the host's. The renderer, @extended-mark/svelte, ships no WebAssembly; this one 
 | `source` | The document's text. |
 | `path` | Its path, for diagnostics: `page.xtmd` when left out. |
 | `packs` | The files of the packs it uses, `{ path, text }`. |
+| `streaming` | The text is still arriving, as an agent writes it: the page follows it to its last word. False with the last of it ([how](../../docs/guides/runtime.md#a-text-that-is-still-arriving)). |
 | `wasm` or `compiler` | Where xtmd.wasm is (its URL, its bytes or the module), or a compiler in hand (one in a worker, which answers with a promise). Given a compiler already loaded, the first render has the page, on a server too. |
 
 Everything else is `XtmdDoc`'s ([@extended-mark/svelte](../../renderers/svelte/README.md#props)), the handle included.

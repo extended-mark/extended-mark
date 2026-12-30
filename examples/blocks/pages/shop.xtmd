@@ -1,0 +1,64 @@
+// examples/pages/shop.xtmd with the blocks: the same basket and rules, and no spacing said.
+
+//@about One item in the basket.
+record item_info {
+    name: text[1...];
+    price: int 0...;
+}
+
+//@about What the page tells the host.
+extern shop {
+    fn checkout(total: number, count: number);
+}
+
+//@about The basket, and how much the reader means to spend.
+$state {
+    basket: list<item_info> = [
+        item_info { name = "Tea", price = 12 },
+        item_info { name = "Honey", price = 18 },
+        item_info { name = "Bread", price = 6 },
+    ];
+    budget: int 0..100 = 60;
+    orders: int = 0;
+
+    require "the basket fits the budget" {
+        return basket.map(fn(i) { return i.price; }).sum().or(0) <= budget;
+    }
+}
+
+fn total(): number {
+    return $state.basket.map(fn(i) { return i.price; }).sum().or(0);
+}
+@@@
+# Shop
+
+@split {
+    @slot main {
+        @section(title = "Basket", note = "\{$state.basket.len()} items for \{total()} €") {
+            @if ($state.basket.len() == 0) {
+                @empty(title = "The basket is empty", icon = glyph.CART);
+            } else {
+                @items {
+                    @mut for (i in $state.basket) {
+                        @if (let x: item_info = i) {
+                            @entry(title = x.name, note = "\{x.price} €") {
+                                @press(label = "Remove \{x.name}", click = fn() { $state.basket.remove(x); });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    @slot side {
+        @card {
+            @slider(value = $state.budget, label = "Budget", range = 0..100);
+            @label(value = "\{total()} € of \{$state.budget} €", tone = color.MUTED);
+            @press(label = "Check out", tone = color.ACCENT, disabled = $state.basket.len() == 0, click = fn() {
+                $state.orders = $state.orders + 1;
+                shop.checkout(total(), $state.basket.len());
+            });
+            @label(value = "Orders placed: \{$state.orders}", size = text_size.SMALL, tone = color.MUTED);
+        }
+    }
+}

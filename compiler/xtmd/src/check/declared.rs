@@ -414,11 +414,12 @@ impl Checker {
 }
 
 impl Checker {
-    /// A slot, a fn that returns a view and a value that holds a view can't take the name of a
-    /// visible widget, so what follows `@` has one reading whatever the order (page 1).
+    /// A slot, a fn that returns a view and a value that holds a view can't take the name of a widget
+    /// the file declares or imports, so what follows `@` has one reading whatever the order (page 1).
+    /// core's names give way to a file's, as anywhere, so a widget new in core is in no file's way.
     pub(crate) fn check_view_name(&mut self, file: usize, name: &str, span: Span) {
         if let Some(crate::check::TypeSym::Def(w)) = self.lookup_type(file, name) {
-            if matches!(self.defs[w].kind, DefKind::Widget { .. }) {
+            if self.defs[w].pack != "core" && matches!(self.defs[w].kind, DefKind::Widget { .. }) {
                 self.error(file, codes::VIEW_NAMED_LIKE_WIDGET, span, format!("`{}` is a visible widget's name, so `@{}` would mean two things: give this view another name", name, name));
             }
         }

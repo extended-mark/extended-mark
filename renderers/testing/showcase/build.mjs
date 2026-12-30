@@ -60,7 +60,7 @@ for (const [fw, o] of Object.entries(FRAMEWORKS)) {
 
 const repo = join(bindings, "../..");
 copyFileSync(join(repo, "compiler/npm/wasm/xtmd.wasm"), join(out, "xtmd.wasm"));
-const counter = join(repo, "apps/playground/examples/counter.xtmd");
+const counter = join(repo, "apps/playground/test/pages/counter.xtmd");
 copyFileSync(counter, join(out, "counter.xtmd"));
 const cli = await import(pathToFileURL(join(bindings, "react/node_modules/xtmd/dist/index.js")).href);
 writeFileSync(join(out, "counter.ir.json"), JSON.stringify(await cli.build(counter)));

@@ -11,7 +11,7 @@ import type { Ir } from "@extended-mark/runtime";
 
 export interface XtmdLiveDocProps extends Omit<XtmdDocProps, "ir">, LiveProps {}
 
-const LIVE = ["source", "path", "packs", "wasm", "compiler"] as const;
+const LIVE = ["source", "path", "packs", "wasm", "compiler", "streaming"] as const;
 
 /**
  * An Extended Mark document from its text. `wasm` is where xtmd.wasm is (`@extended-mark/wasm/xtmd.wasm` as the
@@ -22,7 +22,7 @@ export function XtmdLiveDoc(props: XtmdLiveDocProps): JSX.Element {
   const [given, rest] = splitProps(props, LIVE);
   const [ir, setIr] = createSignal<Ir | undefined>(undefined, { equals: false });
   const live = new Live(() => setIr(() => live.ir));
-  const current = () => ({ source: given.source, path: given.path, packs: given.packs, wasm: given.wasm, compiler: given.compiler });
+  const current = () => ({ source: given.source, path: given.path, packs: given.packs, wasm: given.wasm, compiler: given.compiler, streaming: given.streaming });
   // a compiler in hand compiles now, so a server renders the page
   untrack(() => {
     if (given.compiler) live.update(current(), (e) => props.onError?.(e));

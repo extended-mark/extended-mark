@@ -1,0 +1,162 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 10,
+  "firstTime": 8,
+  "inTheEnd": 10,
+  "doesWhatWasAsked": 10,
+  "tidy": 10,
+  "allRight": 10,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": 16314,
+  "firstErrors": {
+    "names.unknown-fn": 2
+  },
+  "errors": {
+    "names.unknown-fn": 2
+  },
+  "results": [
+    {
+      "id": "weather",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "names.unknown-fn"
+      ],
+      "codes": [
+        "names.unknown-fn"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 18800,
+      "messages": [
+        "names.unknown-fn: list<number> has no fn `max`"
+      ]
+    },
+    {
+      "id": "job",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 8894,
+      "messages": []
+    },
+    {
+      "id": "budget",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 19570,
+      "messages": []
+    },
+    {
+      "id": "timer",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13158,
+      "messages": []
+    },
+    {
+      "id": "guests",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12911,
+      "messages": []
+    },
+    {
+      "id": "profile",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12913,
+      "messages": []
+    },
+    {
+      "id": "versions",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12670,
+      "messages": []
+    },
+    {
+      "id": "incident",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 23011,
+      "messages": []
+    },
+    {
+      "id": "votes",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "names.unknown-fn"
+      ],
+      "codes": [
+        "names.unknown-fn"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 23012,
+      "messages": [
+        "names.unknown-fn: list<number> has no fn `max`"
+      ]
+    },
+    {
+      "id": "help",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 18202,
+      "messages": []
+    }
+  ]
+}

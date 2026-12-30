@@ -47,12 +47,10 @@ widget ask(
     }
 
     view {
-        @column(gap = space.S) {
+        @frame {
             @label(value = prompt);
-            @row(gap = space.S) {
-                @grow {
-                    @field(value = entry, label = "your answer", submit = submit);
-                }
+            @frame(direction = direction.ACROSS, room = room.TO(1)) {
+                @field(value = entry, label = "your answer", submit = submit);
                 @press(label = "Check", click = submit);
             }
             match (result) {
@@ -120,44 +118,57 @@ A block of children, a slot's block and a `view` block all hold the same five th
 `@` starts a view expression. What follows is one of three things.
 
 | After `@` | Arguments | Example |
-|---|---|---|
+| --- | --- | --- |
 | A widget | Named, with an optional block | `@label(value = "Hello")` |
 | A fn that returns a view | In order | `@tile(s)` |
 | A value that holds a view, or one item of a slot | None | `@body`, `@a` |
 
 - **Drawing**: A view expression written as a statement in a view is drawn at that place. Anywhere else it is a value: after `return`, in a `let`, as an argument.
-- **Names after `@`**: A name is looked up first among the values that can follow `@` (a slot, a view held in a value, a fn that returns a view), and as a widget second. Other values are skipped, so in a widget with an input called `label`, `@label(value = label);` still calls the widget `label`.
+- **Names after** `@`: A name is looked up first among the values that can follow `@` (a slot, a view held in a value, a fn that returns a view), and as a widget second. Other values are skipped, so in a widget with an input called `label`, `@label(value = label);` still calls the widget `label`.
 - **What can be placed**: A value whose type is `view`, a widget, `any` of a widget interface, or a type parameter bounded by one, such as `T` in `<T: chart>` (page 4).
 - **Every view is visible**: A call that returns a view is always written with `@`. `tile(s)` without it is a compile error.
 - **What a view value is**: A description, not something on the page. It can be held in a `let`, returned, passed to an input and placed. It can't be held in a `mut` variable or compared.
 - **Reading one**: The inputs of a widget value can be read: `t.title`. They can't be assigned, and events can't be reached.
 
-### Layout wrappers
+### Frames
 
-Layout is done by ordinary widgets wrapped around an element, not by special properties on every element. `grow`, `shrink`, `basis`, `min_size`, `max_size` and `aspect` each say one thing about how big their child is, with sizes as `size` tokens, never pixels, and they nest in any order. `cell` says where a child sits in a grid, and `spot` where one sits on a `plane`, a space with coordinates of its own (page 5).
+A widget whose view arranges things may be declared as a `frame`. It has a name, inputs, slots and events as any widget, and is called as one: `frame` says that it is a layout, and nothing else differs.
 
 ```java
-@grow {
-    @field(value = entry, label = "your answer");
-}
-@cell(span = 2, place = align.START) {
-    @label(value = "Across two columns");
-}
-@shrink(by = 0) {
-    @label(value = "Total");
-}
-@min_size(height = size.S) {
-    @aspect(ratio = 2) {
-        @image(src = "latency.png", alt = "Latency this week");
+//@about A line that says a check passed.
+frame check_line(said: text, gap: opt<space> = opt.NONE) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, gap = gap) {
+            @icon(name = glyph.CHECK);
+            @label(value = said);
+        }
+    }
+
+    markdown {
+        \{said}
     }
 }
 ```
 
-- **`grow`** takes a share of the spare room: two children with `by = 1` and `by = 2` get a third and two thirds of it.
-- **`shrink`** says how much a child gives back when there is too little room; `by = 0` keeps its size.
-- **`basis`** is the size a child starts from, before the spare room is shared out or taken back.
-- **`min_size`** and **`max_size`** stop a child getting smaller or bigger than a size.
-- **`aspect`** ties its height to its width.
+`frame` is a word only where a declaration starts. Anywhere else it is a name as any other, core's widget `frame` among them (page 5).
+
+### Layout
+
+A widget says nothing about where it stands or how wide it is: the `frame` around it does (page 5, "Frames"). A frame says what belongs together and which way it goes, and the room between its children is worked out.
+
+```java
+@frame(direction = direction.ACROSS, room = room.TO(1)) {
+    @field(value = entry, label = "your answer");
+    @press(label = "Check", click = submit);
+}
+@frame(direction = direction.ACROSS, each = size.TILE) {
+    @label(value = "As many of these on a line as fit,");
+    @label(value = "all equally wide");
+}
+```
+
+- **What is common has a block** in core: `section`, `tiles`, `items`, `form` and the others (page 5) are made of frames, and a page that uses them says nothing about layout at all.
+- **A frame that would break on some page doesn't compile.** Nothing overlaps, is cut off or is pressed too narrow, from 320 wide on.
 
 ### Loops
 
@@ -187,14 +198,12 @@ widget todo_row(mut t: todo) {
 widget todo_list(mut todos: list<todo>) {
     view {
         let open: list<todo> = todos.filter(fn(x) { return !x.done; });
-        @column(gap = space.S) {
+        @frame {
             // t is an opt<todo>; opened with mut, its row may change the item, and its Delete button the list
             mut for (t in todos) {
                 if (mut x: todo = t) {
-                    @row(gap = space.S, align = align.CENTER) {
-                        @grow {
-                            @todo_row(t = x);
-                        }
+                    @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER) {
+                        @todo_row(t = x);
                         @press(label = "Delete \{x.title}", click = fn() { todos.remove(x); }) {
                             @icon(name = glyph.TRASH);
                         }
@@ -250,12 +259,12 @@ for (k, t in todos) {
 
 #### Where variables live
 
-- **The document's `$state`**: A document's shared variables are the fields of its one `$state` block, written above its `@@@` line. Every widget and fn in the document uses them as `$state.name`, and only actions assign them. They last while the page is open, and the host can read and write them (page 6). There are no other shared variables: a `mut` at the top of a file is a compile error that points to `$state`.
+- **The document's** `$state`: A document's shared variables are the fields of its one `$state` block, written above its `@@@` line. Every widget and fn in the document uses them as `$state.name`, and only actions assign them. They last while the page is open, and the host can read and write them (page 6). There are no other shared variables: a `mut` at the top of a file is a compile error that points to `$state`.
 - **No state in packs**: A pack's widgets share what the document passes to their `mut` inputs, such as `@tally(points = $state.points);`, so every shared value is in the document's `$state`.
 - **A widget's own variables**: A `mut` in a widget body, or a `mut` input with a default that the caller didn't give. There is one per use of the widget, so two tab sets on a page each remember their own open tab.
 - **Starting values run once.** `mut ticked: list<number> = ticked_first(items);` is worked out when the widget is made, with the inputs as they are then. A later change to `items` does not run it again. A value that should follow an input is a `let`.
 - **A widget is the same widget while its call is the same call.** A widget on the page is identified by where its call is written: the chain of calls, loop items and branches that leads to it. Its own variables last as long as that call keeps being reached. When an `if` or `match` takes another branch, the widgets in the old branch are gone, and coming back makes new ones.
-- **Rows follow their items.** The runtime knows which item of a list is which, as `mut for` does, and a widget in a loop keeps its own variables with its item: delete the first item, and the second item's row keeps its own open tab. An item it doesn't know gets a new widget, starting from its defaults. That is every item of a list built anew by `filter`, `sorted` or `reversed`, so its rows are made again. A list the host replaces, in `$state` or a channel's value, keeps the items that are in it as they were, wherever they are in it now, and the rest are new. The host gives values and no identities, so such an item is known by its whole value, and one whose value is in either list more than once is a new item, unless the whole list is as it was. A row's memory can be lost that way, but it never moves to another item. Focus, the caret and scrolling are the implementer's, and stay with their rows.
+- **Rows follow their items.** The runtime knows which item of a list is which, as `mut for` does, and a widget in a loop keeps its own variables with its item: delete the first item, and the second item's row keeps its own open tab. An item it doesn't know gets a new widget, starting from its defaults. That is every item of a list built anew by `filter`, `sorted` or `reversed`, so its rows are made again. An item of a list the page writes out, `[a, b]`, is the item written there, however often the list is worked out and whatever is in it then: its row stays. Put in a variable, it is an item of that variable's list, like any other. A list the host replaces, in `$state` or a channel's value, keeps the items that are in it as they were, wherever they are in it now, and the rest are new. The host gives values and no identities, so such an item is known by its whole value, and one whose value is in either list more than once is a new item, unless the whole list is as it was. A row's memory can be lost that way, but it never moves to another item. Focus, the caret and scrolling are the implementer's, and stay with their rows.
 - **Where a view is placed does not matter.** Children are made by the caller, so they keep their variables however the widget that receives them shows, hides or reorders them. A view value placed twice is two widgets with separate variables.
 - **One redraw per event.** When an event handler ends, everything that reads what it changed is worked out again, once.
 
@@ -269,10 +278,10 @@ record note {
 
 widget notes(mut items: list<note>) {
     view {
-        @column(gap = space.S) {
+        @frame {
             mut for (n in items) {
                 if (mut x: note = n) {
-                    @row(gap = space.S) {
+                    @frame(direction = direction.ACROSS) {
                         if (x.editing) {
                             @field(value = x.words, label = "Note", submit = fn() { x.editing = false; });
                         } else {
@@ -298,7 +307,7 @@ widget notes(mut items: list<note>) {
 A slot is an input whose value is content of the caller's own. It's declared in the widget's body with `slot`, and filled only by a block, never with `=`. As with any input, every call gives it, in code and in prose alike: only an `opt` slot may be left out. A block that gives no children fills a slot that may hold none.
 
 | Declared | Holds | Used in the widget |
-|---|---|---|
+| --- | --- | --- |
 | `slot body: view;` | Anything, any amount, prose included | `@body;` |
 | `slot footer: opt<view>;` | The same, and may be left out | `if (let f: view = footer) { @f; }` |
 | `slot header: tab;` | Exactly one `tab` | `@header;`, `header.title` |
@@ -320,8 +329,8 @@ widget box(title: text[1...]) {
     slot actions: opt<view>;
 
     view {
-        @column(gap = space.S) {
-            @row(justify = justify.BETWEEN) {
+        @frame {
+            @frame(direction = direction.ACROSS, room = room.BETWEEN) {
                 @label(value = title, weight = weight.BOLD);
                 if (let a: view = actions) {
                     @a;
@@ -358,9 +367,9 @@ interface scored {
 
 widget leaders<T: scored>(items: list<T>, name: fn(item: T): text) {
     view {
-        @column(gap = space.XS) {
+        @frame {
             for (it in items) {
-                @row(justify = justify.BETWEEN) {
+                @frame(direction = direction.ACROSS, room = room.BETWEEN) {
                     @label(value = name(it));
                     @label(value = it.score.fmt(1));
                 }
@@ -392,7 +401,7 @@ A widget held in a variable is a view value, and any widget's input can take one
 let users_box: label = @label(value = "Users");
 let orders_box: label = @label(value = "Orders");
 
-@row(gap = space.S) {
+@frame(direction = direction.ACROSS) {
     @jump(to = users_box, label = "Go to users");
     @jump(to = orders_box, label = "Go to orders");
 }
@@ -409,8 +418,10 @@ let orders_box: label = @label(value = "Orders");
 Every widget ends with a `markdown` block: what the widget is when there is nothing to draw on. It is parsed exactly like prose below a `@@@` line, by the rules on page 1, so it lowers onto the same Markdown blocks, with `@if`, `@for` and `@match` for logic. It uses the starting values of any variables. A widget declared in a document may leave the block out, and Extended Mark builds it from the view.
 
 - **Holes**: A hole that holds a slot or a widget value puts that view's own Markdown there, which is how `\{body}` in `box` works. A hole that holds a value that fits `shown` puts in its text, as plain text that is never read as Markdown. So a hole can't write a task box: `todo_row` writes `[x]` and `[ ]` itself, with `@if`.
-- **An `opt` in a hole**: A paragraph with a hole that holds an `opt` is a compile error that names the hole, because a literal with an `opt` hole is an `opt` (page 4) and `paragraph` takes a `rich_text`. For a `stat` called `s` (page 2), give the hole a fallback, as in `\{s.note.or("none")}`, or open the value first with `@if (let n: text = s.note) {`.
-- **A `rich_text` in a hole** puts its own Markdown there. Alone in its paragraph it is placed on its own: a sentence is a paragraph, and blocks are themselves. Among words it has to be a sentence: blocks there are a failure of the widget, as they are in anything else that holds a sentence (page 5).
+- **An** `opt` **in a hole**: A paragraph with a hole that holds an `opt` is a compile error that names the hole, because a literal with an `opt` hole is an `opt` (page 4) and `paragraph` takes a `rich_text`. For a `stat` called `s` (page 2), give the hole a fallback, as in `\{s.note.or("none")}`, or open the value first with `@if (let n: text = s.note) {`.
+- **A** `rich_text` **in a hole** puts its own Markdown there. Alone in its paragraph it is placed on its own: a sentence is a paragraph, and blocks are themselves. Among words it has to be a sentence: blocks there are a failure of the widget, as they are in anything else that holds a sentence (page 5).
 - **Lists**: List items that follow one another make one list, across a loop's turns too. Any other block ends the list, and the next item starts a new one. A list that ends up with no items, such as one from a loop over an empty list, writes nothing.
 - **Quotes and list items**: A call, a control line or a closing `}` can't start inside a Markdown quote or list item, as in prose: it is a compile error that says to use `@quote`, or `@bullets` and `@item`.
 - **Writing nothing**: An empty block, `markdown { }`, says the widget writes nothing, for parts whose meaning the widget around them writes, such as a canvas's shapes. The compiler warns where such a widget is declared, so the warning shows whenever that file is compiled, a pack's included. A warning never stops a page from compiling.
+
+<!-- Made from 03-widgets.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

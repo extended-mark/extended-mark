@@ -76,7 +76,7 @@ fn the_resolved_ir_comes_when_asked_and_only_then() {
     let c = Compiler::new();
     assert!(c.build("page.xtmd", COUNTER, &[]).rir.is_none());
     assert!(!c.build("page.xtmd", COUNTER, &[]).to_json().contains("\"rir\""));
-    let b = c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: false });
+    let b = c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: false, streaming: false });
     let rir = b.rir.expect("a resolved IR");
     assert_eq!(rir["rir"], xtmd::check::RIR_VERSION);
     let files = rir["files"].as_array().unwrap();
@@ -92,7 +92,7 @@ fn the_resolved_ir_comes_when_asked_and_only_then() {
 fn a_draft_with_errors_still_has_its_resolved_ir() {
     let c = Compiler::new();
     let broken = COUNTER.replace("label = \"Add one\"", "label = 3");
-    let b = c.build_with("page.xtmd", &broken, &[], BuildOptions { rir: true, core: false });
+    let b = c.build_with("page.xtmd", &broken, &[], BuildOptions { rir: true, core: false, streaming: false });
     assert!(b.errors > 0 && b.ir.is_none());
     let rir = b.rir.expect("the resolved IR of a broken draft");
     // what was resolved before the error is there: $state's field and its type
@@ -102,7 +102,7 @@ fn a_draft_with_errors_still_has_its_resolved_ir() {
 #[test]
 fn cores_files_come_first_and_resolved_when_asked() {
     let c = Compiler::new();
-    let b = c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: true });
+    let b = c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: true, streaming: false });
     let rir = b.rir.unwrap();
     let files = rir["files"].as_array().unwrap();
     assert!(files.len() > 10 && files.last().unwrap()["path"] == "page.xtmd", "{}", files.len());
@@ -114,7 +114,7 @@ fn cores_files_come_first_and_resolved_when_asked() {
     let list = files.iter().find(|f| f["path"] == "core/list.xtmdpack").unwrap().to_string();
     assert!(list.matches("\"type\":").count() > 50);
     // a second build reuses the logged core
-    assert_eq!(c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: true }).rir.unwrap()["files"].as_array().unwrap().len(), files.len());
+    assert_eq!(c.build_with("page.xtmd", COUNTER, &[], BuildOptions { rir: true, core: true, streaming: false }).rir.unwrap()["files"].as_array().unwrap().len(), files.len());
 }
 
 #[test]
@@ -129,4 +129,112 @@ fn a_text_formats_as_xtmd_fmt_writes_it() {
     // a path that is neither: said, and no text
     let n = c.format("notes.md", "# Hi\n");
     assert!(n.text.is_none() && n.diagnostics[0].message.contains("not an Extended Mark file"));
+}
+
+const ARRIVING: &str = r#"$state {
+    size: text = "M";
+}
+@@@
+# Which size?
+
+Most people take **medium**, which is \\{$state.size} here.
+
+@section(title = "Sizes") {
+    Pick one:
+
+    @choices {
+        @press(label = "S", click = fn() { $state.size = "S"; });
+        @press(label = "M", click = fn() { $state.size = "M"; });
+    }
+}
+
+| Size | Cups |
+|------|------|
+| S    | 1    |
+
+That is `all`.
+"#;
+
+#[test]
+fn a_text_that_is_arriving_is_a_page_at_every_letter_and_the_whole_one_at_its_end() {
+    let c = Compiler::new();
+    let streaming = BuildOptions { streaming: true, ..BuildOptions::default() };
+    let text = ARRIVING.replace("\\\\", "\\");
+    let (mut drawn, mut before) = (0, 0);
+    for (at, _) in text.char_indices().skip(1) {
+        let b = c.build_with("page.xtmd", &text[..at], &[], streaming);
+        assert_eq!(b.errors, 0, "after {:?}: {:?}", &text[..at], b.diagnostics);
+        match b.ir {
+            Some(_) => drawn += 1,
+            // nothing is drawn while its definitions come, and from then on there always is something
+            None => assert!(drawn == 0, "after {:?} there is nothing", &text[..at]),
+        }
+        before = at;
+    }
+    assert!(before > 0 && drawn > text.len() / 2, "{drawn} of {} letters", text.len());
+    assert_eq!(c.build_with("page.xtmd", &text, &[], streaming).ir, c.build("page.xtmd", &text, &[]).ir);
+}
+
+#[test]
+fn only_the_end_of_a_text_that_is_arriving_is_forgiven() {
+    let c = Compiler::new();
+    let streaming = BuildOptions { streaming: true, ..BuildOptions::default() };
+    let b = c.build_with("page.xtmd", "Hello.\n\n@lable(value = \"a\");\n\nAnd th", &[], streaming);
+    assert_eq!((b.ir.is_none(), b.errors, b.diagnostics[0].code.as_str(), b.diagnostics[0].line), (true, 1, "names.unknown-widget", 3));
+    // the same end, said to be the whole text, is a page that was cut off
+    let cut = "Hello.\n\n@card {\n    @label(value = \"a\");\n";
+    assert!(c.build_with("page.xtmd", cut, &[], streaming).ir.is_some());
+    assert!(c.build("page.xtmd", cut, &[]).errors > 0);
+
+    let mut live = Live::new("page.xtmd");
+    live.set_streaming(true);
+    assert_eq!(live.follow(&c, "$state {\n    a: int"), Followed::Waiting);
+    assert_eq!(live.follow(&c, cut), Followed::Compiled);
+    live.set_streaming(false);
+    assert_eq!(live.follow(&c, cut), Followed::Broken);
+    assert!(live.ir().is_some(), "the last page stays");
+}
+
+/// Every page of the blocks' examples (and of a file of others, `XTMD_MORE`), cut in the middle and at the end
+/// of each line.
+#[test]
+fn a_page_that_is_right_has_no_error_on_its_way() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut pages: Vec<(String, String)> = Vec::new();
+    for dir in ["examples/blocks/pages", "examples/blocks/each"] {
+        for f in std::fs::read_dir(root.join(dir)).unwrap().map(|e| e.unwrap().path()) {
+            pages.push((f.display().to_string(), std::fs::read_to_string(&f).unwrap()));
+        }
+    }
+    if let Ok(more) = std::env::var("XTMD_MORE") {
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(more).unwrap()).unwrap();
+        pages.extend(v.as_array().unwrap().iter().map(|a| (a["ask"].as_str().unwrap()[..20].into(), a["text"].as_str().unwrap().into())));
+    }
+    assert!(pages.len() >= 20, "{}", pages.len());
+    pages.sort();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let wrong = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            std::thread::Builder::new().stack_size(64 << 20).spawn_scoped(s, || {
+                let c = Compiler::new();
+                while let Some((path, text)) = pages.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let mut start = 0;
+                    for line in text.split_inclusive('\n') {
+                        let middle = (start + line.len() / 2..=start + line.len()).find(|k| text.is_char_boundary(*k)).unwrap();
+                        for at in [middle, start + line.len()] {
+                            let b = c.build_with("page.xtmd", &text[..at], &[], BuildOptions { streaming: true, ..BuildOptions::default() });
+                            if b.errors > 0 {
+                                wrong.lock().unwrap().push(format!("{path}, up to {:?}: {}", text[..at].lines().last().unwrap_or(""), b.diagnostics[0].located()));
+                                break;
+                            }
+                        }
+                        start += line.len();
+                    }
+                }
+            }).unwrap();
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

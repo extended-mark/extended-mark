@@ -1,0 +1,8 @@
+@@@
+@bar(label = "Docs", value = 10, shown = "10%", tone = color.BAD) {
+    @badge(value = "At risk", tone = color.BAD);
+}
+
+@bar(label = "App", value = 45, shown = "45%");
+
+@bar(label = "Seats", value = 18, max = 20, shown = "18 of 20", tone = color.OK);

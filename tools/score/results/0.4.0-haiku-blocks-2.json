@@ -1,0 +1,435 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 30,
+  "firstTime": 27,
+  "inTheEnd": 30,
+  "doesWhatWasAsked": 29,
+  "tidy": 30,
+  "allRight": 29,
+  "triesToClean": 1,
+  "spacedByHand": 0,
+  "tokensEach": 12457,
+  "firstErrors": {
+    "contracts.needs-proof": 1,
+    "views.children-need-one-slot": 1,
+    "views.unknown-input": 1
+  },
+  "errors": {
+    "contracts.needs-proof": 1,
+    "views.children-need-one-slot": 1,
+    "views.unknown-input": 1
+  },
+  "results": [
+    {
+      "id": "tiles",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13689,
+      "messages": []
+    },
+    {
+      "id": "pricing",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11784,
+      "messages": []
+    },
+    {
+      "id": "changelog",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10231,
+      "messages": []
+    },
+    {
+      "id": "recipe",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13005,
+      "messages": []
+    },
+    {
+      "id": "agenda",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12038,
+      "messages": []
+    },
+    {
+      "id": "team",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10927,
+      "messages": []
+    },
+    {
+      "id": "compare",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 15364,
+      "messages": []
+    },
+    {
+      "id": "invoice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12742,
+      "messages": []
+    },
+    {
+      "id": "status",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11889,
+      "messages": []
+    },
+    {
+      "id": "progress",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10715,
+      "messages": []
+    },
+    {
+      "id": "faq",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11306,
+      "messages": []
+    },
+    {
+      "id": "notice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10564,
+      "messages": []
+    },
+    {
+      "id": "counter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 9885,
+      "messages": []
+    },
+    {
+      "id": "todo",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10611,
+      "messages": []
+    },
+    {
+      "id": "basket",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.unknown-input"
+      ],
+      "codes": [
+        "views.unknown-input"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 12867,
+      "messages": [
+        "views.unknown-input: `press` has no input or event `icon`"
+      ]
+    },
+    {
+      "id": "tip",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 17606,
+      "messages": []
+    },
+    {
+      "id": "signup",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "doesn't come to say \"That is not an email address\"",
+        "doesn't come to say \"Welcome, Ana\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 21379,
+      "messages": []
+    },
+    {
+      "id": "feedback",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10668,
+      "messages": []
+    },
+    {
+      "id": "tabs",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 16783,
+      "messages": []
+    },
+    {
+      "id": "quiz",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11548,
+      "messages": []
+    },
+    {
+      "id": "filter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13293,
+      "messages": []
+    },
+    {
+      "id": "search",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10315,
+      "messages": []
+    },
+    {
+      "id": "wizard",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 14864,
+      "messages": [
+        "contracts.needs-proof: `section`'s `title` is a text[1...], and nothing proves this value is: its length may be under 1. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "settings",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11835,
+      "messages": []
+    },
+    {
+      "id": "convert",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10177,
+      "messages": []
+    },
+    {
+      "id": "seats",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11681,
+      "messages": []
+    },
+    {
+      "id": "poll",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10669,
+      "messages": []
+    },
+    {
+      "id": "inbox",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 13129,
+      "messages": []
+    },
+    {
+      "id": "dashboard",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "views.children-need-one-slot"
+      ],
+      "codes": [
+        "views.children-need-one-slot"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 11376,
+      "messages": [
+        "views.children-need-one-slot: `entry` has 2 slots: fill each by its name, with `@slot body {` and `@slot end {`"
+      ]
+    },
+    {
+      "id": "books",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 10756,
+      "messages": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+package t;
+
+widget box_of() {
+    slot label: view;
+    slot items: view;
+    view {
+        @frame {
+            @label;
+            @items;
+        }
+    }
+    markdown {
+        Box
+    }
+}
+
+fn tiles(): view {
+    return @label(value = "x");
+}
+
+let icon: view = @tiles();

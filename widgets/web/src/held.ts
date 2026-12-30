@@ -39,6 +39,12 @@ export interface HeldProps {
   onCalls?: (calls: Call[]) => void;
 }
 
+/** Whether two sets of components are the same ones, whichever objects hold them. */
+function same(a: Record<string, unknown> = {}, b: Record<string, unknown> = {}): boolean {
+  const names = Object.keys(a);
+  return a === b || (names.length === Object.keys(b).length && names.every((n) => a[n] === b[n]));
+}
+
 /** A page, however it is run: the host's side of it (docs/specs/06). */
 export interface HeldPage {
   tree(): { nodes: Node[] };
@@ -189,6 +195,8 @@ export abstract class Held<P extends HeldProps = HeldProps> {
     this.props = next;
     const page = this.held;
     if (this.gone || !page) return;
+    // what draws the page is another: nothing of the page's changed, and all of it is drawn again
+    if (next.failed !== prev.failed || !same(next.components, prev.components)) this.notify();
     if (next.page && JSON.stringify(next.page) !== JSON.stringify(prev.page)) page.setPage(next.page);
     if (next.externs !== prev.externs) {
       for (const [c, values] of Object.entries(next.externs ?? {})) {

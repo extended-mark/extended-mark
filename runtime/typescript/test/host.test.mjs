@@ -35,6 +35,50 @@ function ir(text) {
 
 const page = (text, opts) => new Page(ir(text), opts);
 
+test("an event and a write go to the widget of the id, also in the slot of a widget held in a list", () => {
+  // `row` has parts of its own, and what is in its slot is drawn at a path one of them has too
+  const p = page(`$state {
+    pressed: number = 0;
+    said: text = "";
+}
+
+widget row() {
+    slot children: view;
+
+    view {
+        @label(value = "One");
+        @label(value = "Two");
+        @label(value = "Three");
+        @children;
+    }
+
+    markdown {
+        \\{children}
+    }
+}
+@@@
+@frame {
+    @frame(direction = direction.ACROSS) {
+        @press(label = "Press", click = fn() { $state.pressed = $state.pressed + 1; });
+        @field(value = $state.said, label = "Say");
+    }
+}
+`);
+  const drawn = [];
+  const walk = (ns) => {
+    for (const x of ns) {
+      drawn.push(x);
+      for (const kids of Object.values(x.slots ?? {})) walk(kids);
+      for (const v of Object.values(x.inputs)) if (v?.nodes) walk(v.nodes);
+    }
+  };
+  walk(p.tree().nodes);
+  assert.equal(new Set(drawn.map((x) => x.id)).size, drawn.length);
+  p.event(drawn.find((x) => x.widget === "core/press").id, "click");
+  p.write(drawn.find((x) => x.widget === "core/field").id, "value", { text: "hello" });
+  assert.deepEqual(p.state(), { pressed: { num: "1" }, said: { text: "hello" } });
+});
+
 function every(nodes, out = []) {
   const walk = (x) => {
     if (x.nodes) every(x.nodes, out);

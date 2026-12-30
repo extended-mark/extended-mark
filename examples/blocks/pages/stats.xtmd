@@ -1,0 +1,11 @@
+@@@
+# Release week
+
+Two numbers need attention before Friday.
+
+@tiles {
+    @tile(label = "Failures", value = "3", change = "-2", tone = color.OK);
+    @tile(label = "p95", value = "180 ms", note = "API");
+    @tile(label = "Error budget", value = "41%", change = "-9%", tone = color.BAD);
+    @tile(label = "Deploys", value = "12", change = "+4", tone = color.OK);
+}

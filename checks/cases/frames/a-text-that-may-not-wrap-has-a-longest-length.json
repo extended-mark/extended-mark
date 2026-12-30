@@ -1,0 +1,24 @@
+{
+  "id": "frames.a-text-that-may-not-wrap-has-a-longest-length",
+  "about": "a text the source does not know is long, unless its type says how long it gets or it is cut",
+  "source": "a-text-that-may-not-wrap-has-a-longest-length.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.too-narrow",
+        "line": 6,
+        "column": 1
+      },
+      {
+        "code": "frames.too-narrow",
+        "line": 22,
+        "column": 1
+      },
+      {
+        "code": "frames.too-narrow",
+        "line": 26,
+        "column": 1
+      }
+    ]
+  }
+}

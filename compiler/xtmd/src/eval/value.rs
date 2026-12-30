@@ -39,6 +39,10 @@ pub struct Item {
 #[derive(Clone, Debug, Default)]
 pub struct List {
     pub items: Vec<Item>,
+    /// The list as the page writes it, `[a, b]`, that this one is (its place in the program): each of its items is
+    /// the one written there, however often it is worked out. None once it is changed, kept in a variable or built
+    /// by a fn.
+    pub written: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -145,7 +149,7 @@ impl Value {
                 Item { id: *ids, value }
             })
             .collect();
-        Value::List(Rc::new(List { items }))
+        Value::List(Rc::new(List { items, written: None }))
     }
 
     pub fn as_num(&self) -> Option<Num> {

@@ -1,0 +1,64 @@
+{
+  "id": "widgets.frame-columns",
+  "about": "claims are checked: children in columns, line by line",
+  "source": "widgets-frame-columns.xtmd",
+  "expect": {
+    "diagnostics": [],
+    "markdown": {
+      "blocks": [
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "one"
+              }
+            }
+          ]
+        },
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "two"
+              }
+            }
+          ]
+        },
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "three"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "do": {
+        "page": {
+          "width": "WIDE"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0": {
+            "widget": "core/frame"
+          },
+          "s0/s1": {
+            "widget": "core/label"
+          },
+          "s0/s2": {
+            "widget": "core/label"
+          },
+          "s0/s3": {
+            "widget": "core/label"
+          }
+        }
+      }
+    }
+  ]
+}

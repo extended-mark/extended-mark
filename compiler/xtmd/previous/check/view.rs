@@ -3,6 +3,7 @@
 
 use crate::previous::check::body::{Cx, LocalKind, WidgetCx};
 pub const PROSE_MARK: &str = "@prose";
+use crate::previous::check::rich::holds_rich;
 use crate::previous::check::ty::Ty;
 use crate::previous::check::*;
 use crate::previous::syntax::ast::{ExprKind as E, ProseNode};
@@ -36,12 +37,29 @@ impl Checker {
         }
     }
 
+    /// Whether a value of this type can follow `@`: a view, a widget's, one of an interface widgets
+    /// fit, or a list or opt of one (page 3). Any other value is skipped, so an input `icon: glyph`
+    /// never hides the widget `icon`.
+    fn holds_view(&self, t: &Ty) -> bool {
+        match self.vars.resolve(t) {
+            Ty::View | Ty::Rich => true,
+            Ty::Def(d, _) => matches!(self.defs[d].kind, DefKind::Widget { .. }),
+            Ty::Any(d, _) => matches!(self.defs[d].kind, DefKind::Interface { widget: true, .. }),
+            Ty::List(inner) | Ty::Opt(inner) => self.holds_view(&inner),
+            // not known yet, or known to be wrong: as a view, so it is reported once, where it is used
+            Ty::Param(_) | Ty::Var(_) | Ty::Err => true,
+            _ => false,
+        }
+    }
+
     /// What follows `@` when it isn't a widget: a slot, a view held in a value, or a fn that returns one.
     fn placed_value(&mut self, cx: &mut Cx, call: &ast::ViewCall) -> Option<(ir::Expr, Ty)> {
         let name = &call.name.name;
-        let viewish = |t: &Ty| !matches!(t, Ty::Num | Ty::Text | Ty::Bool | Ty::Dur);
+        // a rich_text is mostly words, a `label` or a `title`: a widget of its name is the widget
+        let widget = self.widget_of(cx, name).is_some();
+        let rich = |c: &Self, t: &Ty| matches!(c.vars.resolve(t), Ty::Rich);
         if let Some(l) = cx.local(name).cloned() {
-            if call.args.is_none() && viewish(&l.ty) {
+            if call.args.is_none() && self.holds_view(&l.ty) && !(widget && rich(self, &l.ty)) {
                 return Some((ir::Expr::Get(ir::Get::Local(name.clone())), l.ty));
             }
             if let Ty::Fn(..) = self.vars.resolve(&l.ty) {
@@ -60,7 +78,8 @@ impl Checker {
                     let callee = ast::Expr { kind: E::Name(call.name.clone()), span: call.name.span };
                     return Some(self.expr(cx, &ast::Expr { kind: E::Call { callee: Box::new(callee), args: g }, span: call.span }, None));
                 }
-                if viewish(t) {
+                // a view held in an input takes no arguments: `@name(…)` calls the widget
+                if call.args.is_none() && self.holds_view(t) && !(widget && rich(self, t)) {
                     return Some((ir::Expr::Get(ir::Get::Input(name.clone())), t.clone()));
                 }
             }
@@ -70,8 +89,16 @@ impl Checker {
                 return Some(self.expr(cx, &ast::Expr { kind: E::Call { callee: Box::new(callee), args: g }, span: call.span }, None));
             }
         }
+        if let Some(ValueSym::Let(l)) = self.lookup_value(cx.file, name) {
+            let ty = self.lets[l].ty.clone();
+            if call.args.is_none() && self.holds_view(&ty) && !(widget && rich(self, &ty)) {
+                self.warn_deprecated(cx.file, self.lets[l].file, self.lets[l].span, call.name.span);
+                return Some((ir::Expr::Get(ir::Get::Let(self.lets[l].full.clone())), ty));
+            }
+        }
         if let Some(ValueSym::Fn(f)) = self.lookup_value(cx.file, name) {
-            if self.fns[f].ret.as_ref().map_or(false, |r| matches!(r, Ty::View | Ty::Def(..))) {
+            let ret = self.fns[f].ret.clone();
+            if ret.map_or(false, |r| self.holds_view(&r)) {
                 let g = call.args.clone().unwrap_or_else(|| ast::Group::empty(call.span));
                 let callee = ast::Expr { kind: E::Name(call.name.clone()), span: call.name.span };
                 return Some(self.expr(cx, &ast::Expr { kind: E::Call { callee: Box::new(callee), args: g }, span: call.span }, None));
@@ -83,6 +110,9 @@ impl Checker {
     /// A view written as an expression: `return @label(…)`, `let a: view = @x;`.
     pub(crate) fn view_value(&mut self, cx: &mut Cx, call: &ast::ViewCall) -> (ir::Expr, Ty) {
         if let Some(out) = self.placed_value(cx, call) {
+            if call.block.is_some() {
+                self.error(cx.file, codes::CHILDREN_ONE_SLOT, call.name.span, format!("`{}` is a view held in a value, which takes no block", call.name.name));
+            }
             return out;
         }
         let Some(d) = self.widget_of(cx, &call.name.name) else {
@@ -90,10 +120,10 @@ impl Checker {
             self.unknown(cx.file, codes::UNKNOWN_WIDGET, call.name.span, format!("there is no widget `{}`", call.name.name), &call.name.name, known.iter().map(String::as_str));
             return (ir::Expr::Num("0".into()), Ty::Err);
         };
-        let parts = self.call_parts(cx, d, call);
+        let parts = self.call_parts(cx, d, call, None);
         let full = self.defs[d].full.clone();
         let args = parts.props.into_iter().chain(parts.places.into_iter().map(|(k, p)| (k, ir::Expr::Place(p)))).collect();
-        (ir::Expr::View(ir::ViewValue { widget: full, args, slots: parts.slots, events: parts.events }), Ty::Def(d, Vec::new()))
+        (ir::Expr::View(ir::ViewValue { widget: full, args, slots: parts.slots, events: parts.events, reads: Default::default() }), Ty::Def(d, Vec::new()))
     }
 
     /// The nodes a block of view code makes.
@@ -118,7 +148,7 @@ impl Checker {
                 self.want(cx, &v.value, &x, &ty_ir, format!("`{}`", v.name.name));
                 self.declare_local(cx, &v.name, ty, false, LocalKind::Plain);
                 crate::previous::check::proof::set_known(cx, &v.name.name, crate::previous::check::proof::Known::of(&ty_ir));
-                vec![ir::Node::Declare(ir::NodeDeclare { let_: ir::Local { name: v.name.name.clone(), ty: ty_ir, value: x } })]
+                vec![ir::Node::Declare(ir::NodeDeclare { let_: ir::Local { name: v.name.name.clone(), ty: ty_ir, value: x }, reads: Default::default() })]
             }
             S::If(i) => {
                 let site = self.site("s");
@@ -128,7 +158,7 @@ impl Checker {
                     let when = self.cond(cx, c);
                     let then = self.view_nodes(cx, b);
                     cx.pop();
-                    branches.push(ir::NodeIfBranches { when, then });
+                    branches.push(ir::NodeIfBranches { when, then, reads: Default::default() });
                 }
                 let else_ = i.otherwise.as_ref().map(|b| self.view_nodes(cx, b)).unwrap_or_default();
                 vec![ir::Node::If(ir::NodeIf { site, branches, else_ })]
@@ -149,7 +179,7 @@ impl Checker {
                 self.begin_walk(cx, f.mutable, &f.over, &f.name);
                 let body = self.view_nodes(cx, &f.body);
                 cx.pop();
-                vec![ir::Node::For(ir::NodeFor { mutable: f.mutable, name: f.name.name.clone(), position: f.key.as_ref().map(|k| k.name.clone()), ty: self.ir_ty(&item), over, key, site, body })]
+                vec![ir::Node::For(ir::NodeFor { mutable: f.mutable, name: f.name.name.clone(), position: f.key.as_ref().map(|k| k.name.clone()), ty: self.ir_ty(&item), over, key, site, body, reads: Default::default() })]
             }
             S::Match(m) => {
                 let site = self.site("s");
@@ -170,7 +200,7 @@ impl Checker {
                     cx.pop();
                 }
                 self.check_match(file, &vt, &m.cases.items.iter().map(|n| n.item.patterns.clone()).collect::<Vec<_>>(), has_else, m.span);
-                vec![ir::Node::Match(ir::NodeMatch { site, value: v, cases, else_ })]
+                vec![ir::Node::Match(ir::NodeMatch { site, value: v, cases, else_, reads: Default::default() })]
             }
             S::Expr(ast::Expr { kind: E::View(call), .. }) => self.view_call_node(cx, call),
             other => {
@@ -192,10 +222,20 @@ impl Checker {
     }
 
     pub(crate) fn view_call_node(&mut self, cx: &mut Cx, call: &ast::ViewCall) -> Vec<ir::Node> {
+        self.view_call_filled(cx, call, None)
+    }
+
+    /// A call, its slots filled by its own block or, in prose, by a block of prose.
+    fn view_call_filled(&mut self, cx: &mut Cx, call: &ast::ViewCall, prose: Option<ProseFill>) -> Vec<ir::Node> {
         if let Some((x, t)) = self.placed_value(cx, call) {
             let site = self.site("s");
+            // a value has no slots, so a block would be lost
+            if prose.is_some() || call.block.is_some() {
+                self.error(cx.file, codes::CHILDREN_ONE_SLOT, call.name.span, format!("`{}` is a view held in a value, which takes no block", call.name.name));
+            }
             // a slot that holds a list is placed item by item
-            if let Ty::List(_) = self.vars.resolve(&t) {
+            if let Ty::List(inner) = self.vars.resolve(&t) {
+                let inner = self.vars.resolve(&inner);
                 let name = format!("{}_item", call.name.name);
                 return vec![ir::Node::For(ir::NodeFor {
                     mutable: false,
@@ -205,10 +245,23 @@ impl Checker {
                     over: x,
                     key: ir::NodeForKey::Item,
                     site: site.clone(),
-                    body: vec![ir::Node::Place(ir::NodePlace { site: format!("{}p", site), view: ir::Expr::Get(ir::Get::Local(name)) })],
+                    body: match &inner {
+                        Ty::Rich if !cx.sentence => crate::previous::check::rich::alone(format!("{}p", site), ir::Expr::Get(ir::Get::Local(name))),
+                        t => vec![ir::Node::Place(ir::NodePlace { sentence: cx.sentence && *t == Ty::Rich, site: format!("{}p", site), view: ir::Expr::Get(ir::Get::Local(name)), reads: Default::default() })],
+                    },
+                    reads: Default::default(),
                 })];
             }
-            return vec![ir::Node::Place(ir::NodePlace { site, view: x })];
+            // an opt of one is placed when it is there
+            let rich = match self.vars.resolve(&t) {
+                Ty::Rich => true,
+                Ty::Opt(inner) => self.vars.resolve(&inner) == Ty::Rich,
+                _ => false,
+            };
+            if rich && !cx.sentence {
+                return crate::previous::check::rich::alone(site, x);
+            }
+            return vec![ir::Node::Place(ir::NodePlace { sentence: rich, site, view: x, reads: Default::default() })];
         }
         let Some(d) = self.widget_of(cx, &call.name.name) else {
             let known = self.widget_names(cx.file);
@@ -216,25 +269,24 @@ impl Checker {
             return Vec::new();
         };
         self.warn_deprecated(cx.file, self.defs[d].file, self.defs[d].span, call.name.span);
-        self.check_sizing_chain(cx, call);
         let site = self.site("s");
         self.sites.push(crate::previous::check::SiteRec { template: self.template_now.clone(), site: site.clone(), file: cx.file, span: call.span });
-        let parts = self.call_parts(cx, d, call);
+        let parts = self.call_parts(cx, d, call, prose);
         let full = self.defs[d].full.clone();
         let external = matches!(self.defs[d].kind, DefKind::Widget { external: true, .. });
         if external {
-            vec![ir::Node::Extern(ir::NodeExtern { name: full, site, props: parts.props, slots: parts.slots, events: parts.events, writes: parts.places, levels: Vec::new() })]
+            vec![ir::Node::Extern(ir::NodeExtern { name: full, site, props: parts.props, slots: parts.slots, events: parts.events, writes: parts.places, levels: Vec::new(), reads: Default::default() })]
         } else {
             let mut args = parts.props;
             for (k, p) in parts.places {
                 args.insert(k, ir::Expr::Place(p));
             }
-            vec![ir::Node::Use(ir::NodeUse { name: full, site, args, slots: parts.slots, events: parts.events, levels: Vec::new() })]
+            vec![ir::Node::Use(ir::NodeUse { name: full, site, args, slots: parts.slots, events: parts.events, levels: Vec::new(), reads: Default::default() })]
         }
     }
 
     /// A widget call's inputs, `mut` inputs' places, events (as handlers) and slots.
-    fn call_parts(&mut self, cx: &mut Cx, d: DefId, call: &ast::ViewCall) -> Parts {
+    fn call_parts(&mut self, cx: &mut Cx, d: DefId, call: &ast::ViewCall, prose: Option<ProseFill>) -> Parts {
         let file = cx.file;
         let DefKind::Widget { inputs, slots, events, .. } = self.defs[d].kind.clone() else { unreachable!() };
         let wname = self.defs[d].name.clone();
@@ -251,12 +303,15 @@ impl Checker {
             }
         }
         let mut slot_blocks: Vec<(String, ast::Block, Span)> = Vec::new();
+        // a block or a name that went nowhere has its own error, so the slots it left aren't errors too
+        let mut misplaced = false;
         match &call.block {
             None => {}
             Some(ast::CallBlock::Children(b)) => {
                 if slots.len() == 1 {
                     slot_blocks.push((slots[0].name.clone(), b.clone(), b.span));
                 } else if !b.stmts.is_empty() || slots.is_empty() {
+                    misplaced = true;
                     self.error(file, codes::CHILDREN_ONE_SLOT, call.name.span, format!("`{}` has {} slots: fill each by its name, `slot {{ … }}`", wname, slots.len()));
                 }
             }
@@ -269,6 +324,7 @@ impl Checker {
                                 self.note_ref(file, name.span, name.span.to(block.span), crate::previous::check::RefTarget::Member(d, name.name.clone()));
                                 slot_blocks.push((name.name.clone(), block.clone(), name.span));
                             } else {
+                                misplaced = true;
                                 self.unknown(file, codes::UNKNOWN_SLOT, name.span, format!("`{}` has no slot `{}`", wname, name.name), &name.name, slots.iter().map(|s| s.name.as_str()));
                             }
                         }
@@ -286,6 +342,7 @@ impl Checker {
                 if input.mutable {
                     match self.place(cx, value) {
                         Some((p, pt)) => {
+                            self.check_fields_mut(cx, value);
                             if self.accepts(&it, &pt, &bounds).is_none() {
                                 let (a, b) = (self.show(&it), self.show(&pt));
                                 self.error(file, codes::MISMATCH, value.span, format!("`{}` is a `mut {}`, given a {}", n.name, a, b));
@@ -303,17 +360,22 @@ impl Checker {
                         }
                     }
                 } else {
+                    let outer = self.sentence_for.take();
+                    if self.piece_of(d).as_deref().map_or(false, |p| crate::previous::check::pieces::takes_sentence(p, &n.name)) {
+                        self.sentence_for = Some(wname.clone());
+                    }
                     let (x, _) = self.expr(cx, value, Some(&it));
+                    self.sentence_for = outer;
                     self.want(cx, value, &x, &input.ir, format!("`{}`'s `{}`", wname, n.name));
-                    // a shader written in Extended Mark runs for every pixel within the step limit (page 5)
-                    if self.defs[d].full == "core/shade" && n.name == "shader" {
+                    // the renderer runs it, as often as it draws, within the step limit (page 5)
+                    if matches!(self.defs[d].kind, DefKind::Widget { external: true, .. }) && matches!(&input.ty, Ty::Fn(_, Some(_))) {
                         let xtmd_fn = match &value.kind {
                             E::Lambda(_) => true,
                             E::Name(fname) => matches!(self.lookup_value(file, &fname.name), Some(crate::previous::check::ValueSym::Fn(f)) if !self.fns[f].external),
                             _ => false,
                         };
                         if xtmd_fn {
-                            self.warning(file, codes::SHADE_XTMD_FN, value.span, "this shader is an Extended Mark fn: the runtime calls it for each pixel within the step limit, so only a small area fits. An extern fn runs natively");
+                            self.warning(file, codes::RENDERER_XTMD_FN, value.span, format!("`{}`'s `{}` is an Extended Mark fn here, which a runtime runs within the step limit, for each pixel of a shader: an extern fn runs natively", wname, n.name));
                         }
                     }
                     parts.props.insert(n.name.clone(), x);
@@ -322,8 +384,10 @@ impl Checker {
                 let id = self.handler(cx, ev, value);
                 parts.events.insert(n.name.clone(), id);
             } else if slots.iter().any(|s| s.name == n.name) {
+                misplaced = true;
                 self.error(file, codes::SLOT_EQUALS, n.span, format!("`{}` is a slot: fill it with a block, `{} {{ … }}`, never with `=`", n.name, n.name));
             } else {
+                misplaced = true;
                 let given: Vec<&str> = inputs.iter().map(|i| i.name.as_str()).chain(events.iter().map(|e| e.name.as_str())).collect();
                 self.unknown(file, codes::UNKNOWN_INPUT, n.span, format!("`{}` has no input or event `{}`", wname, n.name), &n.name, given);
             }
@@ -334,35 +398,65 @@ impl Checker {
                 self.error(file, codes::MISSING_INPUT, call.name.span, format!("`{}` needs its input `{}`", wname, i.name));
             }
         }
-        // a widget's require blocks, run by the compiler when its inputs are constants
-        if matches!(self.defs[d].kind, DefKind::Widget { external: false, .. }) {
-            self.require_checks.push((file, call.name.span, d, parts.props.clone()));
-        }
-        // a spot's point is checked against its plane's bounds
-        let full = self.defs[d].full.clone();
-        if full == "core/spot" {
-            if let (Some(Some(bounds)), Some(at)) = (self.planes.last().cloned(), parts.props.get("at").cloned()) {
-                self.spot_checks.push((file, call.name.span, at, bounds));
-            }
-        }
-        if full == "core/plane" {
-            let bounds = parts.props.get("bounds").cloned();
-            self.planes.push(bounds);
-        }
-        let mut slot_list = Vec::new();
+        let mut filled: Vec<(String, Vec<ir::Node>, Span)> = Vec::new();
         for (name, block, at) in slot_blocks {
+            // a rich_text slot's block holds a sentence's calls
+            let outside = cx.sentence;
+            cx.sentence = slots.iter().any(|s| s.name == name && holds_rich(&s.ir));
             let nodes = self.view_nodes(cx, &block);
-            if let Some(s) = slots.iter().find(|s| s.name == name) {
-                self.check_slot(file, &wname, s, &nodes, at);
-            }
-            slot_list.push((name, nodes));
+            cx.sentence = outside;
+            filled.push((name, nodes, at));
         }
-        for (name, nodes) in slot_list {
+        match prose {
+            None => {}
+            // a plain block fills the widget's one slot
+            Some(ProseFill::Plain(nodes)) if slots.len() == 1 => {
+                let nodes = self.prose_fill(file, d, &slots[0], nodes, call.name.span);
+                filled.push((slots[0].name.clone(), nodes, call.name.span))
+            }
+            Some(ProseFill::Plain(nodes)) => {
+                if !nodes.is_empty() || slots.is_empty() {
+                    misplaced = true;
+                    if let Some(first) = slots.first() {
+                        self.slot_finds.push(crate::previous::check::SlotRec { file, at: call.name.span, whole: call.span, widget: d, slot: first.name.clone(), kind: crate::previous::check::SlotUse::PlainBlock });
+                    }
+                    let named = slots.iter().map(|s| format!("`@slot {} {{`", s.name)).collect::<Vec<_>>().join(" and ");
+                    let how = if slots.is_empty() { "it takes no block".to_string() } else { format!("fill each by its name, with {}", named) };
+                    self.error(file, codes::CHILDREN_ONE_SLOT, call.name.span, format!("`{}` has {} slots: {}", wname, slots.len(), how));
+                }
+            }
+            Some(ProseFill::Named(body)) => {
+                let (named, lost) = self.prose_slots(cx, d, call, body);
+                misplaced |= lost;
+                for (name, nodes, at) in named {
+                    let nodes = match slots.iter().find(|s| s.name == name) {
+                        Some(s) => self.prose_fill(file, d, s, nodes, at),
+                        None => nodes,
+                    };
+                    filled.push((name, nodes, at));
+                }
+            }
+        }
+        // every slot the widget declares, written or not, as every input is
+        for s in &slots {
+            match filled.iter().find(|(n, ..)| *n == s.name) {
+                Some((_, nodes, at)) => {
+                    let (nodes, at) = (nodes.clone(), *at);
+                    self.check_slot(file, &wname, s, &nodes, at);
+                }
+                None if s.ir.name == "core/opt" => {}
+                None if misplaced => {}
+                None => {
+                    self.slot_finds.push(crate::previous::check::SlotRec { file, at: call.name.span, whole: call.span, widget: d, slot: s.name.clone(), kind: crate::previous::check::SlotUse::LeftOut });
+                    self.error(file, codes::MISSING_SLOT, call.name.span, format!("`{}` needs its slot `{}`: only an `opt` slot may be left out", wname, s.name))
+                }
+            }
+        }
+        for (name, nodes, _) in filled {
             parts.slots.insert(name, nodes);
         }
-        if full == "core/plane" {
-            self.planes.pop();
-        }
+        // its rules, run by the compiler when what they read is constant
+        self.require_checks.push((file, call.name.span, d, parts.props.clone(), parts.slots.clone()));
         parts
     }
 
@@ -383,7 +477,7 @@ impl Checker {
             }
         };
         let _ = file;
-        self.handlers.push(ir::Handler { id: id.clone(), params, body });
+        self.handlers.push(ir::Handler { id: id.clone(), params, body, reads: Default::default(), writes: Default::default() });
         id
     }
 
@@ -425,7 +519,7 @@ impl Checker {
                 ast::WidgetMember::Own(v) => {
                     let t = self.resolve(file, &v.ty, &cx.generics.clone());
                     let ti = self.ir_type(file, &v.ty, &cx.generics.clone());
-                    if self.is_view_type(&t) {
+                    if self.is_view_type(&t) || self.holds_calls(&t, 0) {
                         self.error(file, codes::VIEW_IN_MUT, v.name.span, "a view is a description, not a variable: hold it in a `let`, or keep the data it is drawn from in the variable instead");
                     }
                     wcx.cells.push((v.name.name.clone(), t));
@@ -479,14 +573,14 @@ impl Checker {
                     self.want(&cx, &v.value, &x, &ti, format!("`{}`", v.name.name));
                     self.declare_local(&mut cx, &v.name, t, false, LocalKind::Plain);
                     crate::previous::check::proof::set_known(&mut cx, &v.name.name, crate::previous::check::proof::Known::of(&ti));
-                    prefix.push(ir::Node::Declare(ir::NodeDeclare { let_: ir::Local { name: v.name.name.clone(), ty: ti, value: x } }));
+                    prefix.push(ir::Node::Declare(ir::NodeDeclare { let_: ir::Local { name: v.name.name.clone(), ty: ti, value: x }, reads: Default::default() }));
                 }
                 ast::WidgetMember::Require(r) => {
                     let mut c = cx.clone();
                     c.ret = Some(Some(Ty::Bool));
                     let b = self.block(&mut c, &r.body);
                     let message = r.message.parts.iter().map(|p| if let ast::TextPart::Piece { raw, .. } = p { crate::previous::syntax::lexer::decode_piece(raw) } else { String::new() }).collect();
-                    requires.push(ir::Require { message, reads: Vec::new(), body: b });
+                    requires.push(ir::Require { warn: r.warn, message, body: b, reads: Default::default() });
                 }
                 ast::WidgetMember::Fn(f) => {
                     let id = wcx.fns[&f.sig.name.name];
@@ -509,6 +603,7 @@ impl Checker {
                         generics: Vec::new(),
                         returns: s.ret_ir.clone(),
                         body: b,
+                        reads: Default::default(), writes: Default::default(),
                     });
                 }
                 ast::WidgetMember::View(b) => {
@@ -516,8 +611,20 @@ impl Checker {
                     view = self.view_nodes(&mut c, b);
                     view_ast = Some((c, b.clone()));
                 }
+                ast::WidgetMember::Tokens(refs) => {
+                    let tokens = self.extern_tokens(file, refs);
+                    self.out.extern_tokens.entry_or_default(d).extend(tokens);
+                }
+                ast::WidgetMember::Uses(refs) => {
+                    let levels = self.extern_uses(file, refs);
+                    self.out.extern_uses.entry_or_default(d).extend(levels);
+                }
                 ast::WidgetMember::Markdown(md) => {
-                    if md.empty {
+                    if let Some(p) = &md.piece {
+                        if let Some(piece) = self.check_piece(d, p) {
+                            self.out.extern_piece.insert(d, piece);
+                        }
+                    } else if md.empty {
                         self.warning(file, codes::EMPTY_MARKDOWN, w.name.span, format!("`{}` writes no Markdown (`markdown {{ }}`): the widget around it says what it shows", w.name.name));
                         markdown = Some(Vec::new());
                     } else {
@@ -532,6 +639,7 @@ impl Checker {
             if let Some(md) = markdown {
                 self.out.extern_markdown.insert(d, md);
             }
+            self.out.requires.insert(d, requires);
             return;
         }
         // a document's widget may leave its markdown out: it is built from the view (page 1)
@@ -539,12 +647,10 @@ impl Checker {
             if let Some((c, b)) = &view_ast {
                 self.warn_built_markdown(c, &b.stmts);
             }
-            markdown = Some(view.clone());
         }
         let mut full_view = prefix.clone();
         full_view.extend(view);
-        let mut md = prefix;
-        md.extend(markdown.unwrap_or_default());
+        let md = markdown.map(|m| prefix.into_iter().chain(m).collect());
         let t = ir::Template {
             name: self.defs[d].full.clone(),
             generics: self.ir_generics(&self.defs[d].generics),
@@ -558,7 +664,7 @@ impl Checker {
             markdown: md,
             levels: Vec::new(),
         };
-        self.out.templates.push((d, t));
+        self.out.templates.push((d, Rc::new(t)));
     }
 
     /// Prose as nodes. Each run of Markdown between Extended Mark's own lines is split into blocks, and
@@ -627,37 +733,22 @@ impl Checker {
                             let site = self.site("m");
                             self.prose_span = Span::new(lines[0].span.start as usize, lines[0].span.end as usize);
                             let tex = ir::Expr::Template(Box::new(ir::ExprTemplate { pieces, holes: hs, ty: ir::Type::named("core/latex") }));
-                            let tex = self.prose_mark(cx, tex, "latex");
+                            let tex = self.prose_mark(cx, tex, "latex", Vec::new());
                             out.push(extern_node("core/math", site, vec![("tex", tex)], BTreeMap::new()));
                         }
                         ProseNode::Call(c) => {
                             let mut call = c.call.clone();
-                            if let Some((body, _)) = &c.block {
-                                if body.nodes.iter().any(|n| matches!(n, ProseNode::Slot { .. })) {
-                                    // `@slot name {` blocks fill the slots they name (page 1)
-                                    let mut n = self.view_call_node(cx, &call);
-                                    let named = self.prose_slots(cx, &c.call, body);
-                                    if let Some(ir::Node::Extern(e)) = n.first_mut() {
-                                        e.slots.extend(named);
-                                    } else if let Some(ir::Node::Use(u)) = n.first_mut() {
-                                        u.slots.extend(named);
-                                    }
-                                    out.extend(n);
-                                    continue;
-                                }
+                            let fill = match &c.block {
+                                // `@slot name {` blocks fill the slots they name (page 1)
+                                Some((body, _)) if body.nodes.iter().any(|n| matches!(n, ProseNode::Slot { .. })) => Some(ProseFill::Named(body)),
                                 // a call's block of prose fills its one slot
-                                let nodes = self.prose_nodes(cx, body);
-                                let mut n = self.view_call_node(cx, &call);
-                                if let Some(ir::Node::Extern(e)) = n.first_mut() {
-                                    self.fill_one_slot(&e.name.clone(), &mut e.slots, nodes);
-                                } else if let Some(ir::Node::Use(u)) = n.first_mut() {
-                                    self.fill_one_slot(&u.name.clone(), &mut u.slots, nodes);
+                                Some((body, _)) => Some(ProseFill::Plain(self.prose_nodes(cx, body))),
+                                None => {
+                                    call.block = None;
+                                    None
                                 }
-                                out.extend(n);
-                                continue;
-                            }
-                            call.block = None;
-                            out.extend(self.view_call_node(cx, &call));
+                            };
+                            out.extend(self.view_call_filled(cx, &call, fill));
                         }
                         ProseNode::If { branches, otherwise, .. } => {
                             let site = self.site("m");
@@ -667,7 +758,7 @@ impl Checker {
                                 let when = self.cond(cx, c);
                                 let then = self.prose_nodes(cx, body);
                                 cx.pop();
-                                bs.push(ir::NodeIfBranches { when, then });
+                                bs.push(ir::NodeIfBranches { when, then, reads: Default::default() });
                             }
                             let else_ = otherwise.as_ref().map(|(b, _)| self.prose_nodes(cx, b)).unwrap_or_default();
                             out.push(ir::Node::If(ir::NodeIf { site, branches: bs, else_ }));
@@ -687,7 +778,7 @@ impl Checker {
                             self.begin_walk(cx, *mutable, over, name);
                             let b = self.prose_nodes(cx, body);
                             cx.pop();
-                            out.push(ir::Node::For(ir::NodeFor { mutable: *mutable, name: name.name.clone(), position: key.as_ref().map(|k| k.name.clone()), ty: self.ir_ty(&item), over: o, key: ir::NodeForKey::Item, site, body: b }));
+                            out.push(ir::Node::For(ir::NodeFor { mutable: *mutable, name: name.name.clone(), position: key.as_ref().map(|k| k.name.clone()), ty: self.ir_ty(&item), over: o, key: ir::NodeForKey::Item, site, body: b, reads: Default::default() }));
                         }
                         ProseNode::Match { subject, cases, span, .. } => {
                             let site = self.site("m");
@@ -708,7 +799,7 @@ impl Checker {
                                 cx.pop();
                             }
                             self.check_match(file, &vt, &cases.iter().map(|c| c.patterns.clone()).collect::<Vec<_>>(), has_else, *span);
-                            out.push(ir::Node::Match(ir::NodeMatch { site, value: v, cases: cs, else_ }));
+                            out.push(ir::Node::Match(ir::NodeMatch { site, value: v, cases: cs, else_, reads: Default::default() }));
                         }
                         ProseNode::Slot { .. } | ProseNode::Text(_) | ProseNode::Fence(_) | ProseNode::Comment { .. } => {}
                     }
@@ -759,8 +850,11 @@ impl Checker {
                 if t.len() == 1 && ('\u{E000}'..='\u{F8FF}').contains(&t[0]) {
                     let k = t[0] as usize - 0xE000;
                     if let Some((x, ty, _)) = holes.get(k) {
+                        if self.hole_kind(ty) == body::Hole::Rich {
+                            return crate::previous::check::rich::alone(site, x.clone());
+                        }
                         if self.is_view_type(ty) {
-                            return vec![ir::Node::Place(ir::NodePlace { site, view: x.clone() })];
+                            return vec![ir::Node::Place(ir::NodePlace { sentence: false, site, view: x.clone(), reads: Default::default() })];
                         }
                     }
                 }
@@ -796,7 +890,8 @@ impl Checker {
             MdBlock::Code { lang, src } => extern_node("core/code", site, vec![("src", ir::Expr::Text(unsentinel(src, holes))), ("lang", ir::Expr::Text(lang.clone()))], BTreeMap::new()),
             MdBlock::Html(text) => {
                 // raw HTML is shown as text, never run
-                let rich = ir::Expr::Rich(ir::Rich { segments: vec![ir::Segment { segment: ir::SegmentSegment { part: ir::SegmentSegmentPart::Text, value: Some(ir::Expr::Text(unsentinel(text, holes))), src: None, alt: None, marks: None } }] });
+                let words = extern_node("core/words", "t0".into(), vec![("value", ir::Expr::Text(unsentinel(text, holes)))], BTreeMap::new());
+                let rich = ir::Expr::Rich(ir::Rich { blocks: false, nodes: std::sync::Arc::new(vec![words]) });
                 extern_node("core/paragraph", site, vec![("value", rich)], BTreeMap::new())
             }
             MdBlock::Table { align, head, rows } => {
@@ -833,18 +928,17 @@ impl Checker {
         }
         let mut pieces = vec![String::new()];
         let mut hs = Vec::new();
+        let mut kinds = Vec::new();
         for c in text.chars() {
             if ('\u{E000}'..='\u{F8FF}').contains(&c) {
                 let k = c as usize - 0xE000;
                 if let Some((x, ty, span)) = holes.get(k) {
                     let ty = self.vars.resolve(ty);
                     self.check_hole(cx, &ty, *span, true);
-                    if matches!(&ty, Ty::Def(d, _) if self.defs[*d].full == "core/md") {
-                        self.error(cx.file, codes::MD_HOLE, *span, "an `md` holds blocks, so it goes in no hole: place its blocks with `@blocks(value = …);`");
-                    }
                     if let Ty::Opt(_) = ty {
                         self.error(cx.file, codes::OPT_HOLE, *span, "a paragraph takes rich_text, not an opt: give this hole a fallback, `\\{x.or(…)}`, or open it first with `@if (let …)`");
                     }
+                    kinds.push(self.hole_kind(&ty));
                     hs.push(if ty == Ty::Text || self.is_view_type(&ty) { x.clone() } else { ir::Expr::Show(Box::new(ir::ExprShow { value: x.clone() })) });
                     pieces.push(String::new());
                     continue;
@@ -853,70 +947,59 @@ impl Checker {
             pieces.last_mut().unwrap().push(c);
         }
         let t = ir::Expr::Template(Box::new(ir::ExprTemplate { pieces, holes: hs, ty: ir::Type::named("core/rich_text") }));
-        self.prose_mark(cx, t, "rich_text")
+        self.prose_mark(cx, t, "rich_text", kinds)
     }
 
     /// A template core reads when the constants are worked out, marked with where it is.
-    pub(crate) fn prose_mark(&mut self, cx: &Cx, t: ir::Expr, ty: &str) -> ir::Expr {
+    pub(crate) fn prose_mark(&mut self, cx: &Cx, t: ir::Expr, ty: &str, holes: Vec<body::Hole>) -> ir::Expr {
         let id = self.pending.len();
-        self.pending.push(body::Pending { file: cx.file, span: self.prose_span, ty: ty.to_string() });
+        self.pending.push(body::Pending { file: cx.file, span: self.prose_span, ty: ty.to_string(), holes, sentence_for: None });
         ir::Expr::Call(Box::new(ir::Call { name: format!("{}#{}", PROSE_MARK, id), args: vec![t], ty: None }))
     }
 
     pub(crate) fn is_view_type(&self, t: &Ty) -> bool {
         let t = self.vars.resolve(t);
-        matches!(t, Ty::View | Ty::Any(..)) || matches!(&t, Ty::Def(d, _) if matches!(self.defs[*d].kind, DefKind::Widget { .. }))
+        matches!(t, Ty::View | Ty::Rich | Ty::Any(..)) || matches!(&t, Ty::Def(d, _) if matches!(self.defs[*d].kind, DefKind::Widget { .. }))
     }
 
     /// A prose call's `@slot name {` blocks, each filling the slot it names. Anything else in the
     /// block but blank lines is an error: a widget with several slots fills each by its name.
-    fn prose_slots(&mut self, cx: &mut Cx, call: &ast::ViewCall, body: &ast::Prose) -> BTreeMap<String, Vec<ir::Node>> {
+    /// The slots a prose call's `@slot name {` blocks fill, each with where it is named, and whether
+    /// anything in the block went to no slot.
+    fn prose_slots(&mut self, cx: &mut Cx, d: DefId, call: &ast::ViewCall, body: &ast::Prose) -> (Vec<(String, Vec<ir::Node>, Span)>, bool) {
         let file = cx.file;
         let src = self.files[file].src.clone();
-        let wname = call.name.name.clone();
-        let names: Vec<String> = self
-            .widget_of(cx, &call.name.name)
-            .and_then(|d| match &self.defs[d].kind {
-                DefKind::Widget { slots, .. } => Some(slots.iter().map(|s| s.name.clone()).collect()),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let mut out = BTreeMap::new();
+        let wname = self.defs[d].name.clone();
+        let DefKind::Widget { slots, .. } = self.defs[d].kind.clone() else { return (Vec::new(), false) };
+        let mut lost = false;
+        let mut out: Vec<(String, Vec<ir::Node>, Span)> = Vec::new();
         for node in &body.nodes {
             match node {
                 ProseNode::Slot { name, body, .. } => {
-                    if !names.iter().any(|n| *n == name.name) {
-                        let known: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-                        self.unknown(file, codes::UNKNOWN_SLOT, name.span, format!("`{}` has no slot `{}`", wname, name.name), &name.name, known.iter().map(String::as_str));
+                    if !slots.iter().any(|s| s.name == name.name) {
+                        lost = true;
+                        self.unknown(file, codes::UNKNOWN_SLOT, name.span, format!("`{}` has no slot `{}`", wname, name.name), &name.name, slots.iter().map(|s| s.name.as_str()));
                         continue;
                     }
                     let nodes = self.prose_nodes(cx, body);
-                    out.insert(name.name.clone(), nodes);
+                    out.retain(|(n, ..)| *n != name.name);
+                    out.push((name.name.clone(), nodes, name.span));
                 }
                 ProseNode::Text(line) if src[line.span.range()].trim().is_empty() => {}
                 ProseNode::Comment { .. } => {}
                 _ => {
+                    lost = true;
                     self.error(file, codes::CHILDREN_ONE_SLOT, call.name.span, format!("`{}` takes `@slot name {{` blocks here: put this inside one of them", wname));
                     break;
                 }
             }
         }
-        out
+        (out, lost)
     }
 
-    fn fill_one_slot(&mut self, widget: &str, slots: &mut BTreeMap<String, Vec<ir::Node>>, nodes: Vec<ir::Node>) {
-        let d = self.defs.iter().position(|d| d.full == widget);
-        if let Some(d) = d {
-            if let DefKind::Widget { slots: s, .. } = &self.defs[d].kind {
-                if let Some(first) = s.first() {
-                    slots.insert(first.name.clone(), nodes);
-                }
-            }
-        }
-    }
 }
 
-fn extern_node(name: &str, site: String, props: Vec<(&str, ir::Expr)>, slots: BTreeMap<String, Vec<ir::Node>>) -> ir::Node {
+pub(crate) fn extern_node(name: &str, site: String, props: Vec<(&str, ir::Expr)>, slots: BTreeMap<String, Vec<ir::Node>>) -> ir::Node {
     ir::Node::Extern(ir::NodeExtern {
         name: name.to_string(),
         site,
@@ -925,12 +1008,21 @@ fn extern_node(name: &str, site: String, props: Vec<(&str, ir::Expr)>, slots: BT
         events: BTreeMap::new(),
         writes: BTreeMap::new(),
         levels: Vec::new(),
+        reads: Default::default(),
     })
 }
 
 /// Text with any hole sentinels written back as holes would read.
 fn unsentinel(s: &str, _holes: &[(ir::Expr, Ty, Span)]) -> String {
     s.chars().map(|c| if ('\u{E000}'..='\u{F8FF}').contains(&c) { '\u{FFFD}' } else { c }).collect()
+}
+
+/// What a block of prose gives a call's slots.
+enum ProseFill<'a> {
+    /// Its nodes, for the widget's one slot.
+    Plain(Vec<ir::Node>),
+    /// `@slot name {` blocks.
+    Named(&'a ast::Prose),
 }
 
 #[derive(Default)]
@@ -949,13 +1041,18 @@ impl Checker {
     pub(crate) fn check_slot(&mut self, file: usize, widget: &str, slot: &crate::previous::check::SlotSym, nodes: &[ir::Node], at: Span) {
         // the element type: a list's items, an opt's inside
         let mut el = &slot.ir;
-        if matches!(el.name.as_str(), "core/list" | "core/opt") {
-            if let Some(a) = el.args.first() {
-                el = a;
+        let mut list: Option<&ir::Type> = None;
+        while matches!(el.name.as_str(), "core/list" | "core/opt") {
+            if el.name == "core/list" {
+                list = Some(el);
+            }
+            match el.args.first() {
+                Some(a) => el = a,
+                None => break,
             }
         }
         let want: Option<(String, Option<DefId>)> = match el.name.as_str() {
-            "core/view" => None,
+            "core/view" | "core/rich_text" => None,
             "any" => el.interface.clone().map(|i| (i.clone(), self.defs.iter().position(|d| d.full == i))),
             name => self.defs.iter().any(|d| d.full == name && matches!(d.kind, DefKind::Widget { .. })).then(|| (name.to_string(), None)),
         };
@@ -965,7 +1062,7 @@ impl Checker {
         if let Some((name, iface)) = &want {
             for c in &calls {
                 let ok = match (c, iface) {
-                    (Some(called), Some(i)) => match self.defs.iter().position(|d| d.full == *called) {
+                    (Some(called), Some(i)) => match self.full_def(called) {
                         Some(w) => self.accepts(&Ty::Any(*i, Vec::new()), &Ty::Def(w, self.defs[w].generics.iter().map(|_| Ty::Err).collect()), &[]).is_some(),
                         None => false,
                     },
@@ -984,9 +1081,14 @@ impl Checker {
                 }
             }
         }
+        // a widget type holds exactly one call, and an `opt` of one at most one
+        if one_by_one && want.is_some() && list.is_none() && calls.len() != 1 && !(slot.ir.name == "core/opt" && calls.is_empty()) {
+            let many = if slot.ir.name == "core/opt" { "at most one" } else { "exactly one" };
+            self.error(file, codes::SLOT_LENGTH, at, format!("`{}`'s slot `{}` holds {} {}, and {} {} written here", widget, slot.name, many, el.name.rsplit('/').next().unwrap_or("widget"), calls.len(), if calls.len() == 1 { "is" } else { "are" }));
+        }
         // a length, when the children are written out one by one
-        if one_by_one && slot.ir.name == "core/list" {
-            if let Some(len) = slot.ir.contract.as_ref().and_then(|c| c.length.clone()) {
+        if one_by_one && matches!(slot.ir.name.as_str(), "core/list" | "core/opt") && list.is_some() {
+            if let Some(len) = list.and_then(|l| l.contract.as_ref()).and_then(|c| c.length.clone()) {
                 let n = calls.len() as i64;
                 let num = |x: &Option<ir::Expr>| match x {
                     Some(ir::Expr::Num(t)) => t.parse::<i64>().ok(),
@@ -1114,51 +1216,4 @@ fn bare_state(text: &str) -> bool {
         }
     }
     false
-}
-
-impl Checker {
-    /// The properties a core sizing wrapper sets, as `sizing` names them; `None` for any other widget.
-    fn sizing_props(&self, cx: &Cx, call: &ast::ViewCall) -> Option<Vec<(String, Span)>> {
-        let d = self.widget_of(cx, &call.name.name)?;
-        let full = self.defs[d].full.as_str();
-        let given: Vec<(String, Span)> = call.args.as_ref().map(|a| a.iter().filter_map(|x| x.name.as_ref().map(|n| (n.name.clone(), n.span))).collect()).unwrap_or_default();
-        let at = call.name.span;
-        Some(match full {
-            "core/grow" => vec![("grow".into(), at)],
-            "core/shrink" => vec![("shrink".into(), at)],
-            "core/basis" => vec![("basis".into(), at)],
-            "core/aspect" => vec![("aspect".into(), at)],
-            "core/min_size" => given.into_iter().map(|(n, s)| (format!("min_{}", n), s)).collect(),
-            "core/max_size" => given.into_iter().map(|(n, s)| (format!("max_{}", n), s)).collect(),
-            "core/sizing" => given,
-            _ => return None,
-        })
-    }
-
-    /// A chain of sizing wrappers around one child is one set of properties, so setting one
-    /// property twice in it is an error (page 5).
-    fn check_sizing_chain(&mut self, cx: &Cx, call: &ast::ViewCall) {
-        let Some(mut props) = self.sizing_props(cx, call) else { return };
-        let mut seen: Vec<String> = props.drain(..).map(|(n, _)| n).collect();
-        let mut at = call.clone();
-        loop {
-            // the wrapper's one child, when it is another sizing wrapper
-            let Some(ast::CallBlock::Children(b)) = &at.block else { return };
-            if b.stmts.len() != 1 {
-                return;
-            }
-            let ast::Stmt::Expr(ast::Expr { kind: E::View(inner), .. }) = &b.stmts[0].item else { return };
-            let Some(more) = self.sizing_props(cx, inner) else { return };
-            for (name, span) in more {
-                if seen.contains(&name) {
-                    if self.sizing_reported.insert((cx.file, span.start)) {
-                        self.error(cx.file, codes::SIZING_TWICE, span, format!("`{}` is set twice in this chain of sizing wrappers, which is one set of properties on its child: keep one", name));
-                    }
-                } else {
-                    seen.push(name);
-                }
-            }
-            at = inner.clone();
-        }
-    }
 }

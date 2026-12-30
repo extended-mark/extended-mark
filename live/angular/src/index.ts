@@ -29,6 +29,8 @@ export class XtmdLiveDoc implements OnChanges, OnDestroy {
   @Input() wasm?: WasmSource;
   /** A compiler in hand: given one already loaded, the first render has the page, on a server too. */
   @Input() compiler?: Builds;
+  /** The text is still arriving: the page follows it to its last word, until this is false. */
+  @Input() streaming?: boolean;
   @Input() state?: DocProps["state"];
   @Input() defaultState?: DocProps["defaultState"];
   @Input() defaultSnapshot?: DocProps["defaultSnapshot"];
@@ -54,7 +56,7 @@ export class XtmdLiveDoc implements OnChanges, OnDestroy {
   });
 
   ngOnChanges(): void {
-    this.live.update({ source: this.source, path: this.path, packs: this.packs, wasm: this.wasm, compiler: this.compiler }, (e) => this.error.emit(e));
+    this.live.update({ source: this.source, path: this.path, packs: this.packs, wasm: this.wasm, compiler: this.compiler, streaming: this.streaming }, (e) => this.error.emit(e));
     this.ir = this.live.ir;
   }
 

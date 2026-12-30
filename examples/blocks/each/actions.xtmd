@@ -1,0 +1,15 @@
+$state {
+    tab: text = "Week";
+}
+@@@
+@actions {
+    @press(label = "Save", tone = color.ACCENT);
+    @press(label = "Save and send");
+    @press(label = "Delete", tone = color.BAD);
+}
+
+@actions {
+    @for (t in ["Day", "Week", "Month"]) {
+        @press(label = t, kind = press_kind.TAB, selected = $state.tab == t, click = fn() { $state.tab = t; });
+    }
+}

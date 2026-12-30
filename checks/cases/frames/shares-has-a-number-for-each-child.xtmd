@@ -1,0 +1,16 @@
+@@@
+@frame(direction = direction.ACROSS, shares = [2, 1]) {
+    @label(value = "One");
+    @label(value = "Two");
+    @label(value = "Three");
+}
+
+@frame(shares = [2, 1]) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, shares = [2, 1]) {
+    @label(value = "One");
+    @label(value = "Two");
+}

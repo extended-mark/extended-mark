@@ -27,11 +27,13 @@ export const XtmdLiveDoc = defineComponent({
     packs: Array as PropType<PackFile[]>,
     wasm: [String, Object] as PropType<WasmSource>,
     compiler: Object as PropType<Builds>,
+    /** The text is still arriving: the page follows it to its last word, until this is false. */
+    streaming: Boolean,
   },
   setup(p, { expose }) {
     const ir = shallowRef<unknown>(undefined);
     const live = markRaw(new Live(() => (ir.value = live.ir)));
-    const given = () => ({ source: p.source, path: p.path, packs: p.packs, wasm: p.wasm, compiler: p.compiler });
+    const given = () => ({ source: p.source, path: p.path, packs: p.packs, wasm: p.wasm, compiler: p.compiler, streaming: p.streaming });
     const onError = (e: DocError) => p.onError?.(e);
     // a compiler in hand compiles now, so a server renders the page
     live.update(given(), onError);
@@ -52,7 +54,7 @@ export const XtmdLiveDoc = defineComponent({
     };
     expose(handle);
     return () => {
-      const { source: _s, path: _p, packs: _k, wasm: _w, compiler: _c, ...rest } = p;
+      const { source: _s, path: _p, packs: _k, wasm: _w, compiler: _c, streaming: _t, ...rest } = p;
       return h(XtmdDoc, { ...rest, ir: ir.value as never, ref: inner });
     };
   },

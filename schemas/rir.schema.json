@@ -843,6 +843,10 @@
               "type": "object",
               "description": "A widget written in Extended Mark.",
               "properties": {
+                "frame": {
+                  "type": "boolean",
+                  "description": "Declared as a frame: `frame name(…) {`."
+                },
                 "id": {
                   "$ref": "#/$defs/id"
                 },
@@ -1005,6 +1009,10 @@
                     "type": "string"
                   },
                   "description": "An extern's `uses` line, as written."
+                },
+                "least": {
+                  "type": "string",
+                  "description": "An extern's `least` line, as written: the smallest width it is of use at, in the text's size."
                 },
                 "piece": {
                   "type": "string",
@@ -4117,6 +4125,7 @@
             "markdown",
             "tokens",
             "uses",
+            "least",
             "provides",
             "implements"
           ]

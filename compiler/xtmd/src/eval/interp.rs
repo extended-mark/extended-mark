@@ -148,7 +148,7 @@ impl Host for Fixed {
 /// One row of a `for` in a view: its locals, and who it is across redraws.
 #[derive(Clone, Debug)]
 pub struct Row {
-    /// The item's identity for a list, the number for a range.
+    /// Who the item is for a list (`row_key`), the number for a range.
     pub key: String,
     pub bindings: Vec<(Rc<str>, Binding)>,
 }
@@ -262,6 +262,9 @@ pub struct Machine<'p> {
     pub worked: u64,
     pub depth: u32,
     pub next_id: u64,
+    /// Which lists written in the page have given rows so far, in that order: a page carries it from one machine
+    /// to the next, as it does `next_id`.
+    pub written: Vec<usize>,
     frames: Vec<Frame>,
     host: Rc<dyn Host + 'p>,
     /// The message of the last rule a `try` turned into `none`, for a literal's error.
@@ -276,7 +279,7 @@ pub struct Machine<'p> {
 
 impl<'p> Machine<'p> {
     pub fn new(prog: &'p Program, host: Box<dyn Host + 'p>) -> Machine<'p> {
-        Machine { prog, steps: 0, worked: 0, depth: 0, next_id: 0, frames: vec![Frame { vars: Vec::new(), owner: None, types: Vec::new() }], host: Rc::from(host), last_rule: None, warned: Vec::new(), md_native: false, in_rules: 0 }
+        Machine { prog, steps: 0, worked: 0, depth: 0, next_id: 0, written: Vec::new(), frames: vec![Frame { vars: Vec::new(), owner: None, types: Vec::new() }], host: Rc::from(host), last_rule: None, warned: Vec::new(), md_native: false, in_rules: 0 }
     }
 
     /// Starts counting steps again, for one redraw, one event or one constant.
@@ -305,6 +308,17 @@ impl<'p> Machine<'p> {
         let v = Value::list(values, &mut ids);
         self.next_id = ids;
         Ok(v)
+    }
+
+    /// Who an item of a list is, across redraws: the one written there, for a list the page writes out, and by its
+    /// number for any other.
+    pub fn row_key(&mut self, l: &List, k: usize) -> String {
+        let Some(at) = l.written else { return l.items[k].id.to_string() };
+        let n = self.written.iter().position(|x| *x == at).unwrap_or_else(|| {
+            self.written.push(at);
+            self.written.len() - 1
+        });
+        format!("w{}.{}", n, k)
     }
 
     fn with_host<T>(&mut self, f: impl FnOnce(&dyn Host, &mut Machine<'p>) -> R<T>) -> R<T> {
@@ -381,12 +395,18 @@ impl<'p> Machine<'p> {
                         Node::Use(u) => (&u.name, &u.args, &u.slots, &u.events, &u.site),
                         _ => unreachable!(),
                     };
+                    // a variable given to a `mut` input is its place, for a widget of the renderer's as for one
+                    // written in Extended Mark
+                    let mut given = given.clone();
+                    if let Node::Extern(x) = n {
+                        given.extend(x.writes.iter().map(|(k, p)| (k.clone(), Expr::Place(p.clone()))));
+                    }
                     let mut args = std::collections::BTreeMap::new();
-                    for (k, e) in given {
+                    for (k, e) in &given {
                         args.insert(k.clone(), self.eval(e)?);
                     }
                     let captured = self.frame().vars.clone();
-                    out.push(Value::View(Rc::new(ViewValue { widget: Rc::from(name.as_str()), args, slots: slots.clone(), events: events.clone(), exprs: given.clone(), captured, owner: self.owner(), at: Some(Rc::from(at(site))) })));
+                    out.push(Value::View(Rc::new(ViewValue { widget: Rc::from(name.as_str()), args, slots: slots.clone(), events: events.clone(), exprs: given, captured, owner: self.owner(), at: Some(Rc::from(at(site))) })));
                 }
                 Node::For(f) => {
                     let (vars, owner) = (self.frame().vars.clone(), self.owner());
@@ -531,7 +551,7 @@ impl<'p> Machine<'p> {
 
     /// The rows a `for` walks, as the statement walks them (a step each): each row's locals (its
     /// position, when it has one, then its name: the item, or for `mut for` a reference to the
-    /// real item) and its key: the item's identity for a list, the number for a range.
+    /// real item) and its key: for a list, who the item is (`row_key`), and for a range the number.
     pub fn loop_rows(&mut self, bindings: &[(Rc<str>, Binding)], owner: Option<u64>, over: &Expr, name: &str, position: Option<&str>, mutable: bool) -> R<Vec<Row>> {
         self.with_frame(bindings, owner, |m| {
             let mut rows = Vec::new();
@@ -561,7 +581,8 @@ impl<'p> Machine<'p> {
             match m.eval(over)? {
                 Value::List(l) => {
                     for (k, i) in l.items.iter().enumerate() {
-                        row(m, k, i.id.to_string(), Binding::Value(i.value.clone()))?;
+                        let key = m.row_key(&l, k);
+                        row(m, k, key, Binding::Value(i.value.clone()))?;
                     }
                 }
                 Value::Range(r) => {
@@ -1034,7 +1055,9 @@ impl<'p> Machine<'p> {
                 for i in items {
                     out.push(self.eval(i)?);
                 }
-                self.make_list(out)?
+                let made = self.make_list(out)?;
+                let Value::List(l) = made else { unreachable!("make_list makes a list") };
+                Value::List(Rc::new(List { items: Rc::unwrap_or_clone(l).items, written: Some(items.as_ptr() as usize) }))
             }
             Expr::Record(r) => {
                 let mut given = Vec::new();

@@ -1,0 +1,24 @@
+{
+  "id": "frames.a-frame-holds-on-the-narrowest-page",
+  "about": "what a frame needs is added up from the inside out, and the innermost that needs too much is named",
+  "source": "a-frame-holds-on-the-narrowest-page.xtmd",
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "frames.too-narrow",
+        "line": 14,
+        "column": 1
+      },
+      {
+        "code": "frames.too-narrow",
+        "line": 22,
+        "column": 5
+      },
+      {
+        "code": "frames.too-narrow",
+        "line": 29,
+        "column": 1
+      }
+    ]
+  }
+}

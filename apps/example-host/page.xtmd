@@ -22,15 +22,16 @@ expose clock {
 
 widget line(mut t: task) {
     event drop();
-
     mut open: bool = false;
 
     view {
-        @row(gap = space.S) {
-            @press(label = t.title, kind = press_kind.CHECK, selected = t.done, click = fn() {
-                t.done = !t.done;
-                clock.finished(t.title);
-            });
+        @frame(direction = direction.ACROSS, gap = space.S) {
+            @press(
+                label = t.title,
+                kind = press_kind.CHECK,
+                selected = t.done,
+                click = fn() { t.done = !t.done; clock.finished(t.title); },
+            );
             @press(label = open ? "Less" : "More", kind = press_kind.PLAIN, click = fn() { open = !open; });
             @press(label = "Drop", kind = press_kind.PLAIN, click = fn() { invoke drop(); });
         }
@@ -45,7 +46,7 @@ widget line(mut t: task) {
 
 widget board() {
     view {
-        @column(gap = space.S) {
+        @frame(gap = space.S) {
             mut for (t in $state.tasks) {
                 if (mut x: task = t) {
                     @line(t = x, drop = fn() { $state.tasks.remove(x); });
@@ -75,10 +76,11 @@ There are **\{$state.tasks.len()}** of them, *each* with `a title` and a [link](
 
 @board;
 
-@field(label = "Next", value = $state.next, submit = fn() {
-    $state.tasks.add(task { title = $state.next });
-    $state.next = "";
-});
+@field(
+    label = "Next",
+    value = $state.next,
+    submit = fn() { $state.tasks.add(task { title = $state.next }); $state.next = ""; },
+);
 
 @slider(label = "Size", value = $state.size);
 

@@ -1,0 +1,47 @@
+$state {
+    open_for: number 1..50 = 25;
+    subject: text = "People";
+    lamp: bool = false;
+    lean: bool = false;
+    burst: bool = false;
+}
+@@@
+# Why your indoor photos are blurry
+
+A room is far darker than it feels. Your eyes adjust to it and your camera can't, so it holds the shutter open for longer to collect enough light. Whatever moves in that time, your own hands included, is smeared across the picture.
+
+@card {
+    @slider(value = $state.open_for, label = "Shutter open, in hundredths of a second");
+    @bar(label = "Light", value = $state.open_for, max = 50);
+    @bar(label = "Blur", value = $state.open_for * $state.open_for, max = 2500, tone = $state.open_for > 10 ? color.BAD : color.OK);
+}
+
+Halving the time halves the light, but it takes away far more than half of the blur. That is why a photo that is a little too dark beats one that is smeared: you can brighten it later, and you can't sharpen it.
+
+## How short is short enough?
+
+It depends on what moves. What are you taking pictures of?
+
+@choices {
+    @press(label = "People", kind = press_kind.OPTION, selected = $state.subject == "People", click = fn() { $state.subject = "People"; });
+    @press(label = "Pets", kind = press_kind.OPTION, selected = $state.subject == "Pets", click = fn() { $state.subject = "Pets"; });
+    @press(label = "Rooms", kind = press_kind.OPTION, selected = $state.subject == "Rooms", click = fn() { $state.subject = "Rooms"; });
+}
+
+@if ($state.subject == "People") {
+    **One hundredth of a second** is enough for somebody who sits and talks. Take it as they pause, not as they laugh.
+} else if ($state.subject == "Pets") {
+    **Two or three thousandths.** An animal never quite stops, so go as short as the light allows and take several.
+} else {
+    **As long as you like,** when the camera stands on something. Only your hands move here, so use the timer.
+}
+
+## Before the next one
+
+Shorter means darker, so give the light back in another way. In this order, as the first costs nothing:
+
+@items {
+    @press(label = "Turn on a lamp beside them, not above", kind = press_kind.CHECK, selected = $state.lamp, click = fn() { $state.lamp = !$state.lamp; });
+    @press(label = "Lean your elbows on a table", kind = press_kind.CHECK, selected = $state.lean, click = fn() { $state.lean = !$state.lean; });
+    @press(label = "Take five, and keep the sharpest", kind = press_kind.CHECK, selected = $state.burst, click = fn() { $state.burst = !$state.burst; });
+}

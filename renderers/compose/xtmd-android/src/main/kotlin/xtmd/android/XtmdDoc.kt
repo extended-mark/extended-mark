@@ -69,7 +69,7 @@ data class Restored(val restored: How, val dropped: List<String>, val why: Strin
 
 /** The release snapshots are taken in: the release's version, written by tools/release/bump.mjs and held
  * to it by `bump.mjs --check`. */
-const val RELEASE = "0.4.0"
+const val RELEASE = "0.4.1"
 
 /** A short, stable hash of a text: FNV-1a, as @extended-mark/widgets'. */
 internal fun hash(text: String): String {

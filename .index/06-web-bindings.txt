@@ -10,6 +10,11 @@ THE WEB'S RENDERERS AND LIVE DOCUMENTS  renderers/, live/    each a package on n
   live/react, live/vue, live/svelte, live/solid, live/angular
                        @extended-mark/<name>-live: <XtmdLiveDoc>
 
+  widgets/mui          @extended-mark/mui: core's widgets drawn by Material UI, an adapter for React,
+                       private: our site's own.
+                       src/index.ts `material`; text, controls, overlay, icons; surface.tsx core's
+                       tokens from a theme; test/everything.xtmd has every widget
+
 Where the props are read: renderers/<name>/src/doc.ts (svelte: src/XtmdDoc.svelte).
 What they mean: widgets/web/src/held.ts. How elements are made: elements.ts beside
 doc.ts (svelte: node.ts and XtmdNode.svelte; angular: page.ts).

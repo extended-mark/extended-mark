@@ -1,0 +1,5 @@
+@@@
+@section(title = "Delivery", note = "Arrives on Thursday") {
+    @label(value = "Hauptstraße 12, 10827 Berlin");
+    @press(label = "Change the address");
+}

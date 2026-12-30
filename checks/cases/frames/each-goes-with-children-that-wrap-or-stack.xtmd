@@ -1,0 +1,30 @@
+@@@
+@frame(each = size.TILE) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(columns = 2, each = size.TILE) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, narrow = narrow.KEEP, each = size.TILE) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, shares = [2, 1], each = size.TILE) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, each = size.TILE) {
+    @label(value = "One");
+    @label(value = "Two");
+}
+
+@frame(direction = direction.ACROSS, narrow = narrow.STACK, shares = [2, 1], each = size.S) {
+    @label(value = "One");
+    @label(value = "Two");
+}

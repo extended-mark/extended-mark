@@ -1,0 +1,7 @@
+widget sample() {
+    view {
+        @meter(value = 30, max = 120, label = "Done");
+    }
+}
+@@@
+@sample;

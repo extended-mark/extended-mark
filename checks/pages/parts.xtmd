@@ -12,21 +12,9 @@ record task {
 
 $state {
     tasks: list<task> = [
-        task {
-            title = "A",
-            steps = [
-                part { title = "a1" },
-                part { title = "a2" },
-            ],
-        },
+        task { title = "A", steps = [part { title = "a1" }, part { title = "a2" }] },
         task { title = "B", note = "b" },
-        task {
-            title = "C",
-            n = 2,
-            steps = [
-                part { title = "c1" },
-            ],
-        },
+        task { title = "C", n = 2, steps = [part { title = "c1" }] },
         task { title = "D" },
     ];
     at: int = 0;
@@ -36,7 +24,12 @@ $state {
 
 widget part_row(mut s: part) {
     view {
-        @press(label = s.title, kind = press_kind.CHECK, selected = s.done, click = fn() { s.done = !s.done; });
+        @press(
+            label = s.title,
+            kind = press_kind.CHECK,
+            selected = s.done,
+            click = fn() { s.done = !s.done; },
+        );
     }
     markdown {
         \{s.title}
@@ -45,11 +38,9 @@ widget part_row(mut s: part) {
 
 widget counted(mut n: int, label: text) {
     mut seen: int = 0;
+
     view {
-        @press(label = "\{label}: \{n}, \{seen}", click = fn() {
-            n = n + 1;
-            seen = seen + 1;
-        });
+        @press(label = "\{label}: \{n}, \{seen}", click = fn() { n = n + 1; seen = seen + 1; });
     }
     markdown {
         \{n}
@@ -58,7 +49,7 @@ widget counted(mut n: int, label: text) {
 
 widget task_row(mut t: task) {
     view {
-        @column {
+        @frame(gap = space.NONE) {
             @label(value = "\{t.title} \{t.steps.len()} \{t.steps.filter(fn(s) { return s.done; }).len()}");
             @counted(n = t.n, label = t.title);
             @field(value = t.title, label = "Title");

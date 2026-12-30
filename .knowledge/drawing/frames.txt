@@ -1,0 +1,19 @@
+FRAMES  (spec page 5, "Frames"; FRAMES.md is the plan)
+The compiler refuses a frame that would break on a page 320 wide: compiler/xtmd/src/check/frames.rs, over the
+finished IR. Each extern says its smallest usable width in core (`least 5 for label + 2.1;`).
+The IR says nothing of it: a widget set adds the same sums up from the drawn tree, to hold each child to its
+least when it draws. So a `least` changed in core changes in three tables, and a test in each fails until it
+is: widgets/web/src/least.ts, widgets/egui/src/least.rs, widgets/compose .../widgets/Least.kt.
+A pack's supplier adds its own widget's `least` to the web's LEAST; elsewhere it counts as 5.
+
+Who arranges: on the web the browser (widgets/web/src/widgets/layout.ts writes CSS). egui
+(widgets/egui/src/frame.rs) and Android (FrameSums.kt) have the sums.
+checks/frames/layout.json holds all three together; Chromium is right:
+`node renderers/dom/test/frame-layout.test.mjs --write` writes what it did.
+
+The compiler takes the widest any platform draws: a large text is 22 on Android and 20 on the web, a switch
+4.3 em there. A press in a frame has 16 dp beside its text on Android, not Material's 24, to keep to 2.1 em.
+Letter widths are a table (widest), held to each platform's fonts by tools/frames/texts.json.
+In egui a press's text wraps, and a box or a button fills the column it is in (kit::filled).
+Two groups in a row on the page itself stand space.XL apart: style.css, egui lib.rs show, Compose Parts.
+Not laid out here: a plane's and a canvas's own children. Not held: text at 200 % on a page under 640.

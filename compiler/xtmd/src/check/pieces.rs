@@ -151,4 +151,42 @@ impl Checker {
         }
         out
     }
+
+    /// `least 5 for value + 2;`: the input it names holds a text.
+    pub(crate) fn check_least(&mut self, file: usize, w: &ast::WidgetDecl, l: &ast::Least) {
+        let Some(of) = &l.of else { return };
+        let ty = w.inputs.iter().find(|i| i.name.name == of.name).map(|i| self.ir_type(file, &i.ty, &[]).name);
+        match ty.as_deref() {
+            Some("core/text" | "core/rich_text") => {}
+            Some(_) => self.error(file, codes::EXTERN_LEAST, of.span, format!("`{}` is not a text: `least` names the input whose text the widget shows, so that a short one asks for no more than its own width", of.name)),
+            None => {
+                let names: Vec<String> = w.inputs.iter().map(|i| i.name.name.clone()).collect();
+                self.unknown(file, codes::EXTERN_LEAST, of.span, format!("`{}` has no input `{}`", w.name.name, of.name), &of.name, names.iter().map(|n| n.as_str()));
+            }
+        }
+    }
+
+    /// Holds every frame to the narrowest page. False when one breaks, which is an error where it is called.
+    pub(crate) fn check_frames(&mut self, m: &ir::Module) -> bool {
+        let mut least = std::collections::HashMap::new();
+        for f in self.files.iter() {
+            for i in f.ast.items.iter() {
+                let ast::Item::Decl(ast::Decl { kind: ast::DeclKind::ExternWidget(w), .. }) = &i.item else { continue };
+                for m in w.body.iter().flat_map(|b| b.iter()) {
+                    if let ast::WidgetMember::Least(l) = m {
+                        let n = |s: &String| s.replace('_', "").parse().unwrap_or(0.0);
+                        least.insert(format!("{}/{}", f.pack, w.name.name), crate::check::frames::Least { width: n(&l.width), of: l.of.as_ref().map(|o| o.name.clone()), beside: l.beside.as_ref().map_or(0.0, n) });
+                    }
+                }
+            }
+        }
+        let wrong = crate::check::frames::check(m, &least);
+        for w in &wrong {
+            let at = self.sites.iter().find(|s| s.template == w.template && s.site == w.site).map(|s| (s.file, s.span));
+            if let Some((file, span)) = at {
+                self.error(file, w.code, span, w.message.clone());
+            }
+        }
+        wrong.is_empty()
+    }
 }

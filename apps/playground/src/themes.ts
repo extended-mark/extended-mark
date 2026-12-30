@@ -1,6 +1,5 @@
-// The editor's two themes, from the playground's own colours (src/style.css, :root and its dark
-// half): the same token colours the editor had before Monaco, its background, gutter, line
-// numbers, current line and selection. A weight over 500 there drew as bold, so it is bold here.
+// The editor's theme, in the brand's colours (src/site/theme.ts), and the colours of code wherever
+// the site shows it (src/site/code.tsx). Monaco draws a weight over 500 as bold.
 
 import type { monaco as Monaco } from "./monaco.js";
 
@@ -13,81 +12,52 @@ interface Palette {
   muted: string;
   text: string;
   accent: string;
-  /** --sel, as a hex with its alpha */
+  /** a hex with its alpha */
   selection: string;
   err: string;
   warn: string;
   tok: Record<"keyword" | "string" | "number" | "comment" | "doc" | "call" | "fn" | "state" | "hole" | "case" | "heading" | "mark", string>;
 }
 
-const LIGHT: Palette = {
+export const LIGHT: Palette = {
   panel: "#ffffff",
-  gutter: "#f7f8fa",
-  line: "#e3e6ec",
-  lineStrong: "#cdd2db",
-  faint: "#9aa1af",
-  muted: "#646d80",
-  text: "#1a2130",
-  accent: "#4257d6",
-  selection: "#4257d638",
-  err: "#c5352b",
-  warn: "#a15f05",
+  gutter: "#ffffff",
+  line: "#dfe4ec",
+  lineStrong: "#c2cad6",
+  faint: "#6d7789",
+  muted: "#535d6e",
+  text: "#151b26",
+  accent: "#bd3812",
+  selection: "#f2542d38",
+  err: "#a80f45",
+  warn: "#8a5a00",
   tok: {
-    keyword: "#8a3fcf",
-    string: "#1d7a4c",
-    number: "#b4501a",
-    comment: "#8b93a2",
-    doc: "#6f7d92",
-    call: "#2c5bd0",
-    fn: "#3a49ad",
-    state: "#0b7a87",
-    hole: "#0b7a87",
-    case: "#9a4a1c",
-    heading: "#1a2130",
-    mark: "#4257d6",
-  },
-};
-
-const DARK: Palette = {
-  panel: "#151920",
-  gutter: "#1a1f28",
-  line: "#262c37",
-  lineStrong: "#343c4a",
-  faint: "#687186",
-  muted: "#98a1b3",
-  text: "#e3e7ee",
-  accent: "#8d9dff",
-  selection: "#8d9dff47",
-  err: "#ff7d73",
-  warn: "#e6a64a",
-  tok: {
-    keyword: "#c79bff",
-    string: "#7fd3a3",
-    number: "#f1a36c",
-    comment: "#6f798c",
-    doc: "#8794a8",
-    call: "#84a8ff",
-    fn: "#a3b1ff",
-    state: "#5fd4df",
-    hole: "#5fd4df",
-    case: "#f0b072",
-    heading: "#e3e7ee",
-    mark: "#8d9dff",
+    keyword: "#bd3812",
+    string: "#1d7044",
+    number: "#8a5a00",
+    comment: "#667082",
+    doc: "#5c6677",
+    call: "#2a5a9c",
+    fn: "#2a5a9c",
+    state: "#75359a",
+    hole: "#75359a",
+    case: "#8a5a00",
+    heading: "#151b26",
+    mark: "#bd3812",
   },
 };
 
 export const LIGHT_THEME = "xtmd-light";
-export const DARK_THEME = "xtmd-dark";
 
 const hex = (c: string) => c.replace("#", "");
 /** A colour with an alpha, from a fraction. */
 const alpha = (c: string, a: number) => c + Math.round(a * 255).toString(16).padStart(2, "0");
 
-function theme(base: "vs" | "vs-dark", p: Palette): Monaco.editor.IStandaloneThemeData {
+function theme(p: Palette): Monaco.editor.IStandaloneThemeData {
   const t = p.tok;
   const rule = (token: string, color: string, fontStyle?: string) => ({ token, foreground: hex(color), ...(fontStyle ? { fontStyle } : {}) });
   return {
-    base,
+    base: "vs",
     // nothing from Monaco's own themes: every token below is coloured as the playground colours it
     inherit: false,
     rules: [
@@ -156,10 +126,5 @@ function theme(base: "vs" | "vs-dark", p: Palette): Monaco.editor.IStandaloneThe
 }
 
 export function defineThemes(monaco: typeof Monaco): void {
-  monaco.editor.defineTheme(LIGHT_THEME, theme("vs", LIGHT));
-  monaco.editor.defineTheme(DARK_THEME, theme("vs-dark", DARK));
-}
-
-export function themeFor(dark: boolean): string {
-  return dark ? DARK_THEME : LIGHT_THEME;
+  monaco.editor.defineTheme(LIGHT_THEME, theme(LIGHT));
 }

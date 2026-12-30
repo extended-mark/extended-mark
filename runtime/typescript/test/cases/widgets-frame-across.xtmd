@@ -1,0 +1,10 @@
+widget sample() {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, gap = space.M, pad = space.S) {
+            @label(value = "one");
+            @label(value = "two");
+        }
+    }
+}
+@@@
+@sample;

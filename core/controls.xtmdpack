@@ -13,6 +13,7 @@ extern widget label(
     halo: bool = false, // an outline in the surface colour, so it reads over lines
 ) {
     tokens color.SURFACE;
+    least 5 for value;
 
     markdown {
         \{value}
@@ -21,6 +22,8 @@ extern widget label(
 
 //@about A picture.
 extern widget image(src: text, alt: text, width: opt<size> = opt.NONE) {
+    least 3;
+
     markdown {
         ![\{alt}](\{src})
     }
@@ -33,6 +36,8 @@ extern widget icon(
     size: text_size = text_size.NORMAL,
     label: text = "",
 ) {
+    least 1.25;
+
     markdown {
         \{label}
     }
@@ -49,9 +54,20 @@ extern widget press(
     slot content: opt<view>;
     event click();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD, radius.PILL;
+    least 5 for label + 2.1;
 
     markdown {
         \{label}
+    }
+}
+
+//@about How much of something there is, as a bar.
+extern widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<color> = opt.NONE) {
+    tokens color.ACCENT, color.LINE, radius.PILL;
+    least 3;
+
+    markdown {
+        \{label}: \{value} of \{max}
     }
 }
 
@@ -64,6 +80,7 @@ extern widget field(
 ) {
     event submit();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -73,6 +90,7 @@ extern widget field(
 //@about A number picked by dragging. Its ends come from range when it is given, and otherwise, with its step, from the variable it is given.
 extern widget slider(mut value: number, label: text, range: opt<range<number>> = opt.NONE, disabled: bool = false) {
     tokens color.ACCENT, color.LINE, color.MUTED;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -85,6 +103,7 @@ extern widget overlay(label: text, mode: overlay_mode = overlay_mode.POPOVER, mu
     slot body: view;
     event open_changed();
     tokens color.INK, color.SURFACE, color.LINE, radius.CARD, shadow.RAISED;
+    least 5;
 
     markdown {
         \{anchor}

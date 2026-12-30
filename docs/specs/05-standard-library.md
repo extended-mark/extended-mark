@@ -1,16 +1,16 @@
 # The standard library
 
-Page 5 of 9. What is built in, and all of `core`: interfaces and native fns, types, ranges, lists, text, dates and moments, maths and Markdown, tokens, options, `page`, the statements a migration is written with, and the 43 base widgets.
+Page 5 of 9. What is built in, and all of `core`: interfaces and native fns, types, ranges, lists, text, dates and moments, maths and Markdown, tokens, options, `page`, the statements a migration is written with, and the 53 base widgets.
 
 Only the syntax is built in: literals, operators, holes, prose and `@`. A number literal has to be some type, and so do `"…"`, `[a, b]`, `a..b` and `@name(…)`, so those types are built in. Everything else is declared in `core`, a pack imported by every file without saying so, in the same way any pack declares its own, with no exceptions for core: the six interfaces the syntax works through, the operations an implementer has to do natively, as `extern fn`, everything that can be written in Extended Mark, and the look: tokens, options, `page` and the base widgets.
 
-| | |
-|---|---|
+|  |  |
+| --- | --- |
 | Built-in types | **8** |
-| Interfaces in core | **6** (shown, same, ordered, numeric, scaled, literal&lt;T>) |
+| Interfaces in core | **6** (shown, same, ordered, numeric, scaled, literal\<T\>) |
 | Native fns in core | **61** |
 | core fns written in Extended Mark | **30** |
-| Base widgets | **52** (33 extern, 7 more in core.gfx, 12 written in Extended Mark) |
+| Base widgets | **53** (34 extern, 7 more in core.gfx, 12 written in Extended Mark) |
 
 ### Built in
 
@@ -24,7 +24,7 @@ opt<T>       opt.SOME(value)  opt.NONE
 How a value is shown in a hole:
 
 | Type | Shown as |
-|---|---|
+| --- | --- |
 | `number` | Its shortest exact form, with no exponent and no trailing zeros: `42`, `3.5`, `0.3`, `-7` |
 | `bool` | `true` or `false` |
 | `text` | Itself |
@@ -36,17 +36,17 @@ For anything meant for a reader, format it: `price.fmt(2)`.
 
 What the syntax makes:
 
-- **`42` and `4.2`** (number): Or a type that fits literal&lt;number>, where one is expected.
-- **`"…"`** (text): Or a type that fits literal&lt;text>. A literal with holes goes to a type that fits literal&lt;template> as its pieces and holes, kept apart. A literal whose `from` would have to read a hole is a compile error.
-- **`[a, b]`** (list&lt;T>): Or a type that fits literal&lt;list&lt;U>>.
-- **`\{x}`** (shown): Any type that fits shown, and any view.
-- **`true`, `false`, `if`, `&&`, `||`, `!`** (bool)
-- **`250ms`, `2s`** (duration)
-- **`a..b`, `x in r`** (range&lt;T>): For numbers, durations, dates and a pack's own ordered types. A minus right before a range's first number is that bound's sign: `-840..840` is `(-840)..840`. A whole range can't be negated; `range.negate(r)` does it.
-- **`xs[i]`, `for`, `mut for`** (list&lt;T>): `xs[i]` gives an `opt`, like `xs.at(i)`. `for` also walks a range of numbers.
-- **`if (let …)`, `if (mut …)`, a plain value where an opt is wanted** (opt&lt;T>): A plain value is wrapped as many times as the wanted type needs.
-- **`@name(…)`** (view)
-- **`+ - * / %`, `< <= > >=`, `== !=`** (numeric, scaled, ordered, same): `number`'s `*`, `/` and `%` are built in. Every other operator is a call to an interface fn (page 4).
+- `42` **and** `4.2` (number): Or a type that fits literal\<number\>, where one is expected.
+- `"…"` (text): Or a type that fits literal\<text\>. A literal with holes goes to a type that fits literal\<template\> as its pieces and holes, kept apart. A literal whose `from` would have to read a hole is a compile error.
+- `[a, b]` (list\<T\>): Or a type that fits literal\<list\<U\>\>.
+- `\{x}` (shown): Any type that fits shown, and any view.
+- `true`**,** `false`**,** `if`**,** `&&`**,** `||`**,** `!` (bool)
+- `250ms`**,** `2s` (duration)
+- `a..b`**,** `x in r` (range\<T\>): For numbers, durations, dates and a pack's own ordered types. A minus right before a range's first number is that bound's sign: `-840..840` is `(-840)..840`. A whole range can't be negated; `range.negate(r)` does it.
+- `xs[i]`**,** `for`**,** `mut for` (list\<T\>): `xs[i]` gives an `opt`, like `xs.at(i)`. `for` also walks a range of numbers.
+- `if (let …)`**,** `if (mut …)`**, a plain value where an opt is wanted** (opt\<T\>): A plain value is wrapped as many times as the wanted type needs.
+- `@name(…)` (view)
+- `+ - * / %`**,** `< <= > >=`**,** `== !=` (numeric, scaled, ordered, same): `number`'s `*`, `/` and `%` are built in. Every other operator is a call to an interface fn (page 4).
 
 ### The core files
 
@@ -695,7 +695,7 @@ fn ordered.max(self, other: self): self {
 - **Dates and moments** fit `literal<text>`, like `email` on page 4, so `"2026-11-10"` is checked where it is written. Their fields mirror the text, so each simple limit is a field contract, proved like any other, and only a rule across fields, that the day fits its month, is a `require`. `from` only cuts the text and checks its separators, and a reader's text goes through it by name: `date.from(entry)` is an `opt<date>`. A date literal with a hole is a compile error that says to build the record: `date { year = 2026, month = month, day = 1 }`. `plus` stops at the ends of the calendar, 0001-01-01 and 9999-12-31.
 - **Offsets, not zones.** `moment` always carries its offset; named zones and daylight saving are left out, and authors write offsets. The current time is `page.now`, which the host updates, because drawing can't ask what time it is. `local()` is an extern fn: it shows a moment in the reader's own zone, with the offset that zone uses on that date, from the platform's zone rules. Two moments are equal when they are the same instant, because `moment`'s own `same` replaces the field-by-field one.
 - **Holes stay values.** `latex` fits `literal<template>`: a literal, holes and all, reaches its `from` as a `template`, and each hole is placed as a value, never read, so it can't become TeX. A hole of a `rich_text` is placed the same way, as words or a view.
-- **`rich_text` is calls.** It is built in, and a view: a list of calls, a sentence's or blocks', made by a literal or by `rich_text.from`. A literal is read when the page is compiled, so the page holds its calls. It is placed like any view, given to an input or a slot of type `rich_text`, returned, kept in a record or a `let`. It has no fields, can't be compared, measured or put in a `text`, and can't be kept in `$state` or a widget's own variable, which hold data: keep the text, and make the calls where they are placed.
+- `rich_text` **is calls.** It is built in, and a view: a list of calls, a sentence's or blocks', made by a literal or by `rich_text.from`. A literal is read when the page is compiled, so the page holds its calls. It is placed like any view, given to an input or a slot of type `rich_text`, returned, kept in a record or a `let`. It has no fields, can't be compared, measured or put in a `text`, and can't be kept in `$state` or a widget's own variable, which hold data: keep the text, and make the calls where they are placed.
 - **A sentence or blocks.** One paragraph is a sentence, and anything else is blocks. Placed on its own, a sentence is a paragraph. Where only a sentence fits, in a paragraph, a heading, a table's cell, `bold` and its like, or among the words around a hole, blocks are an error when they are written there, and otherwise a failure of that widget.
 - **Markdown is parsed by core**, in Extended Mark, as any pack could: CommonMark, with GitHub's tables, task lists, strikethrough, footnotes and bare links. No implementer parses it. The parser is long and follows those two specs, so this page gives its entry point as a signature, below. `rich_text.from(template.of(entry))` reads what a reader typed as Markdown, and `rich_text.plain(entry)` keeps it as words.
 - **TeX** is checked by `latex`'s seven `require` blocks, written in Extended Mark, each counting a hole as one token. An eighth asks `can_draw_tex`, an extern fn whose body is the default and which a renderer may replace with its own, such as one that refuses a command it can't draw. `show` gives the whole TeX with each hole's characters escaped, which is what a renderer draws.
@@ -1044,8 +1044,8 @@ fn hex(value: text): bool {
 }
 
 token color: color_value { SURFACE, INK, MUTED, LINE, ACCENT, INFO, OK, WARN, BAD, C1, C2, C3, C4, C5, C6, SHADOW }
-token space: number 0... { XS, S, M, L, XL }
-token size: number 0... { XS, S, M, L }
+token space: number 0... { NONE, XS, S, M, L, XL }
+token size: number 0... { XS, S, M, L, CHOICE, TILE, CARD }
 token radius: number 0... { CARD, PILL }
 token font: font_value { BODY, HEADING, MONO }
 token shadow: shadow_value { RAISED }
@@ -1074,6 +1074,7 @@ tokens core {
     color.C6 = color_value { light = "#475569", dark = "#cbd5e1" };
     color.SHADOW = color_value { light = "#0000001f", dark = "#0000001f" };
 
+    space.NONE = 0;
     space.XS = 2;
     space.S = 4;
     space.M = 8;
@@ -1084,6 +1085,9 @@ tokens core {
     size.S = 160;
     size.M = 320;
     size.L = 480;
+    size.CHOICE = 64;
+    size.TILE = 128;
+    size.CARD = 200;
 
     radius.CARD = 8;
     radius.PILL = 999;
@@ -1102,7 +1106,7 @@ tokens core {
 
 These are the default values. `C1` to `C6` are for chart series, and `SHADOW` is the tone of `shadow.RAISED`. An implementer gives them its own look in its own `tokens` block, and the names can't change. Page 6 has the rules.
 
-- **`stroke` takes a plain number too**, for drawing on a canvas or a plane, where the named strokes are the convention. Its case `PX` carries a width and stands for it, so it needs no line in a `tokens` block, and `stroke.from` makes it: `width = 2.5` is `stroke.PX(2.5)`. The page's colours, spacing and sizes take named cases only.
+- `stroke` **takes a plain number too**, for drawing on a canvas or a plane, where the named strokes are the convention. Its case `PX` carries a width and stands for it, so it needs no line in a `tokens` block, and `stroke.from` makes it: `width = 2.5` is `stroke.PX(2.5)`. The page's colours, spacing and sizes take named cases only.
 - **Tokens compare as cases.** `color.OK != color.ACCENT`, even where a theme gives them one value, and `stroke.PX(2) != stroke.BOLD`. To compare values, take them out first: for a `stroke` called `w`, `let a: number = w;` and `let b: number = stroke.BOLD;`, then `a == b`.
 - **Open.** A pack adds a case by giving it a value in its own `tokens` block, so a `match` on a token needs `case else`.
 
@@ -1112,13 +1116,28 @@ These are the default values. `C1` to `C6` are for chart series, and `SHADOW` is
 package core;
 
 enum align { START, CENTER, END, STRETCH, BASELINE }
-enum justify { START, CENTER, END, BETWEEN, AROUND }
+enum direction { ACROSS, DOWN }
+
+//@about Where the room left over on a line of a frame goes.
+enum room {
+    AFTER, // after the last child
+    BETWEEN, // between the children
+    TO(child: int 1...), // to one child, counted from 1
+}
+
+//@about What a frame's children across do where they don't fit beside one another.
+enum narrow {
+    WRAP, // the ones that don't fit go on the next line
+    KEEP, // they stay on one line, and their text wraps
+    STACK, // all of them go one below another
+    SCROLL, // they stay on one line, which scrolls
+}
+
 enum weight { REGULAR, MEDIUM, BOLD }
 enum text_size { SMALL, NORMAL, LARGE }
 enum press_kind { BUTTON, TAB, OPTION, TOGGLE, SWITCH, CHECK, RADIO, PLAIN }
 enum edge { ALL, TOP, RIGHT, BOTTOM, LEFT, X, Y }
 enum overlay_mode { POPOVER, TOOLTIP, DIALOG, MENU }
-enum axis { X, Y }
 enum anchor { CENTER, N, S, E, W, NE, NW, SE, SW }
 enum head { NONE, ARROW, DOT }
 enum width { NARROW, MEDIUM, WIDE }
@@ -1134,18 +1153,6 @@ fn theme.show(self): text {
             return "dark";
         }
     }
-}
-
-enum track {
-    AUTO,
-    FR(share: int 1...),
-    CH(count: int 1...),
-    SIZE(of: size),
-}
-
-enum cols {
-    EQUAL(count: int 1..12),
-    TRACKS(of: list<track>[1...]),
 }
 
 //@about A symbol from a fixed set, drawn in the implementer's own icon style.
@@ -1185,7 +1192,7 @@ extern page {
 The statements a migration is written with (page 6), and the fns it decides with. They run only when migrating, never on a page. Where a parameter takes a name, it is the name of something in the version the migration starts from, except `to` and `parent`, which name something in the version it moves to.
 
 | Statement | Parameters | Written as |
-|---|---|---|
+| --- | --- | --- |
 | `rename` | `input`, `slot`, `field`, `arg` or `from`; `to`; `why` | extern |
 | `move` | `from`, `to`, `why` | extern |
 | `set` | `input`, `field` or `arg`; `value`, `when`, `why` | extern |
@@ -1202,14 +1209,14 @@ The statements a migration is written with (page 6), and the fns it decides with
 
 #### widgets
 
-Thirty-three widgets are extern: ten are Markdown's own blocks and ten are what its sentences are made of, so every implementer draws Markdown natively, and thirteen are what Extended Mark can't express in terms of the others. Seven more belong to the optional `core.gfx` level. The other twelve are written in Extended Mark below, from the extern ones, so an implementer draws only the thirty-three, and the seven for `core.gfx`.
+Thirty-two widgets are extern: ten are Markdown's own blocks and ten are what its sentences are made of, so every implementer draws Markdown natively, and twelve are what Extended Mark can't express in terms of the others. Seven more belong to the optional `core.gfx` level. The other fifteen are blocks, written in Extended Mark below from the extern ones, so an implementer draws only the thirty-two, and the seven for `core.gfx`.
 
 | Extern | Widgets | What Extended Mark can't do itself |
-|---|---|---|
-| Layout | `flex`, `grid`, `cell`, `sizing`, `plane`, `spot` | Lay children along one axis with wrapping; line columns up across rows; place a child in a grid; say how big a child is; place any widget anywhere on a plane the reader can pan and zoom, and say where it landed |
+| --- | --- | --- |
+| Layout | `frame`, `card`, `plane`, `spot` | Arrange children with the room between them worked out; a surface with an edge around a group; place any widget anywhere on a plane the reader can pan and zoom, and say where it landed |
 | Markdown blocks | `paragraph`, `heading`, `bullets`, `item`, `quote`, `code`, `math`, `table`, `footnote`, `divider` | Markdown's own blocks, drawn natively, with inline Markdown already parsed |
 | Sentences | `words`, `bold`, `italic`, `strike`, `link`, `code_span`, `inline_math`, `inline_image`, `note_mark`, `line_break` | What a sentence is made of, drawn natively |
-| Drawing | `label`, `image`, `icon` | Draw plain text, a picture, and a glyph from the implementer's set |
+| Drawing | `label`, `image`, `icon`, `meter` | Draw plain text, a picture, a glyph from the implementer's set, and how much of something there is |
 | Input | `press`, `field`, `slider` | Being clicked, typed into and dragged |
 | Above the page | `overlay` | Content outside the layout: popovers, tooltips, dialogs and menus |
 | `core.gfx` only | `canvas`, `layer`, `circle`, `path`, `place`, `handle`, `shade` | Drawing on a surface, and pixels a shader works out |
@@ -1219,79 +1226,48 @@ Thirty-three widgets are extern: ten are Markdown's own blocks and ten are what 
 ```java
 package core;
 
-//@about Children along one axis, wrapping onto new lines when wrap is true.
-extern widget flex(
-    axis: axis = axis.Y,
-    wrap: bool = false,
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
+//@about Things that belong together: across, down, or in columns that line up from line to line.
+//@about The room between them is worked out, and one that would break on a page 320 wide doesn't compile.
+//@param room where the room left over on a line goes
+//@param narrow what children across do where they don't fit beside one another
+//@param columns this many on every line, equally wide, however narrow the page is
+//@param shares how the width of a line across is divided, a number for each child: [2, 1]
+//@param each how wide a child across is worth being: all of a line are equally wide, and at least this
+//@param width the widest the frame gets; left out, it takes the room there is
+//@param gap the room between the children; left out, it is worked out
+//@param pad the room around them; left out, there is none
+extern widget frame(
+    direction: direction = direction.DOWN,
+    align: align = align.START,
+    room: room = room.AFTER,
+    narrow: narrow = narrow.WRAP,
+    columns: opt<int 1..12> = opt.NONE,
+    shares: list<int 1..12> = [],
+    each: opt<size> = opt.NONE,
+    width: opt<size> = opt.NONE,
     gap: opt<space> = opt.NONE,
     pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-    label: text = "",
 ) {
     slot children: view;
-    event click();
+    tokens space.M, space.L;
 
     markdown {
         \{children}
     }
 }
 
-//@about Children in columns that line up across rows.
-extern widget grid(
-    cols: cols,
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-) {
+//@about A surface with an edge, around one group: its children stand one below another, as in a frame.
+//@param tone the colour of its edge; left out, a quiet line
+//@param fill what is behind it; left out, the page
+//@param edge the sides its edge is drawn on
+//@param pad the room inside its edge; left out, space.L
+extern widget card(tone: opt<color> = opt.NONE, fill: opt<color> = opt.NONE, edge: edge = edge.ALL, pad: opt<space> = opt.NONE) {
     slot children: view;
     event click();
+    tokens color.LINE, radius.CARD, space.M, space.L;
 
     markdown {
         \{children}
-    }
-}
-
-//@about Where a child sits in a grid. Several children may share one cell.
-extern widget cell(
-    span: int 1..12 = 1,
-    row: opt<int 1...> = opt.NONE,
-    col: opt<int 1...> = opt.NONE,
-    place: opt<align> = opt.NONE,
-) {
-    slot child: view;
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about How big a child is, for implementers. Authors use grow, shrink, basis, min_size, max_size and aspect.
-extern widget sizing(
-    grow: opt<number 0...> = opt.NONE,
-    shrink: opt<number 0...> = opt.NONE,
-    basis: opt<size> = opt.NONE,
-    min_width: opt<size> = opt.NONE,
-    min_height: opt<size> = opt.NONE,
-    max_width: opt<size> = opt.NONE,
-    max_height: opt<size> = opt.NONE,
-    aspect: opt<number 0.1..10> = opt.NONE,
-) {
-    slot child: view;
-
-    markdown {
-        \{child}
     }
 }
 
@@ -1312,6 +1288,7 @@ extern widget plane(
     slot items: opt<list<spot>>;
     event click(at: point); // a click on empty space, in the plane's units
     tokens color.LINE, color.SURFACE, radius.CARD;
+    least 8;
 
     warn "a spot is outside the plane's bounds: it is clipped, and the reader can't pan to it" {
         if (let b: region = bounds) {
@@ -1333,7 +1310,7 @@ extern widget plane(
     }
 }
 
-//@about Any widget at a point of a plane, as cell places a child in a grid. anchor says which part of it sits on the point.
+//@about Any widget at a point of a plane. anchor says which part of it sits on the point.
 //@about After each layout, it writes where it landed to box.
 extern widget spot(
     at: point,
@@ -1357,6 +1334,38 @@ extern widget spot(
 - **The background** (`core.gfx`) is canvas layers in the plane's units, under the spots, moving and scaling with the plane. It is vector only; pixels come through `shade`.
 - **Its Markdown** is its label, then each spot's Markdown in order.
 
+##### Frames
+
+A `frame` says what belongs together and which way it goes. The room between its children is worked out, and a frame that would break on some page is a compile error, so what compiles holds on every page from 320 wide.
+
+- **What is worked out.** Left out, `gap` is `space.M`, or `space.L` where a child is itself a frame or a card. Left out, `pad` is none. `space.NONE` is no room at all. Either is set with a named step, for that frame alone.
+- `direction`: children go `DOWN` one below another, or `ACROSS` side by side. Going down, a child at `align.START` is as wide as the frame.
+- `narrow` says what children across do where they don't fit: `WRAP`, which is what they do left out, `KEEP`, `STACK` or `SCROLL`.
+- `room` says where the room left over on a line goes. `room.TO(1)` gives it to the first child.
+- `shares` divides the width of one line, a number for each child: with `[2, 1]` the first is twice as wide as the second.
+- `each` says how wide a child across is worth being: all of a line are equally wide, and as many stand on one as each gets that and the least it is of use at. It goes with children that wrap or stack.
+- `shares` **with** `narrow.STACK` shares the line while every child has what it needs at its share, and `each` when it is given; else the children stand under one another.
+- `width` is the widest the frame gets.
+- `columns` puts that many children on every line, equally wide and lined up from line to line. It divides the width itself, so `shares` and `room` can't stand beside it.
+
+A `card` is a surface with an edge around one group. Its children go down, as a frame's do, with the room between them worked out. Left out, its `pad` is `space.L`. In a frame at `align.STRETCH` it is as high as the line it stands on.
+
+**A page's own room.** Between two blocks of a page the renderer leaves the room its prose has. Two groups in a row, each a frame or a card, are two parts of the page, and stand `space.XL` apart.
+
+**What breaking means.** Two things overlap, something sticks out of the box it is in, something is narrower than it is of use at, or something is hidden without the reader being able to tell.
+
+**How it is checked.** Every widget has a smallest usable width: an extern widget declares its own with `least` (page 6), and a frame's is added up from its children's, with the room between and around them. It is held against the room the frame gets on a page 320 wide with 16 at its edges, its text 16 high. A frame is checked where it is called, with the children it has there, those of the widgets around it included.
+
+- **A frame that needs more than it gets** is an error, at the innermost frame that does, or at the call in this file that it comes from.
+- **A list may be of any length**, so one across is an error under `narrow.KEEP` or `shares`: it wraps, stacks or scrolls.
+- `shares` **has a number for each child**, and goes with children across.
+- `each` **goes with children across that wrap or stack**, without `columns`; and with `shares`, only where they stack.
+- `room.TO` **names a child there is.**
+- **A text the source doesn't know** is taken to be long. It wraps, so it needs no more than the least its widget says. A whole number in a text is as long as its type lets it get: one digit for `int 0..9`. A `label` that may not wrap needs its whole width, so it has a longest length in its type, as in `text[0..12]`, or is cut with `clip`.
+- **Sizes are the widest a platform draws**: a large text and a heading's font count as 1.375 of the page's text, and a switch as 4.3 beside its text.
+
+An implementer lays a frame out so that no child gets less than its smallest usable width while another has room to give. The check leaves alone what stands in a `plane` or a `canvas`, which have units of their own, and says nothing of a page's text set larger than 16 on a page under 640 wide.
+
 #### widgets: extern Markdown blocks
 
 ```java
@@ -1364,12 +1373,15 @@ package core;
 
 //@about A paragraph: a sentence on its own.
 extern widget paragraph(value: rich_text, tone: opt<color> = opt.NONE, align: align = align.START) {
+    least 5 for value;
+
     markdown #paragraph;
 }
 
 //@about A heading, level 1 to 6.
 extern widget heading(level: int 1..6, value: rich_text) {
     tokens font.HEADING, color.MUTED;
+    least 10;
 
     markdown #heading;
 }
@@ -1377,6 +1389,7 @@ extern widget heading(level: int 1..6, value: rich_text) {
 //@about A list: bulleted, or numbered from start.
 extern widget bullets(ordered: bool = false, start: int 0... = 1) {
     slot items: list<item>[1...];
+    least 5 + 1.5;
 
     markdown #bullets;
 }
@@ -1385,6 +1398,7 @@ extern widget bullets(ordered: bool = false, start: int 0... = 1) {
 extern widget item(done: opt<bool> = opt.NONE) {
     slot body: view;
     tokens color.ACCENT;
+    least 5;
 
     markdown #item;
 }
@@ -1393,6 +1407,7 @@ extern widget item(done: opt<bool> = opt.NONE) {
 extern widget quote() {
     slot body: view;
     tokens color.LINE, color.MUTED;
+    least 5 + 1.2;
 
     markdown #quote;
 }
@@ -1400,6 +1415,7 @@ extern widget quote() {
 //@about A block of literal text, such as code, in the mono font.
 extern widget code(src: text, lang: text = "") {
     tokens font.MONO, color.LINE, color.SURFACE, radius.CARD;
+    least 8;
 
     markdown #code;
 }
@@ -1407,6 +1423,7 @@ extern widget code(src: text, lang: text = "") {
 //@about Maths on a line of its own, drawn from TeX.
 extern widget math(tex: latex) {
     tokens font.MONO;
+    least 8;
 
     markdown #math;
 }
@@ -1414,6 +1431,7 @@ extern widget math(tex: latex) {
 //@about A table: a header row, rows of cells, and how each column is aligned.
 extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, align: list<cell_align> = []) {
     tokens color.LINE;
+    least 8;
 
     markdown #table;
 }
@@ -1422,6 +1440,7 @@ extern widget table(head: list<rich_text>[1...], rows: list<list<rich_text>>, al
 extern widget footnote(mark: text) {
     slot body: view;
     tokens color.MUTED;
+    least 5 + 1.5;
 
     markdown #footnote;
 }
@@ -1506,7 +1525,7 @@ extern widget line_break() {
 - **Pieces of Markdown.** `markdown #quote;` says that an extern is one of Markdown's own pieces, and its Markdown is then that piece's. Core's blocks are written so, and so may any pack's extern be: a pack's own way to draw a quotation is an extern with `markdown #quote;`. A piece is made of inputs and slots by their names and types, and the compiler checks that the extern has them.
 
 | Piece | Made of |
-|---|---|
+| --- | --- |
 | `#paragraph` | `value: rich_text` |
 | `#heading` | `level: int`, `value: rich_text` |
 | `#bullets` | the slot `items`, and `ordered: bool` and `start: int`, which may be left out |
@@ -1548,6 +1567,7 @@ extern widget label(
     halo: bool = false, // an outline in the surface colour, so it reads over lines
 ) {
     tokens color.SURFACE;
+    least 5 for value;
 
     markdown {
         \{value}
@@ -1556,6 +1576,8 @@ extern widget label(
 
 //@about A picture.
 extern widget image(src: text, alt: text, width: opt<size> = opt.NONE) {
+    least 3;
+
     markdown {
         ![\{alt}](\{src})
     }
@@ -1568,6 +1590,8 @@ extern widget icon(
     size: text_size = text_size.NORMAL,
     label: text = "",
 ) {
+    least 1.25;
+
     markdown {
         \{label}
     }
@@ -1584,9 +1608,20 @@ extern widget press(
     slot content: opt<view>;
     event click();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD, radius.PILL;
+    least 5 for label + 2.1;
 
     markdown {
         \{label}
+    }
+}
+
+//@about How much of something there is, as a bar.
+extern widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<color> = opt.NONE) {
+    tokens color.ACCENT, color.LINE, radius.PILL;
+    least 3;
+
+    markdown {
+        \{label}: \{value} of \{max}
     }
 }
 
@@ -1599,6 +1634,7 @@ extern widget field(
 ) {
     event submit();
     tokens color.INK, color.SURFACE, color.LINE, color.ACCENT, color.MUTED, radius.CARD;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -1608,6 +1644,7 @@ extern widget field(
 //@about A number picked by dragging. Its ends come from range when it is given, and otherwise, with its step, from the variable it is given.
 extern widget slider(mut value: number, label: text, range: opt<range<number>> = opt.NONE, disabled: bool = false) {
     tokens color.ACCENT, color.LINE, color.MUTED;
+    least 8;
 
     markdown {
         \{label}: \{value}
@@ -1620,6 +1657,7 @@ extern widget overlay(label: text, mode: overlay_mode = overlay_mode.POPOVER, mu
     slot body: view;
     event open_changed();
     tokens color.INK, color.SURFACE, color.LINE, radius.CARD, shadow.RAISED;
+    least 5;
 
     markdown {
         \{anchor}
@@ -1649,6 +1687,7 @@ extern widget canvas(
     slot layers: list<layer>[1...];
     event click(at: point); // a click on empty space, in the canvas's units
     uses core.gfx;
+    least 8;
 
     markdown {
         \{label}
@@ -1761,8 +1800,8 @@ fn rect(x0: number, y0: number, x1: number, y1: number): list<point>[4] {
 - **Shapes write no Markdown of their own.** `layer`, `circle`, `path`, `place`, `handle` and `shade` have an empty `markdown { }`, and the canvas, or the plane, around them writes what the picture shows.
 - **Positions, radii and nudges are plain numbers**, on a canvas and on a plane: they say where things are drawn, not how the page looks, so they take no tokens. A stroke's `width` takes a `stroke`: a named one by convention, or a plain number.
 - **A shader** is an extern fn with a return type (page 6). Declared in a document's `extern` block, the host supplies it; declared in a pack, the pack does, for each platform it supports. The renderer runs it for every pixel of `area`, natively.
-- **`args`** is given once and handed to the shader as uniforms: numbers, points, colours (a colour token goes in as the theme's current value) and bools.
-- **`pixel`'s colours are its own**, like an `image`'s. The page's colours still take tokens only.
+- `args` is given once and handed to the shader as uniforms: numbers, points, colours (a colour token goes in as the theme's current value) and bools.
+- `pixel`**'s colours are its own**, like an `image`'s. The page's colours still take tokens only.
 - **An Extended Mark fn fits the type too.** The runtime calls it for each pixel within the step limit, so only small areas fit, and the compiler warns, as it does for any fn with a return type given to an extern widget.
 - **A shader nobody supplies** draws nothing, and is reported when the page is mounted.
 
@@ -1771,159 +1810,121 @@ fn rect(x0: number, y0: number, x1: number, y1: number): list<point>[4] {
 ```java
 package core;
 
-//@about Takes a share of the spare room in a row or column.
-widget grow(by: number 0... = 1) {
-    slot child: view;
+// Blocks: a page says what it shows, and the block works out the spacing and how it folds on a narrow screen. Room
+// follows how closely things belong together: space.S inside one thing (a label and its value), space.M between the
+// widgets of a group, space.L between groups and inside a card's edge.
 
-    view {
-        @sizing(grow = by) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about How much it gives up when there isn't room. 0 never shrinks.
-widget shrink(by: number 0... = 1) {
-    slot child: view;
-
-    view {
-        @sizing(shrink = by) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about The size it starts from, before growing or shrinking.
-widget basis(size: size) {
-    slot child: view;
-
-    view {
-        @sizing(basis = size) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its smallest width and height.
-widget min_size(width: opt<size> = opt.NONE, height: opt<size> = opt.NONE) {
-    slot child: view;
-
-    view {
-        @sizing(min_width = width, min_height = height) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its largest width and height.
-widget max_size(width: opt<size> = opt.NONE, height: opt<size> = opt.NONE) {
-    slot child: view;
-
-    view {
-        @sizing(max_width = width, max_height = height) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its shape: width divided by height.
-widget aspect(ratio: number 0.1..10) {
-    slot child: view;
-
-    view {
-        @sizing(aspect = ratio) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Children one below another.
-widget column(
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-) {
+//@about A part of a page: its title and its content.
+//@param note a sentence under the title
+widget section(title: text, note: text = "") {
     slot children: view;
-    event click();
 
     view {
-        @flex(axis = axis.Y, align = align, justify = justify, gap = gap, pad = pad, fill = fill, stroke = stroke, edge = edge, radius = radius, shadow = shadow, click = fn() { invoke click(); }) {
-            @children;
-        }
-    }
-
-    markdown {
-        \{children}
-    }
-}
-
-//@about Children side by side, wrapping when there is no room.
-widget row(
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-    wrap: bool = true,
-) {
-    slot children: view;
-    event click();
-
-    view {
-        @flex(axis = axis.X, wrap = wrap, align = align, justify = justify, gap = gap, pad = pad, fill = fill, stroke = stroke, edge = edge, radius = radius, shadow = shadow, click = fn() { invoke click(); }) {
-            @children;
-        }
-    }
-
-    markdown {
-        \{children}
-    }
-}
-
-//@about Children on top of each other, the last one in front: a grid with every child in one cell.
-widget stack(align: align = align.CENTER, justify: justify = justify.CENTER, pad: opt<space> = opt.NONE) {
-    slot children: list<view>;
-
-    view {
-        @grid(cols = cols.EQUAL(1), align = align, justify = justify, pad = pad) {
-            for (c in children) {
-                @cell(row = 1, col = 1) {
-                    @c;
+        @frame(gap = space.L) {
+            @frame(gap = space.XS) {
+                @label(value = title, size = text_size.LARGE, weight = weight.BOLD);
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
                 }
+            }
+            @children;
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        @if (note != "") {
+            \{note}
+        }
+
+        \{children}
+    }
+}
+
+//@about A section whose title has buttons at the end of its line.
+//@param note a sentence under the title
+widget section_with_buttons(title: text, note: text = "") {
+    slot buttons: view;
+    slot body: view;
+
+    view {
+        @frame(gap = space.L) {
+            @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+                @frame(gap = space.XS) {
+                    @label(value = title, size = text_size.LARGE, weight = weight.BOLD);
+                    if (note != "") {
+                        @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                    }
+                }
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @buttons;
+                }
+            }
+            @body;
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        @if (note != "") {
+            \{note}
+        }
+
+        \{body}
+    }
+}
+
+//@about A main part with a side part beside it, or under it where there is no room.
+//@param side_first the side part comes before the main one, and above it where there is no room
+widget split(side_first: bool = false) {
+    slot main: view;
+    slot side: view;
+
+    view {
+        if (side_first) {
+            @frame(direction = direction.ACROSS, narrow = narrow.STACK, shares = [1, 2], each = size.S, gap = space.XL) {
+                @frame(gap = space.XL) {
+                    @side;
+                }
+                @frame(gap = space.XL) {
+                    @main;
+                }
+            }
+        } else {
+            @frame(direction = direction.ACROSS, narrow = narrow.STACK, shares = [2, 1], each = size.S, gap = space.XL) {
+                @frame(gap = space.XL) {
+                    @main;
+                }
+                @frame(gap = space.XL) {
+                    @side;
+                }
+            }
+        }
+    }
+
+    markdown {
+        @if (side_first) {
+            \{side}
+        }
+
+        \{main}
+
+        @if (!side_first) {
+            \{side}
+        }
+    }
+}
+
+//@about Cards to compare, side by side and equally wide, with as many on a line as fit.
+widget cards() {
+    slot children: list<view>[1...];
+
+    view {
+        @frame(direction = direction.ACROSS, each = size.CARD, align = align.STRETCH, gap = space.L) {
+            for (c in children) {
+                @c;
             }
         }
     }
@@ -1935,64 +1936,289 @@ widget stack(align: align = align.CENTER, justify: justify = justify.CENTER, pad
     }
 }
 
-//@about How much of something, as a bar.
-widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<color> = opt.NONE) {
+//@about One key number: what it is, the number large, how it changed.
+//@param tone the colour of the change
+widget tile(
+    label: text,
+    value: text,
+    change: text = "",
+    note: text = "",
+    tone: color = color.MUTED,
+) {
     view {
-        @flex(axis = axis.X, fill = color.LINE, radius = radius.PILL, label = label) {
-            @grow(by = value.clamp(0, max)) {
-                @min_size(height = size.XS) {
-                    @flex(fill = tone.or(color.ACCENT), radius = radius.PILL) { }
+        @card {
+            @frame(gap = space.S) {
+                @label(value = label, size = text_size.SMALL, tone = color.MUTED);
+                @frame(direction = direction.ACROSS, align = align.BASELINE, gap = space.M) {
+                    @label(value = value, size = text_size.LARGE, weight = weight.BOLD);
+                    if (change != "") {
+                        @label(value = change, size = text_size.SMALL, tone = tone);
+                    }
                 }
-            }
-            @grow(by = (max - value).clamp(0, max)) { // the same share as max - value.clamp(0, max)
-                @flex { }
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                }
             }
         }
     }
 
     markdown {
-        \{label}: \{value} of \{max}
+        @if (change != "" && note != "") {
+            - **\{label}**: \{value} (\{change}, \{note})
+        } else if (change != "" || note != "") {
+            - **\{label}**: \{value} (\{change}\{note})
+        } else {
+            - **\{label}**: \{value}
+        }
     }
 }
 
-//@about A titled shell around content, with room for actions.
-widget frame(title: text = "", height: opt<size> = opt.NONE) {
-    slot body: view;
-    slot actions: opt<view>;
+//@about Tiles side by side, equally wide, with as many on a line as fit.
+widget tiles() {
+    slot children: list<tile>[1...];
 
     view {
-        @column(gap = space.S, pad = space.M, stroke = color.LINE, radius = radius.CARD) {
-            @row(justify = justify.BETWEEN, align = align.CENTER) {
-                @label(value = title, weight = weight.BOLD);
-                if (let a: view = actions) {
+        @frame(direction = direction.ACROSS, each = size.TILE, align = align.STRETCH, gap = space.L) {
+            for (t in children) {
+                @t;
+            }
+        }
+    }
+
+    markdown {
+        @for (t in children) {
+            \{t}
+        }
+    }
+}
+
+//@about One row of items: what it is, and what stands at its end.
+//@param note a line under the title
+widget entry(title: text, note: text = "") {
+    slot children: opt<view>; // what stands at its end: a badge, an amount, a button
+
+    view {
+        @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+            @frame(gap = space.XS) {
+                @label(value = title, weight = weight.MEDIUM);
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                }
+            }
+            if (let e: view = children) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @e;
+                }
+            }
+        }
+    }
+
+    markdown {
+        @bullets {
+            @item {
+                \{title}
+
+                @if (note != "") {
+                    \{note}
+                }
+
+                @if (let e: view = children) {
+                    \{e}
+                }
+            }
+        }
+    }
+}
+
+// Rows with a line between them, for items.
+widget ruled(rows: list<view>) {
+    view {
+        @frame(gap = space.M) {
+            for (k, r in rows) {
+                if (k > 0) {
+                    @divider;
+                }
+                @r;
+            }
+        }
+    }
+
+    markdown {
+        @for (r in rows) {
+            \{r}
+        }
+    }
+}
+
+//@about Rows of the same kind, one under another, with a line between them.
+//@param plain no edge around them, as in a card, which has one
+widget items(plain: bool = false) {
+    slot children: list<view>;
+
+    view {
+        if (plain) {
+            @ruled(rows = children);
+        } else if (children.len() > 0) {
+            @card {
+                @ruled(rows = children);
+            }
+        }
+    }
+
+    markdown {
+        @for (e in children) {
+            \{e}
+        }
+    }
+}
+
+//@about How much of something, with its name before it and the amount in words after it.
+//@param value how much there is, of max; what is outside is drawn as the nearest end
+//@param shown the amount in words: "4 votes", "80%"
+widget bar(label: text, value: number, max: number = 100, shown: text = "", tone: opt<color> = opt.NONE) {
+    slot children: opt<view>; // what stands at the end of its line: a badge, a button
+
+    view {
+        let most: number = max.max(0.001);
+        @frame(gap = space.S) {
+            @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+                @label(value = label);
+                if (shown != "") {
+                    @label(value = shown, size = text_size.SMALL, tone = color.MUTED);
+                }
+                if (let e: view = children) {
+                    @e;
+                }
+            }
+            @meter(value = (value / most * 100).clamp(0, 100), label = label, tone = tone);
+        }
+    }
+
+    markdown {
+        @bullets {
+            @item {
+                \{label}: \{shown == "" ? "\{value} of \{max}" : shown}
+
+                @if (let e: view = children) {
+                    \{e}
+                }
+            }
+        }
+    }
+}
+
+//@about A state in a word, with its symbol and colour: the word is always there for those who can't tell the others.
+widget badge(value: text, icon: opt<glyph> = opt.NONE, tone: color = color.MUTED) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, align = align.CENTER, gap = space.S) {
+            if (let i: glyph = icon) {
+                @icon(name = i, tone = tone);
+            }
+            @label(value = value, weight = weight.MEDIUM, tone = tone);
+        }
+    }
+
+    markdown {
+        \{value}
+    }
+}
+
+//@about A line that opens and closes what is under it: a question and its answer.
+widget fold(title: text) {
+    slot children: view;
+    mut open: bool = false;
+
+    view {
+        @frame(gap = space.M) {
+            @frame(align = align.START, direction = direction.ACROSS) {
+                @press(label = title, kind = press_kind.PLAIN, selected = open, click = fn() { open = !open; }) {
+                    @icon(name = open ? glyph.MINUS : glyph.PLUS, tone = color.MUTED);
+                    @label(value = title, weight = weight.MEDIUM);
+                }
+            }
+            if (open) {
+                @children;
+            }
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        \{children}
+    }
+}
+
+//@about Buttons that belong together.
+widget actions() {
+    slot children: view;
+
+    view {
+        @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+            @children;
+        }
+    }
+
+    markdown {
+        \{children}
+    }
+}
+
+//@about Buttons to choose one from, equally wide and easy to hit: answers, sizes.
+widget choices() {
+    slot children: list<view>;
+
+    view {
+        @frame(direction = direction.ACROSS, each = size.CHOICE, width = size.L, gap = space.M) {
+            for (c in children) {
+                @c;
+            }
+        }
+    }
+
+    markdown {
+        @for (c in children) {
+            \{c}
+        }
+    }
+}
+
+//@about What the reader fills in, and the buttons that send it.
+widget form() {
+    slot fields: view;
+    slot buttons: opt<view>;
+
+    view {
+        @frame(width = size.L, gap = space.L) {
+            @fields;
+            if (let a: view = buttons) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
                     @a;
                 }
             }
-            @min_size(height = height) {
-                @body;
-            }
         }
     }
 
     markdown {
-        **\{title}**
-
-        \{body}
+        \{fields}
     }
 }
 
-//@about A plain titled section, with a note and an optional footer.
-widget pane(title: text = "", note: text = "") {
-    slot body: view;
-    slot footer: opt<view>;
+//@about What stands where there is nothing yet: a symbol, a sentence, and what to do about it.
+widget empty(title: text, note: text = "", icon: glyph = glyph.INFO) {
+    slot buttons: opt<view>;
 
     view {
-        @column(gap = space.S) {
-            @label(value = title, weight = weight.BOLD);
-            @label(value = note, size = text_size.SMALL, tone = color.MUTED);
-            @body;
-            if (let f: view = footer) {
-                @f;
+        @frame(align = align.CENTER, gap = space.M, pad = space.XL) {
+            @icon(name = icon, tone = color.MUTED, size = text_size.LARGE);
+            @label(value = title, weight = weight.BOLD, align = align.CENTER);
+            if (note != "") {
+                @label(value = note, tone = color.MUTED, align = align.CENTER);
+            }
+            if (let a: view = buttons) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @a;
+                }
             }
         }
     }
@@ -2000,14 +2226,16 @@ widget pane(title: text = "", note: text = "") {
     markdown {
         **\{title}**
 
-        \{body}
+        \{note}
     }
 }
 ```
 
-- **Each sizing wrapper is a box.** A wrapper inside another is a box in a box, so `@grow { @min_size(…) { … } }` grows a box that holds one with a least size, and the other way round gives a least size to a box that holds one that grows. `@sizing` sets several properties on one box. A child with no wrapper doesn't grow, shrinks by 1, and starts from its own size, as in CSS.
+- **A block says what a page shows**, and works out the spacing and how it folds on a narrow screen: a list of records in `items`, figures in `tiles`, a title over its group in `section`. Its room follows how closely things belong together: `space.S` inside one thing, `space.M` between the widgets of a group, `space.L` between groups and inside a card's edge. What a block doesn't do is laid out with frames.
 - **Built in**: The nine types the syntax makes, and the syntax itself: literals, operators, holes, prose and `@`.
 - **core, declared extern with no body**: the 63 native fns: list storage, Unicode text, exact numbers with their maths, the interface fns of `number`, `duration`, `text` and `bool`, a range's ends and step, a duration in milliseconds, `clamp`, and the two that hold calls as a `rich_text`.
-- **core, written in Extended Mark**: the six interfaces, `int`, point, region, map, date, moment, template, latex, the tokens and options, the twelve widgets above, and 30 fns built from the native ones: or, min, max, some, all, count, find, filter, map, remove_where, first, last, reversed, has, position, unique, sorted, join, sum, starts, ends, like, replace, the range helpers negate, shift, scale, widen, overlap and span, and `rect` for canvas paths.
-- **core, supplied by the implementer**: the native fns, page values, `moment.local`, `can_draw_tex` if it replaces the default, and the drawing of the 33 extern widgets (and 7 more for `core.gfx`), marked extern. Extern is only for what Extended Mark can never do on its own, and for Markdown's own blocks.
-- **A pack's own types**: Join the syntax by fitting shown, same, ordered, numeric, scaled or literal&lt;T>. They can't add new symbols, on purpose.
+- **core, written in Extended Mark**: the six interfaces, `int`, point, region, map, date, moment, template, latex, the tokens and options, the fifteen blocks above, and 30 fns built from the native ones: or, min, max, some, all, count, find, filter, map, remove\_where, first, last, reversed, has, position, unique, sorted, join, sum, starts, ends, like, replace, the range helpers negate, shift, scale, widen, overlap and span, and `rect` for canvas paths.
+- **core, supplied by the implementer**: the native fns, page values, `moment.local`, `can_draw_tex` if it replaces the default, and the drawing of the 32 extern widgets (and 7 more for `core.gfx`), marked extern. Extern is only for what Extended Mark can never do on its own, and for Markdown's own blocks.
+- **A pack's own types**: Join the syntax by fitting shown, same, ordered, numeric, scaled or literal\<T\>. They can't add new symbols, on purpose.
+
+<!-- Made from 05-standard-library.xtmd by tools/docs/md.mjs. Change that file, not this one. -->

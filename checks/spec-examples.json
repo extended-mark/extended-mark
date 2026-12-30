@@ -3,7 +3,7 @@
   "pages": {
     "01-overview.md": ["markdown doc", "markdown fragment"],
     "02-values-and-types.md": ["java file", "java decls", "java body", "java body", "java body", "java fields", "java decls", "java decls", "java decls", "java decls", "java decls"],
-    "03-widgets.md": ["java file", "java body", "java body", "java file", "java body", "java decls", "java file", "java body", "java body"],
+    "03-widgets.md": ["java file", "java body", "java decls", "java body", "java file", "java body", "java decls", "java file", "java body", "java body"],
     "04-interfaces.md": ["java file", "java body", "java decls", "java decls", "java decls", "java body", "java decls", "java file"],
     "05-standard-library.md": ["java file", "java file", "java sigs", "java file", "java file", "java file", "java file", "java file", "java file", "java file", "java file", "java file", "java file", "java file"],
     "06-hosts-packs-implementers.md": ["java file", "java later", "java file", "markdown doc", "java file"],

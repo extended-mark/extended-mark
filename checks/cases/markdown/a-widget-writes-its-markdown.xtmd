@@ -1,7 +1,8 @@
 widget card(title: text) {
     slot body: view;
+
     view {
-        @column {
+        @frame(gap = space.NONE) {
             @label(value = title);
             @body;
         }
@@ -14,5 +15,5 @@ widget card(title: text) {
 }
 @@@
 @card(title = "Deploys") {
-We shipped **42** times.
+    We shipped **42** times.
 }

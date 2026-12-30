@@ -319,6 +319,9 @@ pub struct Field {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct WidgetDecl {
+    /// Written `frame name(…) {`: a layout of its author's, with a name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub frame: bool,
     pub name: Ident,
     pub generics: Option<Generics>,
     pub inputs: Group<Field>,
@@ -342,6 +345,17 @@ pub enum WidgetMember {
     Tokens(Vec<TokenRef>),
     /// An extern's `uses core.gfx;`: what drawing it needs.
     Uses(Vec<UsesRef>),
+    /// An extern's `least 5 for value + 2;`: the smallest width it is of use at.
+    Least(Least),
+}
+
+/// How wide an extern widget has to be to be of use, in the text's size: `width`, or the whole of the input
+/// `of` where that is shorter, and `beside` for what it draws around that.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Least {
+    pub width: String,
+    pub of: Option<Ident>,
+    pub beside: Option<String>,
 }
 
 /// A token's case, or the whole token: `color.LINE`, `color`.

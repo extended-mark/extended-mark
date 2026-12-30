@@ -1,0 +1,10 @@
+@@@
+@card {
+    @label(value = "Lisbon", weight = weight.BOLD);
+    @label(value = "Three nights in May", tone = color.MUTED);
+}
+
+@card(tone = color.BAD) {
+    @label(value = "The payment didn't go through", weight = weight.BOLD);
+    @press(label = "Try again");
+}

@@ -1,7 +1,7 @@
 // The kinds of part a view is made of, each drawn by a fn of its own: a page holds the ones it has.
 
 import { Failure, type Place } from "@extended-mark/runtime/ops";
-import { asNum, none, num, type Value } from "@extended-mark/runtime/values";
+import { asNum, kept, none, num, type Value } from "@extended-mark/runtime/values";
 import { NONE, STOP, join, type Bound, type Contracts, type Drawn, type Env, type Handler, type Inst, type Kit, type P, type Part, type Template, type Widget, type X } from "./kit.js";
 
 type Part_<N> = (m: Kit, n: N, e: Env, out: Drawn[]) => Env | void;
@@ -85,7 +85,7 @@ export function rows(m: Kit, over: Value, at: boolean): Row[] {
     m.step();
     return { k: key, b: at ? [num(k), v] : [v] };
   };
-  if (over.kind === "list") return over.items.map((i, k) => row(k, i.id, i.value));
+  if (over.kind === "list") return over.items.map((i, k) => row(k, m.rowKey(over, k), i.value));
   if (over.kind === "range") return m.walkRange(over).map((v, k) => row(k, asNum(v)?.show() ?? String(k), v));
   throw Failure.ir("`for` over something that isn't a list or a range");
 }
@@ -162,12 +162,14 @@ interface ViewValue {
   captured: Bound[];
   owner: Inst | undefined;
   at?: string;
+  /** The call it is, with the variables its `mut` inputs were given. */
+  exprs: { wr?: Extern["wr"] };
 }
 
 /** A view held in a value: a call made as one, or calls. */
 export function view(m: Kit, v: Value, p: string, e: Env, k: string): Drawn[] {
   if (v.kind === "opt") return v.value ? view(m, v.value, p, e, k) : [];
-  if (v.kind === "list") return v.items.flatMap((i, n) => view(m, i.value, `${p}[${n}]`, e, `${k}[${i.id}]`));
+  if (v.kind === "list") return v.items.flatMap((i, n) => view(m, i.value, `${p}[${n}]`, e, `${k}[${m.rowKey(v, n)}]`));
   if (v.kind === "content") {
     const of = v.of as any;
     if ("parts" in of) return of.parts.flatMap((x: Value, n: number) => view(m, x, join(p, `j${n}`), e, join(k, `j${n}`)));
@@ -177,8 +179,8 @@ export function view(m: Kit, v: Value, p: string, e: Env, k: string): Drawn[] {
   const c = v as unknown as ViewValue;
   const who = c.at ?? k;
   const made: Env = { o: c.owner, b: c.captured, p, k: who };
-  if ("v" in c.of) return useAt(m, { t: c.of, a: c.args, sl: c.slots, ev: c.events }, made, p, who);
-  return externAt(m, { w: c.of, a: c.args, sl: c.slots, ev: c.events } as any, made, p, who);
+  if ("v" in c.of) return useAt(m, { t: c.of, a: c.args, wr: c.exprs.wr, sl: c.slots, ev: c.events }, made, p, who);
+  return externAt(m, { w: c.of, a: c.args, wr: c.exprs.wr, sl: c.slots, ev: c.events } as any, made, p, who);
 }
 
 // ---- extern widgets
@@ -332,6 +334,8 @@ export const use: Part_<Use> = (m, n, e, out) => {
 interface Call {
   t: Template;
   a?: Arg[] | Map<string, Value>;
+  /** The variables a held call's `mut` inputs were given. */
+  wr?: Extern["wr"];
   sl?: Record<string, Part[]>;
   ev?: Record<string, Handler>;
 }
@@ -390,8 +394,10 @@ function enterUse(m: Kit, n: Call, e: Env, p: string, k: string): Inst {
   const was = it.i;
   it.pl.clear();
   it.i = new Map();
-  if (n.a instanceof Map) for (const [name, v] of n.a) it.i.set(name, v);
-  else
+  if (n.a instanceof Map) {
+    for (const [name, f] of n.wr ?? []) it.pl.set(name, { f, e });
+    for (const [name, v] of n.a) if (!it.pl.has(name)) it.i.set(name, v);
+  } else
     for (const a of n.a ?? []) {
       if (a[2]) it.pl.set(a[0], { f: a[1] as P, e });
       else it.i.set(a[0], (a[1] as X)(m, e.b, e.o));
@@ -413,7 +419,7 @@ function enterUse(m: Kit, n: Call, e: Env, p: string, k: string): Inst {
   }
   it.ev.clear();
   for (const name in n.ev) it.ev.set(name, { h: n.ev[name], e });
-  if (fresh) for (const [name, x] of t.c ?? []) it.c.set(name, x ? x(m, [], it) : none());
+  if (fresh) for (const [name, x] of t.c ?? []) it.c.set(name, x ? kept(x(m, [], it)) : none());
   m.back(p, (name) => t.c?.find((c) => c[0] === name)?.[2], (name, v) => it.c.set(name, v));
   if (t.q) m.checkRules(t.q, it, p);
   return it;
@@ -437,6 +443,7 @@ function into(m: Kit, n: Part[], b0: Bound[], o: Inst | undefined, key: string, 
     if (p.d === extern || p.d === use) {
       const of = p.w ?? p.t;
       const given: [string, Value][] = (p.p ?? p.a ?? []).map((a: Arg) => [a[0], a[2] ? m.readPlace((a[1] as P)(m, b, o)) : (a[1] as X)(m, b, o)]);
+      if (p.d === extern) for (const [name, f] of (p as Extern).wr ?? []) given.push([name, m.readPlace(f(m, b, o))]);
       given.sort((x, y) => (x[0] < y[0] ? -1 : 1));
       out.push(m.view(callOf(p, of), given, b, o, at));
     } else if (p.d === loop) {
@@ -457,7 +464,10 @@ const calls = new WeakMap<object, { of: any }>();
 /** A part as the call it is: the same one each time. */
 function callOf(p: any, of: any): { of: any } {
   let c = calls.get(p);
-  if (!c) calls.set(p, (c = { of, sl: p.sl, ev: p.ev } as { of: any }));
+  if (!c) {
+    const wr = p.d === extern ? p.wr : (p.a as Arg[] | undefined)?.filter((a) => a[2]).map((a) => [a[0], a[1]]);
+    calls.set(p, (c = { of, sl: p.sl, ev: p.ev, wr } as { of: any }));
+  }
   return c;
 }
 

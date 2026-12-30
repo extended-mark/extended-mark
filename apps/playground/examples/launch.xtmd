@@ -1,0 +1,46 @@
+record job {
+    name: text;
+    who: text;
+    mut done: bool = false;
+}
+
+$state {
+    jobs: list<job> = [
+        job { name = "Tests pass", who = "Ada", done = true },
+        job { name = "Release notes are written", who = "Lin", done = true },
+        job { name = "The rollback was tried", who = "Sam" },
+        job { name = "Support knows", who = "Noor" },
+    ];
+    live: bool = false;
+}
+
+fn done_count(): number {
+    return $state.jobs.count(fn(j) { return j.done; });
+}
+
+fn ready(): bool {
+    return done_count() == $state.jobs.len();
+}
+@@@
+# Ready to launch?
+
+@bar(label = "\{done_count()} of \{$state.jobs.len()} done", value = done_count(), max = $state.jobs.len(), tone = ready() ? color.OK : color.ACCENT);
+
+@items {
+    @mut for (item in $state.jobs) {
+        @if (mut j: job = item) {
+            @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
+                @press(label = j.name, kind = press_kind.CHECK, selected = j.done, click = fn() { j.done = !j.done; });
+                @label(value = j.who, tone = color.MUTED);
+            }
+        }
+    }
+}
+
+@if ($state.live) {
+    @card(tone = color.OK) {
+        **It is out.** Watch the errors for an hour.
+    }
+} else {
+    @press(label = "Launch", tone = color.ACCENT, disabled = !ready(), click = fn() { $state.live = true; });
+}

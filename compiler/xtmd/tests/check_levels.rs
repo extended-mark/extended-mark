@@ -39,7 +39,7 @@ widget buttons() {
 
 widget holder() {
     view {
-        @column {
+        @frame {
             @counter;
         }
     }

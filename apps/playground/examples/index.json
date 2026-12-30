@@ -1,27 +1,7 @@
 [
-  {
-    "id": "counter",
-    "title": "A counter",
-    "description": "Buttons that change a number in $state.",
-    "file": "counter.xtmd"
-  },
-  {
-    "id": "slider",
-    "title": "A slider with a rule",
-    "description": "Two sliders and a require on $state that refuses a level above the limit.",
-    "file": "slider.xtmd"
-  },
-  {
-    "id": "list",
-    "title": "A list with rows",
-    "description": "Tasks to tick, drop and add: each row follows its item.",
-    "file": "list.xtmd"
-  },
-  {
-    "id": "release-flow",
-    "title": "Release flow (graphs pack)",
-    "description": "A graph on core's plane, from the graphs example pack.",
-    "file": "release-flow.xtmd",
-    "packs": ["graphs"]
-  }
+  { "id": "plans", "title": "Choose a plan", "description": "Prices side by side, and a switch that changes them all.", "file": "plans.xtmd" },
+  { "id": "costs", "title": "A weekend away", "description": "A list to add to and take from, and what each person owes.", "file": "costs.xtmd" },
+  { "id": "launch", "title": "Ready to launch?", "description": "A checklist that opens its button once everything is ticked.", "file": "launch.xtmd" },
+  { "id": "loan", "title": "What would the flat cost?", "description": "Sliders, numbers that follow, and a rule that refuses what can’t be.", "file": "loan.xtmd" },
+  { "id": "status", "title": "Is it up?", "description": "States in words and colours, a table, and an answer that opens.", "file": "status.xtmd" }
 ]

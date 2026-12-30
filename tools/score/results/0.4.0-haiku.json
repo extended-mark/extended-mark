@@ -1,0 +1,472 @@
+{
+  "xtmd": "0.4.0",
+  "requests": 30,
+  "firstTime": 24,
+  "inTheEnd": 30,
+  "doesWhatWasAsked": 29,
+  "tidy": 30,
+  "allRight": 29,
+  "triesToClean": 1,
+  "spacedByHand": 124,
+  "tokensEach": 30517,
+  "firstErrors": {
+    "contracts.needs-proof": 2,
+    "effects.for-changes-its-list": 1,
+    "file.drawing-in-definitions": 1,
+    "names.unknown-pack": 1,
+    "prose.call-in-quote-or-item": 1,
+    "syntax.keyword-as-name": 1
+  },
+  "errors": {
+    "contracts.needs-proof": 4,
+    "effects.for-changes-its-list": 1,
+    "file.drawing-in-definitions": 1,
+    "names.unknown-pack": 1,
+    "prose.brace-ends-its-line": 1,
+    "prose.call-in-quote-or-item": 1,
+    "prose.call-line-end": 1,
+    "syntax.keyword-as-name": 1
+  },
+  "results": [
+    {
+      "id": "tiles",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 12,
+      "tokens": 21020,
+      "messages": []
+    },
+    {
+      "id": "pricing",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 7,
+      "tokens": 27487,
+      "messages": []
+    },
+    {
+      "id": "changelog",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "prose.call-in-quote-or-item"
+      ],
+      "codes": [
+        "prose.call-in-quote-or-item",
+        "prose.call-line-end"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 25587,
+      "messages": [
+        "prose.call-in-quote-or-item: a call, a control line, a comment or a closing `}` can't start inside a Markdown quote or list item: use `@quote`, or `@bullets` and `@item`, and write `\\@` to show an @ there",
+        "prose.call-line-end: a call in prose ends with `;`, or with ` {` when a block follows"
+      ]
+    },
+    {
+      "id": "recipe",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 6,
+      "tokens": 23665,
+      "messages": []
+    },
+    {
+      "id": "agenda",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 2,
+      "tokens": 34099,
+      "messages": []
+    },
+    {
+      "id": "team",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 5,
+      "tokens": 22276,
+      "messages": []
+    },
+    {
+      "id": "compare",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 19638,
+      "messages": []
+    },
+    {
+      "id": "invoice",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 29784,
+      "messages": []
+    },
+    {
+      "id": "status",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 4,
+      "tokens": 31795,
+      "messages": []
+    },
+    {
+      "id": "progress",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 8,
+      "tokens": 30454,
+      "messages": []
+    },
+    {
+      "id": "faq",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 31522,
+      "messages": []
+    },
+    {
+      "id": "notice",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 26116,
+      "messages": []
+    },
+    {
+      "id": "counter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 30031,
+      "messages": []
+    },
+    {
+      "id": "todo",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [
+        "can't tick \"Order lunch\""
+      ],
+      "broken": [],
+      "spaced": 0,
+      "tokens": 17087,
+      "messages": []
+    },
+    {
+      "id": "basket",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "effects.for-changes-its-list",
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "effects.for-changes-its-list",
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 5,
+      "tokens": 36341,
+      "messages": [
+        "effects.for-changes-its-list: a plain `for` reads: its body can't change `basket`, which it walks, with `remove_at`. Walk it with `mut for`",
+        "contracts.needs-proof: `remove_at`'s `pos` is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "tip",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 4,
+      "tokens": 31741,
+      "messages": []
+    },
+    {
+      "id": "signup",
+      "tries": 2,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 39661,
+      "messages": []
+    },
+    {
+      "id": "feedback",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 4,
+      "tokens": 37778,
+      "messages": []
+    },
+    {
+      "id": "tabs",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 2,
+      "tokens": 29365,
+      "messages": []
+    },
+    {
+      "id": "quiz",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 4,
+      "tokens": 24113,
+      "messages": []
+    },
+    {
+      "id": "filter",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 5,
+      "tokens": 38702,
+      "messages": []
+    },
+    {
+      "id": "search",
+      "tries": 2,
+      "cleanAt": 2,
+      "compiles": true,
+      "firstCodes": [
+        "names.unknown-pack"
+      ],
+      "codes": [
+        "names.unknown-pack"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 4,
+      "tokens": 27847,
+      "messages": [
+        "names.unknown-pack: there is no pack `kit` in this build"
+      ]
+    },
+    {
+      "id": "wizard",
+      "tries": 4,
+      "cleanAt": 4,
+      "compiles": true,
+      "firstCodes": [
+        "syntax.keyword-as-name"
+      ],
+      "codes": [
+        "syntax.keyword-as-name",
+        "prose.brace-ends-its-line",
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 38200,
+      "messages": [
+        "syntax.keyword-as-name: `step` is a keyword, so it can't be a field's name, after a dot included",
+        "prose.brace-ends-its-line: an opening brace ends its line: the block's prose starts on the next line",
+        "contracts.needs-proof: this place is a number 1..3, and nothing proves this value is: it may be below 1. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "settings",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 2,
+      "tokens": 23219,
+      "messages": []
+    },
+    {
+      "id": "convert",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 2,
+      "tokens": 25157,
+      "messages": []
+    },
+    {
+      "id": "seats",
+      "tries": 3,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 3,
+      "tokens": 42106,
+      "messages": []
+    },
+    {
+      "id": "poll",
+      "tries": 4,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "contracts.needs-proof"
+      ],
+      "codes": [
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 8,
+      "tokens": 41788,
+      "messages": [
+        "contracts.needs-proof: `meter`'s `max` is a number 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`",
+        "contracts.needs-proof: this place is an int 0..., and nothing proves this value is: it may be below 0. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    },
+    {
+      "id": "inbox",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 6,
+      "tokens": 35898,
+      "messages": []
+    },
+    {
+      "id": "dashboard",
+      "tries": 1,
+      "cleanAt": 1,
+      "compiles": true,
+      "firstCodes": [],
+      "codes": [],
+      "lacks": [],
+      "broken": [],
+      "spaced": 10,
+      "tokens": 34184,
+      "messages": []
+    },
+    {
+      "id": "books",
+      "tries": 3,
+      "cleanAt": 3,
+      "compiles": true,
+      "firstCodes": [
+        "file.drawing-in-definitions"
+      ],
+      "codes": [
+        "file.drawing-in-definitions",
+        "contracts.needs-proof"
+      ],
+      "lacks": [],
+      "broken": [],
+      "spaced": 6,
+      "tokens": 38853,
+      "messages": [
+        "file.drawing-in-definitions: nothing above the `@@@` line draws: expected a declaration, found `}`",
+        "contracts.needs-proof: `ratings` is a list<int>, and nothing proves this value is: an item: it may not be a whole number. Prove it first, with `if (x in low..high) { … }`, `.clamp(low, high)` or `try`"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,9 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { ir, launch, xtmd, open, pack } from "./browser.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ir, launch, xtmd, open, pack, repo } from "./browser.mjs";
 
 let browser;
 before(async () => {
@@ -17,8 +19,11 @@ const CORE = [
   "paragraph", "heading", "bullets", "item", "quote", "code", "math", "table", "footnote", "divider",
   "label", "image", "icon", "press", "field", "slider", "overlay",
   "canvas", "layer", "circle", "path", "place", "handle", "shade",
-  "flex", "grid", "cell", "sizing", "plane", "spot",
+  "frame", "card", "meter", "plane", "spot",
 ];
+
+// what 0.4.0 laid out with: a page it built still draws with them
+const OLD = ["flex", "grid", "cell", "sizing"];
 
 // what a sentence is made of: words are text, and the rest inline elements
 const SENTENCE = ["words", "bold", "italic", "strike", "link", "code_span", "inline_math", "inline_image", "note_mark", "line_break"];
@@ -38,12 +43,12 @@ fn glow(at: point, px: number, args: number): pixel {
 
 widget controls() {
     view {
-        @column(gap = space.M) {
+        @frame {
             @label(value = "A label", tone = color.MUTED, weight = weight.BOLD);
             @image(src = "data:image/gif;base64,R0lGODlhAQABAAAAACw=", alt = "A picture");
             @icon(name = glyph.STAR, label = "Star");
             @icon(name = glyph.CHECK);
-            @row(gap = space.S) {
+            @frame(direction = direction.ACROSS) {
                 @press(label = "Go", kind = press_kind.TOGGLE, selected = true);
                 @press(label = "Off", disabled = true);
                 @press(label = "Wifi", kind = press_kind.SWITCH, selected = true);
@@ -53,15 +58,18 @@ widget controls() {
                     @icon(name = glyph.RESET);
                 }
             }
-            @row {
+            @frame(direction = direction.ACROSS) {
                 @press(label = "One", kind = press_kind.TAB, selected = true);
                 @press(label = "Two", kind = press_kind.TAB);
             }
-            @row {
+            @frame(direction = direction.ACROSS) {
                 @press(label = "Small", kind = press_kind.RADIO, selected = true);
                 @press(label = "Large", kind = press_kind.RADIO);
             }
-            @column {
+            @frame {
+                @label(value = "In a frame");
+            }
+            @frame {
                 @press(label = "Apple", kind = press_kind.OPTION, selected = true);
                 @press(label = "Pear", kind = press_kind.OPTION);
             }
@@ -76,15 +84,13 @@ widget controls() {
                     @label(value = "Inside");
                 }
             }
-            @grid(cols = cols.EQUAL(2), gap = space.S) {
-                @cell(span = 2) {
-                    @label(value = "Wide");
-                }
+            @card {
+                @label(value = "In a card");
+            }
+            @meter(value = 30, max = 120, label = "Done");
+            @frame(columns = 2) {
                 @label(value = "Left");
                 @label(value = "Right");
-            }
-            @grow {
-                @label(value = "Grows");
             }
             @canvas(label = "A dot on a gradient", aspect = 1) {
                 @layer {
@@ -171,7 +177,7 @@ test("every core widget is drawn, and every node of the tree has its element wit
     if (!SENTENCE.includes(widget.slice(5))) assert.ok(el.part, `${path} has its data-part`);
   }
   // our registry has every core extern
-  assert.deepEqual((await xtmd(page, "widgets")).sort(), [...CORE, ...SENTENCE].map((w) => `core/${w}`).sort());
+  assert.deepEqual((await xtmd(page, "widgets")).sort(), [...CORE, ...OLD, ...SENTENCE].map((w) => `core/${w}`).sort());
   assert.deepEqual(page.errors, []);
   await page.close();
 });
@@ -256,9 +262,15 @@ test("controls have their roles, names and states", async () => {
   assert.equal(await body.count(), 1);
   assert.equal(await body.isVisible(), false);
   assert.equal(await body.textContent(), "Inside");
-  assert.equal(await page.locator(".xtmd-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length), 2);
-  assert.equal(await page.locator(".xtmd-cell").evaluate((el) => getComputedStyle(el).gridColumnStart), "span 2");
-  assert.equal(await page.locator(".xtmd-sizing").evaluate((el) => getComputedStyle(el).flexGrow), "1");
+  // two columns side by side, as wide as one another
+  const [left, right] = await Promise.all(["Left", "Right"].map((t) => page.getByText(t, { exact: true }).boundingBox()));
+  assert.ok(left.y === right.y && left.x < right.x, JSON.stringify({ left, right }));
+  const card = page.locator(".xtmd-card");
+  assert.deepEqual(await card.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).paddingTop]), ["1px", "16px"]);
+  // how much of something there is: said to a screen reader, and drawn as its part of the line
+  const meter = page.getByRole("meter", { name: "Done" });
+  assert.deepEqual(await meter.evaluate((el) => [el.getAttribute("aria-valuemin"), el.getAttribute("aria-valuemax"), el.getAttribute("aria-valuenow")]), ["0", "120", "30"]);
+  assert.equal(await meter.evaluate((el) => Math.round((100 * el.firstElementChild.getBoundingClientRect().width) / el.getBoundingClientRect().width)), 25);
   await page.close();
 });
 
@@ -282,7 +294,7 @@ test("gfx: the canvas, its shapes and the plane are named, and the canvas draws 
 test("a widget nobody supplies shows its Markdown and is reported, and a host's widget replaces ours by name", async () => {
   const acme = pack(
     "acme",
-    'package acme;\n\npack acme@1 {\n    uses core@2;\n    provides chart;\n}\n\n//@about A chart only acme draws.\nextern widget chart(title: text) {\n    markdown {\n        \\{title}\n    }\n}\n',
+    'package acme;\n\npack acme@1 {\n    uses core@3;\n    provides chart;\n}\n\n//@about A chart only acme draws.\nextern widget chart(title: text) {\n    markdown {\n        \\{title}\n    }\n}\n',
   );
   const page = await open(browser, ir("import acme;\n@@@\nBefore.\n\n@chart(title = \"Sales\");\n", { packs: [acme] }));
   // its Markdown, drawn as the blocks it is made of: a paragraph saying "Sales"
@@ -314,4 +326,15 @@ test("what a person is composing in a field stays while the page changes around 
   await input.evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
   assert.deepEqual((await xtmd(page, "state")).who, { text: "Adaか" });
   assert.deepEqual(page.errors, []);
+});
+
+test("a page 0.4.0 built, with its rows and grids, is drawn as it was", async () => {
+  const page = await open(browser, readFileSync(join(repo, "checks/frames/built-by-0.4.0.ir.json"), "utf8"));
+  assert.deepEqual([page.errors, await page.evaluate(() => window.mounted.page.missing())], [[], []]);
+  const at = async (t) => page.getByText(t, { exact: true }).evaluate((el) => (({ x, y, width }) => ({ x: Math.round(x), y: Math.round(y), width: Math.round(width) }))((el.closest(".xtmd-sizing, .xtmd-cell") ?? el).getBoundingClientRect()));
+  const [one, two, wide, left, right] = await Promise.all(["One", "Two", "Wide", "Left", "Right"].map(at));
+  assert.ok(one.y === two.y && two.x > one.x && two.width > 500, JSON.stringify({ one, two }));
+  assert.ok(left.y === right.y && left.x === wide.x && wide.y < left.y && wide.width > 700, JSON.stringify({ wide, left, right }));
+  assert.equal(await page.getByText("Four left").count(), 1);
+  await page.close();
 });

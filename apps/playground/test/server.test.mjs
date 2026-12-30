@@ -16,7 +16,7 @@ import { startServer } from "../server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, "..");
-const example = (name) => readFile(join(app, "examples", name), "utf8");
+const example = (name) => readFile(join(app, "test/pages", name), "utf8");
 
 /** A logger that keeps its lines, to assert on and to keep the test output quiet. */
 function memoryLog() {
@@ -54,7 +54,9 @@ async function waitFor(check, ms = 5000) {
 async function fakeDist(files = {}) {
   const dist = await mkdtemp(join(tmpdir(), "pg-dist-"));
   const all = {
-    "app.js": "export const monaco = 1;\n".repeat(400),
+    "home.html": "<!doctype html><title>home</title>",
+    "playground.html": "<!doctype html><title>playground</title>",
+    "playground.js": "export const monaco = 1;\n".repeat(400),
     "editor.worker.js": "self.onmessage = () => {};\n",
     "compiler.worker.js": "self.onmessage = () => {};\n",
     "xtmd.wasm": Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
@@ -101,33 +103,35 @@ describe("the server", () => {
     assert.deepEqual(body.packs, ["graphs"]);
     assert.deepEqual(
       body.examples.map((e) => e.id),
-      ["counter", "slider", "list", "release-flow"],
+      ["plans", "costs", "launch", "loan", "status"],
     );
     for (const e of body.examples) assert.ok(e.title && e.source.includes("@@@"), `${e.id} has a title and a source`);
-    assert.deepEqual(body.examples.find((e) => e.id === "release-flow").packs, ["graphs"]);
     assert.deepEqual(body.packFiles.graphs.map((f) => f.path), ["graphs/graphs.xtmdpack"]);
     assert.equal(body.packFiles.graphs[0].text, await readFile(join(app, "../../examples/graphs/graphs.xtmdpack"), "utf8"));
   });
 
-  test("serves the UI's page", async () => {
-    const res = await fetch(`${s.url}/`);
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get("content-type"), /text\/html/);
-    const html = await res.text();
-    for (const id of ['data-testid="editor"', 'data-testid="preview"', 'data-testid="example-picker"', 'data-testid="tab-markdown"', 'data-testid="tab-diagnostics"', 'data-testid="tab-state"']) {
-      assert.ok(html.includes(id), `the page has ${id}`);
+  test("serves each page by its path, and the playground's examples where they were", async () => {
+    for (const [path, title] of [["/", "home"], ["/playground", "playground"], ["/playground?example=frames", "playground"]]) {
+      const res = await fetch(`${s.url}${path}`);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get("content-type"), /text\/html/);
+      assert.match(await res.text(), new RegExp(`<title>${title}</title>`));
     }
+    const moved = await fetch(`${s.url}/?example=a%20b%0d%0ax`, { redirect: "manual" });
+    assert.equal(moved.status, 302);
+    assert.equal(moved.headers.get("location"), "/playground?example=a%20b%0D%0Ax");
+    assert.equal((await fetch(`${s.url}/built`)).status, 503, "a page that isn't built says so");
   });
 
   test("serves the bundle's files from dist/: xtmd.wasm and the workers, types, gzip, ETags, and nothing outside it", async () => {
-    const js = await fetch(`${s.url}/app.js`, { headers: { "accept-encoding": "gzip" } });
+    const js = await fetch(`${s.url}/playground.js`, { headers: { "accept-encoding": "gzip" } });
     assert.equal(js.status, 200);
     assert.match(js.headers.get("content-type"), /^text\/javascript/);
     assert.equal(js.headers.get("content-encoding"), "gzip");
     assert.equal(js.headers.get("cache-control"), "no-cache");
     const etag = js.headers.get("etag");
     assert.ok(etag);
-    assert.equal((await fetch(`${s.url}/app.js`, { headers: { "if-none-match": etag } })).status, 304, "an unchanged file is not sent again");
+    assert.equal((await fetch(`${s.url}/playground.js`, { headers: { "if-none-match": etag } })).status, 304, "an unchanged file is not sent again");
 
     for (const worker of ["editor.worker.js", "compiler.worker.js"]) {
       const w = await fetch(`${s.url}/${worker}`);
@@ -143,10 +147,9 @@ describe("the server", () => {
     assert.equal(font.headers.get("content-type"), "font/ttf");
     assert.match(font.headers.get("cache-control"), /immutable/, "a hashed name never changes");
 
-    for (const path of ["/built/assets/../../server.mjs", "/built/assets/%2e%2e/app.js", "/built/app.js", "/../server.mjs", "/%2e%2e/server.mjs", "/%2e%2e%2fserver.mjs", "/sub/app.js", "/.hidden", "/server.mjs"]) {
+    for (const path of ["/built/assets/../../server.mjs", "/built/assets/%2e%2e/playground.js", "/built/playground.js", "/../server.mjs", "/%2e%2e/server.mjs", "/%2e%2e%2fserver.mjs", "/sub/playground.js", "/.hidden", "/server.mjs"]) {
       assert.equal((await fetch(`${s.url}${path}`)).status, 404, `${path} is not served`);
     }
-    assert.equal((await fetch(`${s.url}/app.css`)).status, 503, "a missing bundle says so");
   });
 
   test("compiles nothing itself: /api/compile is gone", async () => {
@@ -226,7 +229,7 @@ describe("the examples, compiled by the xtmd.wasm the page runs", () => {
       const page = new Page(b.ir, {});
       assert.ok(page.markdown().length > 0, `${e.id} runs`);
     }
-    assert.match(new Page(build(examples[0].source).ir, {}).markdown(), /Count: \*\*0\*\*/);
+    assert.match(new Page(build(examples[0].source, examples[0].packs).ir, {}).markdown(), /# Choose a plan/);
   });
 
   test("a page with errors gives diagnostics with lines and columns, and no IR", async () => {
@@ -252,7 +255,7 @@ describe("the examples, compiled by the xtmd.wasm the page runs", () => {
 
 test("server.mjs as a program reads PORT, PLAYGROUND_DIST and the DEVBENCH_NOTIFY_* variables", async () => {
   const notify = await fakeNotify();
-  // a dist/ of its own: the real one may be half made by the browser test, and the program would build it again
+  // a dist/ of its own: the real one may not be built, and the program would build it
   const dist = await fakeDist();
   const child = spawn(process.execPath, [join(app, "server.mjs")], {
     env: { ...process.env, PORT: "0", HOST: "127.0.0.1", PLAYGROUND_DIST: dist, DEVBENCH_NOTIFY_URL: notify.url, DEVBENCH_NOTIFY_TOKEN: "env-token-456" },
@@ -269,7 +272,7 @@ test("server.mjs as a program reads PORT, PLAYGROUND_DIST and the DEVBENCH_NOTIF
     assert.match(stderr, /compiler-load/);
     assert.ok(!stderr.includes("env-token-456"), "the token is never logged");
     assert.ok(!stderr.includes("bundle missing"), "it serves the dist/ it is given, and builds nothing");
-    assert.equal((await fetch(`http://127.0.0.1:${port}/app.js`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/playground.js`)).status, 200);
   } finally {
     child.kill("SIGTERM");
     await new Promise((ok) => child.on("exit", ok));

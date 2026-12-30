@@ -1,6 +1,6 @@
-// Layout, as elements: flex and grid as CSS flexbox and grid, cell as a grid item, and sizing as
-// the flex item whose grow, shrink, basis and limits it says, as @extended-mark/dom draws them (the same
-// parts and classes, so the same stylesheet). Lengths are core's tokens, as custom properties.
+// Layout, as elements: a frame as CSS flexbox or grid, and a card as the surface around one. flex, grid, cell and
+// sizing are what 0.4.0's core laid out with: a page built then still draws. Lengths are core's tokens, as custom
+// properties.
 
 import type { Node as Drawn } from "@extended-mark/runtime";
 import { field, flag, inner, kase, list, nodes, num, str } from "../values.js";
@@ -8,6 +8,7 @@ import type { ViewContext, ViewWidget } from "../draw.js";
 import type { Act } from "../act.js";
 import { attr, cls, css, h, on, type VNode } from "../vnode.js";
 import { claim, isClaimed } from "./controls.js";
+import { CARD_PAD, EM, SCROLLED, gapOf, need } from "../least.js";
 
 const ALIGN: Record<string, string> = { START: "flex-start", CENTER: "center", END: "flex-end", STRETCH: "stretch", BASELINE: "baseline" };
 const JUSTIFY: Record<string, string> = { START: "flex-start", CENTER: "center", END: "flex-end", BETWEEN: "space-between", AROUND: "space-around" };
@@ -24,7 +25,7 @@ const EDGES: Record<string, [boolean, boolean, boolean, boolean]> = {
   Y: [true, false, true, false],
 };
 
-/** The look flex and grid share: padding, fill, stroke on its edges, radius and shadow. */
+/** The look a card, a flex and a grid share: padding, fill, stroke on its edges, radius and shadow. */
 function box(el: VNode, d: Drawn, ctx: ViewContext): void {
   const t = ctx.tokens;
   const p = (k: string) => d.inputs[k];
@@ -83,6 +84,117 @@ export const flex: ViewWidget = (d, ctx) => {
   css(el, "align-items", ALIGN[kase(p("align")) ?? "STRETCH"]);
   css(el, "justify-content", JUSTIFY[kase(p("justify")) ?? "START"]);
   box(el, d, ctx);
+  clickable(el, d, ctx);
+  return el;
+};
+
+const em = (px: number) => `calc(${+(px / EM).toFixed(3)} * var(--xtmd-font-body-size))`;
+
+/** The narrowest a frame's child is pressed to. A label that is short, or can't wrap, is as wide as it is: that needs
+ * no guess at the reader's font. */
+function held(d: Drawn): string {
+  if (d.widget === "core/label" && d.failed === undefined && !flag(d.inputs.clip)) {
+    const size = { SMALL: 0.875, LARGE: 1.25 }[kase(d.inputs.size) ?? ""] ?? 1;
+    if (!flag(d.inputs.wrap, true) || need(d) < 5 * size * EM) return "max-content";
+  }
+  return em(need(d));
+}
+
+/** What belongs together, with the room between worked out. The browser lays it out; each child is held to its
+ * smallest usable width, so that none is pressed below it while another has room to give. */
+export const frame: ViewWidget = (d, ctx) => {
+  const p = (k: string) => d.inputs[k];
+  const kids = nodes(p("children"));
+  const role = groupRole(kids);
+  const across = kase(p("direction")) === "ACROSS";
+  const narrow = kase(p("narrow")) ?? "WRAP";
+  const columns = num(p("columns"));
+  const shares = list(p("shares")).map((s) => num(s) ?? 1);
+  const align = ALIGN[kase(p("align")) ?? "START"];
+  const room = kase(p("room"));
+  const to = room === "TO" ? num(field(p("room"), "child")) : undefined;
+  const step = gapOf(d);
+  const each = ctx.tokens.length(p("each"));
+  // each in an element of its own, so that whatever draws the child, its width is the frame's to say
+  const items = kids.map((k) => ({ ...h("div", "frame.item", {}, ctx.children([k])), key: k.id }));
+  const el = h("div", "frame", {
+    role,
+    "aria-orientation": role ? (across ? "horizontal" : "vertical") : undefined,
+  }, items);
+  css(el, "gap", ctx.tokens.length({ token: `core/space.${step}` }));
+  css(el, "padding", ctx.tokens.length(p("pad")));
+  css(el, "max-width", ctx.tokens.length(p("width")));
+  const least = (k: number, most: boolean) => {
+    const w = held(kids[k]);
+    css(items[k], "min-width", most && w !== "max-content" ? `min(100%, ${w})` : w);
+  };
+  /** At least so many px, and what `each` says. */
+  const worth = (px: number, times = 1) => (each ? `max(${times === 1 ? each : `${times} * ${each}`}, ${em(px)})` : em(px));
+  if (columns || (across && shares.length && narrow !== "STACK")) {
+    css(el, "display", "grid");
+    css(el, "grid-template-columns", columns ? `repeat(${columns}, minmax(0, 1fr))` : shares.map((s) => `minmax(0, ${s}fr)`).join(" "));
+    css(el, "align-items", align);
+    return el;
+  }
+  if (!across) {
+    css(el, "flex-direction", "column");
+    css(el, "align-items", align === "flex-start" ? "stretch" : align);
+    // one in the middle or at the end is as wide as it likes to be, which can be less than is of use
+    items.forEach((i, k) => {
+      css(i, "max-width", "100%");
+      if (align !== "flex-start" && align !== "stretch") least(k, true);
+    });
+    return el;
+  }
+  css(el, "align-items", align);
+  // equally wide, as many on a line as there is room for
+  if (each && narrow === "WRAP") {
+    css(el, "display", "grid");
+    css(el, "grid-template-columns", `repeat(auto-fit, minmax(min(100%, ${worth(kids.reduce((w, k) => Math.max(w, need(k)), 0))}), 1fr))`);
+    return el;
+  }
+  css(el, "justify-content", room === "BETWEEN" ? "space-between" : undefined);
+  if (narrow === "SCROLL") {
+    css(el, "overflow-x", "auto");
+    attr(el, "tabindex", "0");
+    items.forEach((i, k) => {
+      css(i, "flex", "none");
+      css(i, "max-width", em(Math.max(SCROLLED * EM, need(kids[k]))));
+      least(k, false);
+    });
+    return el;
+  }
+  if (narrow !== "KEEP") css(el, "flex-wrap", "wrap");
+  // beside one another while each of them, at its share of the line, has what it needs; else all under one another
+  const parts = kids.map((_, k) => shares[k] ?? 1);
+  const whole = parts.reduce((a, b) => a + b, 0);
+  const wide = worth(kids.reduce((w, k, i) => Math.max(w, (need(k) * whole) / parts[i]), 0), whole / Math.min(...parts));
+  const all = narrow === "STACK" ? `calc((${wide} + ${kids.length - 1} * var(--xtmd-space-${step.toLowerCase()}) - 100%) * 999)` : undefined;
+  items.forEach((i, k) => {
+    // the one that gets the room left over starts from the least it is of use at, so that it wraps before the others go under it
+    const from = to === k + 1 && narrow !== "KEEP" && held(kids[k]) !== "max-content" ? em(need(kids[k])) : "auto";
+    css(i, "flex", all ? `${parts[k]} 1 ${all}` : `${to === k + 1 ? 1 : 0} 1 ${from}`);
+    css(i, "max-width", "100%");
+    least(k, narrow !== "KEEP");
+  });
+  return el;
+};
+
+/** A surface with an edge, around one group: its children go down, as a frame's do. */
+export const card: ViewWidget = (d, ctx) => {
+  const t = ctx.tokens;
+  const p = (k: string) => d.inputs[k];
+  const kids = nodes(p("children"));
+  const el = h("div", "card", {}, kids.map((k) => ({ ...h("div", "frame.item", {}, ctx.children([k])), key: k.id })));
+  css(el, "gap", t.length({ token: `core/space.${gapOf(d)}` }));
+  css(el, "padding", t.length(p("pad")) ?? `var(--xtmd-space-l, ${CARD_PAD}px)`);
+  css(el, "background", t.color(p("fill")));
+  const line = `1px solid ${t.color(p("tone")) ?? "var(--xtmd-color-line)"}`;
+  const sides = EDGES[kase(p("edge")) ?? "ALL"] ?? EDGES.ALL;
+  if (sides !== EDGES.ALL) ["top", "right", "bottom", "left"].forEach((side, k) => css(el, `border-${side}`, sides[k] ? line : "0"));
+  else css(el, "border", line);
+  // an edge on some of its sides is a rule beside the group, whose corners aren't round
+  css(el, "border-radius", sides === EDGES.ALL ? undefined : "0");
   clickable(el, d, ctx);
   return el;
 };

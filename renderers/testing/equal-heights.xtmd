@@ -1,0 +1,17 @@
+@frame(columns = 2, align = align.STRETCH) {
+    @card {
+        @label(value = "One");
+    }
+    @card {
+        @label(value = "Two, which goes on for so long that it takes more lines than the one beside it does, on any page");
+    }
+}
+
+@frame(columns = 2) {
+    @card {
+        @label(value = "Three");
+    }
+    @card {
+        @label(value = "Four, which goes on for so long that it takes more lines than the one beside it does, on any page");
+    }
+}

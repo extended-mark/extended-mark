@@ -8,7 +8,7 @@ uniffi::setup_scaffolding!();
 
 use std::sync::{Arc, Mutex};
 
-use xtmd::live::{Compiler, Source};
+use xtmd::live::{BuildOptions, Compiler, Source};
 
 /// A file a pack is made of: its path, as its `package` and imports name it, and its text.
 #[derive(Clone, Debug, uniffi::Record)]
@@ -62,10 +62,12 @@ impl NativeCompiler {
     }
 
     /// Builds one file: `path` ending in `.xtmd` for a document, else a pack's file; its text;
-    /// and the files of the packs it uses.
-    pub fn build(&self, path: String, text: String, packs: Vec<PackFile>) -> Built {
+    /// and the files of the packs it uses. `streaming` says the text is still arriving: its end may be
+    /// unfinished, and with only definitions so far there is neither an IR nor an error.
+    #[uniffi::method(default(streaming = false))]
+    pub fn build(&self, path: String, text: String, packs: Vec<PackFile>, streaming: bool) -> Built {
         let packs: Vec<Source> = packs.into_iter().map(|p| Source { path: p.path, text: p.text }).collect();
-        let b = self.inner.lock().unwrap_or_else(|e| e.into_inner()).0.build(&path, &text, &packs);
+        let b = self.inner.lock().unwrap_or_else(|e| e.into_inner()).0.build_with(&path, &text, &packs, BuildOptions { streaming, ..BuildOptions::default() });
         let diagnostics: Vec<Diagnostic> = b
             .diagnostics
             .iter()

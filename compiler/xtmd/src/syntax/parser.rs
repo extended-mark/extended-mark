@@ -217,7 +217,11 @@ impl<'a> Parser<'a> {
         match self.peek() {
             Ok(t) => {
                 let t = t.clone();
-                Diagnostic::error(codes::EXPECTED, t.span, format!("expected {}, found {}", what, describe(self.src, &t)))
+                let what = match crate::syntax::habits::instead(self.src, t.span.start as usize) {
+                    Some(h) => format!("expected {}, found {}: {}", what, describe(self.src, &t), h),
+                    None => format!("expected {}, found {}", what, describe(self.src, &t)),
+                };
+                Diagnostic::error(codes::EXPECTED, t.span, what)
             }
             Err(d) => d,
         }
@@ -249,7 +253,11 @@ impl<'a> Parser<'a> {
         Diagnostic::error(
             codes::MISSING_SEMICOLON,
             Span::at(self.prev_end),
-            format!("every statement ends with `;`: expected `;` here, found {}", found),
+            if self.src[..self.prev_end as usize].rsplit('\n').next().is_some_and(|l| l.trim_start().starts_with("while")) {
+                "there is no while loop: a loop walks a list or a range, `for (i in 0..10) {`".to_string()
+            } else {
+                format!("every statement ends with `;`: expected `;` here, found {}", found)
+            },
         )
     }
 
@@ -273,7 +281,11 @@ impl<'a> Parser<'a> {
             Tok::Kw(k) => Err(Diagnostic::error(
                 codes::KEYWORD_AS_NAME,
                 t.span,
-                format!("`{}` is a keyword, so it can't be {}, after a dot included", k.word(), what),
+                match (k, crate::syntax::habits::instead_of_keyword(k.word())) {
+                    (Kw::Else, _) => "`else` goes on with the block it ends: `} else {`".to_string(),
+                    (_, Some(other)) => format!("`{}` is a keyword, so it can't be {}, after a dot included: take another word everywhere, such as `{}`", k.word(), what, other),
+                    _ => format!("`{}` is a keyword, so it can't be {}, after a dot included: take another word everywhere", k.word(), what),
+                },
             )),
             _ => Err(self.unexpected(what)),
         }
@@ -725,6 +737,8 @@ impl<'a> Parser<'a> {
                 DeclKind::Interface(self.interface_decl(true)?)
             }
             Tok::Kw(Kw::Widget) => DeclKind::Widget(self.widget_decl(false)?),
+            // `frame` is a word here alone: anywhere else it is a name as any other
+            Tok::Name if self.at_word("frame")? && self.kind_at(1)? == Tok::Name => DeclKind::Widget(self.widget_decl(false)?),
             Tok::Kw(Kw::Fn) => DeclKind::Fn(self.fn_decl(false)?),
             Tok::Kw(Kw::Extern) => self.extern_decl()?,
             Tok::Kw(Kw::Pack) => DeclKind::Pack(self.pack_decl()?),
@@ -940,9 +954,38 @@ impl<'a> Parser<'a> {
         Ok(Field { mutable, param, name, ty, default, span: start.to(Span::at(self.prev_end)) })
     }
 
+    /// Whether the next token is this name, which is a word of the language where it stands.
+    fn at_word(&mut self, word: &str) -> R<bool> {
+        let t = self.peek()?.clone();
+        Ok(t.kind == Tok::Name && self.text_of(t.span) == word)
+    }
+
+    /// `least 5 for value + 2;` in an extern
+    fn least(&mut self) -> R<Least> {
+        self.bump()?;
+        let width = self.width_number()?;
+        let of = if self.eat_kw(Kw::For)? { Some(self.ident("the input whose text it shows")?) } else { None };
+        let beside = if self.eat(P::Plus)? { Some(self.width_number()?) } else { None };
+        self.semi()?;
+        Ok(Least { width, of, beside })
+    }
+
+    fn width_number(&mut self) -> R<String> {
+        if self.kind()? != Tok::Number {
+            return Err(self.unexpected("a width, as a number of the text's size, such as 8 or 1.25"));
+        }
+        let t = self.bump()?;
+        Ok(self.text_of(t.span).to_string())
+    }
+
     fn widget_decl(&mut self, external: bool) -> R<WidgetDecl> {
-        self.expect_kw(Kw::Widget)?;
-        let name = self.ident("a widget's name")?;
+        let frame = !external && self.at_word("frame")?;
+        if frame {
+            self.bump()?;
+        } else {
+            self.expect_kw(Kw::Widget)?;
+        }
+        let name = self.ident(if frame { "a frame's name" } else { "a widget's name" })?;
         let generics = self.generics()?;
         let open = self.expect(P::LParen)?;
         let inputs = self.group(open, P::RParen, |p| p.field(false))?;
@@ -951,7 +994,7 @@ impl<'a> Parser<'a> {
             if !self.surface {
                 self.diags.push(no_markdown(&name));
             }
-            return Ok(WidgetDecl { name, generics, inputs, implements, body: None });
+            return Ok(WidgetDecl { frame, name, generics, inputs, implements, body: None });
         }
         let open = self.expect(P::LBrace)?;
         let mut rank = 0;
@@ -974,7 +1017,7 @@ impl<'a> Parser<'a> {
                 codes::WIDGET_ORDER,
                 at,
                 if external {
-                    "an extern widget's body is, in order: slots, events, tokens and uses, require and warn blocks, and markdown"
+                    "an extern widget's body is, in order: slots, events, tokens, uses and least, require and warn blocks, and markdown"
                 } else {
                     "a widget's body is, in order: param inputs, slots, events, require and warn blocks, its own mut and let variables, its fns, view, and markdown"
                 },
@@ -993,7 +1036,7 @@ impl<'a> Parser<'a> {
         if external && !has_markdown && !self.surface {
             self.diags.push(no_markdown(&name));
         }
-        Ok(WidgetDecl { name, generics, inputs, implements, body: Some(body) })
+        Ok(WidgetDecl { frame, name, generics, inputs, implements, body: Some(body) })
     }
 
     fn widget_member(&mut self, external: bool) -> R<(u8, WidgetMember)> {
@@ -1003,7 +1046,7 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(
                     codes::EXPECTED,
                     t.span,
-                    format!("an extern widget's body holds slots, events, `tokens`, `uses`, `require`, `warn` and its markdown, not {}", what),
+                    format!("an extern widget's body holds slots, events, `tokens`, `uses`, `least`, `require`, `warn` and its markdown, not {}", what),
                 ));
             }
             let _ = p;
@@ -1038,6 +1081,7 @@ impl<'a> Parser<'a> {
                 self.semi()?;
                 (3, WidgetMember::Uses(refs))
             }
+            Tok::Name if external && self.at_word("least")? => (3, WidgetMember::Least(self.least()?)),
             Tok::Kw(Kw::Require | Kw::Warn) => (4, WidgetMember::Require(self.require()?)),
             Tok::Kw(Kw::Mut) => {
                 allowed(self, "mut")?;
@@ -1067,8 +1111,12 @@ impl<'a> Parser<'a> {
                 ))
             }
             _ => {
+                if !external && matches!(self.kind(), Ok(Tok::P(P::At)) | Ok(Tok::Kw(Kw::For)) | Ok(Tok::Kw(Kw::If))) {
+                    let at = self.here()?;
+                    return Err(Diagnostic::error(codes::EXPECTED, at, "what a widget draws stands in its `view { … }`"));
+                }
                 return Err(self.unexpected(if external {
-                    "an extern widget's body: slot, event, tokens, uses, require, warn or markdown"
+                    "an extern widget's body: slot, event, tokens, uses, least, require, warn or markdown"
                 } else {
                     "a widget's body: param, slot, event, require, warn, mut, let, fn, view or markdown"
                 }))
@@ -1308,7 +1356,7 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(
                     codes::OLD_PACK_LINE,
                     t.span,
-                    "a pack block holds `uses`, `provides` and `implements` lines: `uses core@2, charts@2;`",
+                    "a pack block holds `uses`, `provides` and `implements` lines: `uses core@3, charts@2;`",
                 ));
             };
             p.semi()?;

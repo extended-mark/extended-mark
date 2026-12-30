@@ -1,0 +1,36 @@
+$state {
+    // in thousands of euros
+    price: int 100..600 = 320;
+    own: int 0..600 = 80;
+    years: int 5..35 = 25;
+
+    require "what you bring is less than the price" {
+        return own < price;
+    }
+}
+
+fn loan(): number {
+    return ($state.price - $state.own) * 1000;
+}
+
+//@about Paid off in equal parts, with 3.6 percent a year on what is left at the start.
+fn monthly(): number {
+    return loan() / ($state.years * 12) + loan() * 0.036 / 12;
+}
+@@@
+# What would the flat cost you?
+
+@tiles {
+    @tile(label = "The first month", value = "\{monthly().fmt(0)} €");
+    @tile(label = "You borrow", value = "\{loan()} €");
+}
+
+@card {
+    @slider(value = $state.price, label = "Price of the flat, in thousands");
+    @slider(value = $state.own, label = "What you bring, in thousands");
+    @slider(value = $state.years, label = "Years to pay it back");
+}
+
+@bar(label = "Yours from the first day", value = $state.own, max = $state.price, shown = "\{($state.own / $state.price * 100).round()} %");
+
+At 3.6 percent a year. Try to bring more than the flat costs: a rule on `$state` refuses it.

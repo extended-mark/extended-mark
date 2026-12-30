@@ -1,0 +1,123 @@
+$state {
+    tab: text = "one";
+    size: text = "M";
+    name: text = "Ada";
+    short: text[0..5] = "abc";
+    note: text = "";
+    level: number 0..10 step 2 = 4;
+    wide: bool = false;
+    asked: bool = false;
+    open: bool = false;
+    more: bool = false;
+    hint: bool = false;
+    sent: int = 0;
+}
+
+widget controls() {
+    view {
+        @frame {
+            @frame(direction = direction.ACROSS) {
+                for (t in ["one", "two", "three"]) {
+                    @press(label = t, kind = press_kind.TAB, selected = $state.tab == t, click = fn() { $state.tab = t; });
+                }
+            }
+            @frame(columns = 3) {
+                for (s in ["S", "M", "L"]) {
+                    @press(label = s, kind = press_kind.OPTION, selected = $state.size == s, click = fn() { $state.size = s; });
+                }
+            }
+            @frame(direction = direction.ACROSS) {
+                for (s in ["S", "M", "L"]) {
+                    @press(label = "Size \{s}", kind = press_kind.RADIO, selected = $state.size == s, click = fn() { $state.size = s; });
+                }
+            }
+            @press(label = "Wide", kind = press_kind.SWITCH, selected = $state.wide, click = fn() { $state.wide = !$state.wide; });
+            @press(label = "Ask me first", kind = press_kind.CHECK, selected = $state.asked, click = fn() { $state.asked = !$state.asked; });
+            @frame(direction = direction.ACROSS) {
+                @press(label = "Bold", kind = press_kind.TOGGLE, selected = $state.wide, click = fn() { $state.wide = !$state.wide; });
+                @press(label = "Send", tone = color.ACCENT, click = fn() { $state.sent = $state.sent + 1; });
+                @press(label = "Remove", tone = color.BAD, click = fn() { $state.sent = 0; });
+                @press(label = "Later", kind = press_kind.PLAIN, click = fn() { $state.sent = 0; });
+                @press(label = "Not now", disabled = true, click = fn() { $state.sent = 99; });
+                @press(label = "Add one", click = fn() { $state.sent = $state.sent + 1; }) {
+                    @icon(name = glyph.PLUS);
+                }
+            }
+            @field(value = $state.name, label = "Name", placeholder = "Who", submit = fn() { $state.sent = $state.sent + 10; });
+            @field(value = $state.short, label = "Code");
+            @field(value = $state.note, label = "Note", lines = 3);
+            @slider(value = $state.level, label = "Level");
+            @meter(value = $state.level, max = 10, label = "Filled");
+            @frame(direction = direction.ACROSS, align = align.CENTER) {
+                @icon(name = glyph.CHECK, tone = color.OK, label = "Good");
+                @label(value = "sent \{$state.sent}, size \{$state.size}, tab \{$state.tab}, level \{$state.level}, name \{$state.name}, code \{$state.short}");
+            }
+            @frame(direction = direction.ACROSS) {
+                @overlay(label = "More", mode = overlay_mode.MENU, open = $state.more) {
+                    anchor {
+                        @press(label = "Menu");
+                    }
+                    body {
+                        @frame {
+                            @press(label = "First", kind = press_kind.PLAIN, click = fn() { $state.more = false; });
+                            @press(label = "Second", kind = press_kind.PLAIN, click = fn() { $state.more = false; });
+                        }
+                    }
+                }
+                @overlay(label = "Sure?", mode = overlay_mode.DIALOG, open = $state.open) {
+                    anchor {
+                        @press(label = "Dialog");
+                    }
+                    body {
+                        @label(value = "Do you want to?");
+                    }
+                }
+                @overlay(label = "Hint", mode = overlay_mode.TOOLTIP, open = $state.hint) {
+                    anchor {
+                        @press(label = "Hover");
+                    }
+                    body {
+                        @label(value = "A word of help");
+                    }
+                }
+            }
+        }
+    }
+
+    markdown {
+        Sent \{$state.sent}.
+    }
+}
+@@@
+# Everything
+
+A paragraph with **bold**, *italic*, `code` and [a link](https://github.com), and an [unsafe one](javascript:alert).
+
+## Lists
+
+- One
+- Two, with
+    1. a first
+    2. a second
+
+- [x] Written
+- [ ] Shipped
+
+> A quote, of two words.
+
+| It is | How many | Then |
+|---|---:|:---:|
+| **Sour** | 1 | Grind `finer` |
+| Bitter | 22 | Pour faster |
+
+```js
+const a = 1;
+```
+
+---
+
+@controls;
+
+@meter(value = 4, max = 10, label = "Done");
+
+Water is $a / b$ here.

@@ -1,0 +1,13 @@
+let frame: text = "oak";
+
+frame picture(least: text) {
+    view {
+        @frame {
+            @label(value = least);
+        }
+    }
+}
+@@@
+In \{frame}.
+
+@picture(least = "A hill");
