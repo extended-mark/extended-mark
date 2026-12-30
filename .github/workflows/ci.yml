@@ -1,5 +1,5 @@
 # The checks on every pull request, and on staging and main after a merge: Rust's tests, every npm package's
-# tests and the playground's, and Android's Kotlin; and on a pull request into main, and on staging after
+# tests, and Android's Kotlin; and on a pull request into main, and on staging after
 # a merge, the release's dry run. Main's ruleset (.github/rulesets/main.json) requires the job named
 # "Types, tests and conformance" (its name is the ruleset's), which passes only when the ones before it do;
 # the TypeScript builds are the type checks. The release runs these same checks (release.yml calls this
@@ -7,7 +7,7 @@
 #
 # Nothing is tested twice. The tests are in parts, and tools/ci/parts.mjs names the files each depends on: a part that
 # passed with the same files leaves a small artifact named after them (passed-<part>-<hash>), and isn't run again while
-# they stay the same, so a change to the site doesn't wait for Rust. The list can't be wrong unseen: a part's job deletes
+# they stay the same, so a change to a widget doesn't wait for Rust. The list can't be wrong unseen: a part's job deletes
 # every other file before it starts. A pull request into main, and main, go by the whole tree only: a run that tested
 # every part leaves tested-<tree> (and dryrun-<tree> for the release dry run's packaging), and a later run on exactly
 # those files skips the work. Only a run of this repository counts, not a fork's. The release dry run's registry check
@@ -55,11 +55,9 @@ jobs:
       compiler-files: ${{ steps.find.outputs.compiler-files }}
       rust-files: ${{ steps.find.outputs.rust-files }}
       npm-files: ${{ steps.find.outputs.npm-files }}
-      site-files: ${{ steps.find.outputs.site-files }}
       android-files: ${{ steps.find.outputs.android-files }}
       rust: ${{ steps.find.outputs.rust }}
       npm: ${{ steps.find.outputs.npm }}
-      site: ${{ steps.find.outputs.site }}
       android: ${{ steps.find.outputs.android }}
     steps:
       - uses: actions/checkout@v7
@@ -226,7 +224,7 @@ jobs:
           - part: engines
             tests: --only engines
           - part: frameworks and live
-            tests: --except compiler/npm,runtime,widgets,renderers/dom,engines,apps/playground
+            tests: --except compiler/npm,runtime,widgets,renderers/dom,engines
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
@@ -236,27 +234,6 @@ jobs:
         run: node tools/release/build-ts.mjs ${{ matrix.tests }} --needed
       - name: Tested
         run: node tools/release/build-ts.mjs --test-only ${{ matrix.tests }}
-
-  site:
-    name: The site
-    needs: [gate, xtmd, wasm]
-    if: needs.gate.outputs.site == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      tests: --only apps/playground
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/packages
-        with:
-          part: site
-      - name: Built, in order
-        run: node tools/release/build-ts.mjs $tests --needed
-      - name: Tested
-        env:
-          # the site as the step before built it: each file of its browser tests would build it again
-          XTMD_SITE_DIST: ${{ github.workspace }}/apps/playground/dist
-        run: node tools/release/build-ts.mjs --test-only $tests
 
   repository:
     # what may read any file: it runs each time
@@ -269,7 +246,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
       - name: The packages these use
-        run: node tools/release/build-ts.mjs --only renderers/dom,apps/playground --needed
+        run: node tools/release/build-ts.mjs --only renderers/dom,live/web --needed
       - name: The notes for agents, the docs and the tools
         run: |
           node --test tools/ci/test/*.test.mjs tools/release/test/build-ts.test.mjs tools/release/test/check-numbers.test.mjs tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
@@ -523,7 +500,7 @@ jobs:
     # the check main's ruleset requires, by this name
     name: Types, tests and conformance
     if: always()
-    needs: [gate, xtmd, wasm, rust, npm, site, repository, android-libraries, android, release]
+    needs: [gate, xtmd, wasm, rust, npm, repository, android-libraries, android, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -545,7 +522,6 @@ jobs:
           }
           part "Rust's tests" "${{ needs.gate.outputs.rust }}" "${{ needs.rust.result }}"
           part "npm packages" "${{ needs.gate.outputs.npm }}" "${{ needs.npm.result }}"
-          part "the site" "${{ needs.gate.outputs.site }}" "${{ needs.site.result }}"
           part "Android's Kotlin" "${{ needs.gate.outputs.android }}" "${{ needs.android.result }}"
           part "the repository" "$([ "$TESTED" = true ] && echo false || echo true)" "${{ needs.repository.result }}"
           # the dry run is skipped on pull requests into staging, and runs before main
@@ -569,12 +545,6 @@ jobs:
           path: ${{ runner.temp }}/passed
           retention-days: 30
       - uses: actions/upload-artifact@v7
-        if: always() && needs.site.result == 'success'
-        with:
-          name: passed-site-${{ needs.gate.outputs.site-files }}
-          path: ${{ runner.temp }}/passed
-          retention-days: 30
-      - uses: actions/upload-artifact@v7
         if: always() && needs.android.result == 'success'
         with:
           name: passed-android-${{ needs.gate.outputs.android-files }}
@@ -582,7 +552,7 @@ jobs:
           retention-days: 30
       # and a run that tested every part has tested the tree: main, and the release, needn't test it again
       - uses: actions/upload-artifact@v7
-        if: success() && needs.rust.result == 'success' && needs.npm.result == 'success' && needs.site.result == 'success' && needs.android.result == 'success'
+        if: success() && needs.rust.result == 'success' && needs.npm.result == 'success' && needs.android.result == 'success'
         with:
           name: tested-${{ needs.gate.outputs.tree }}
           path: ${{ runner.temp }}/passed

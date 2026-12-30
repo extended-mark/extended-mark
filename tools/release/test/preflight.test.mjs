@@ -35,15 +35,6 @@ test("a version npm has already is passed over, with a note", () => {
   assert.deepEqual(f.notes, ["extended-mark@0.3.1 is on npm already: passed over"]);
 });
 
-test("our site's own packages are built and never published: the playground, and its Material UI adapter", () => {
-  const names = (published) => packages({ published }).map((p) => p.pkg.name);
-  assert.ok(names(false).includes("@extended-mark/mui"));
-  assert.ok(!names(true).includes("@extended-mark/mui"));
-  assert.ok(!names(true).some((n) => n.includes("playground")));
-  // what is published needs nothing that isn't
-  for (const { pkg } of packages()) assert.ok(!Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }).includes("@extended-mark/mui"), pkg.name);
-});
-
 test("a package only ever published by hand stops a release by trusted publishing, until its publisher is confirmed", () => {
   // as npm answered for 0.4.1, whose widgets it then refused
   const hand = { "0.4.0": { _npmUser: { name: "somebody" } } };

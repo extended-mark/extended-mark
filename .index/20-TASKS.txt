@@ -8,7 +8,7 @@ add or change a rule of the language
 add syntax
   docs/specs/09-grammar.md -> compiler/xtmd/src/syntax (lexer.rs, ast.rs, parser.rs or
   prose.rs, printer.rs) -> compiler/xtmd/src/check (and its rir.rs) -> ide/vscode/syntaxes,
-  apps/playground/src/language.ts -> checks/cases/read
+  the site's editor (extended-mark.github.io) -> checks/cases/read
 
 change the IR
   schemas/ir.schema.json -> xtmd-schemagen -> compiler/xtmd/src/check,

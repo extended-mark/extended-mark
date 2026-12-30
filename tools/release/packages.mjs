@@ -9,7 +9,7 @@ export const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** Every package of Extended Mark's under compiler/npm, the modules' folders and hosts (`extended-mark`, the compiler and
  * its `xtmd` command, and the @extended-mark ones), not a test's or a showcase's;
- * `published` leaves out the private ones (the playground). */
+ * `published` leaves out the private ones (an example's host). */
 export function packages({ published = true } = {}) {
   const out = [];
   const walk = (dir) => {

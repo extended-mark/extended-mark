@@ -28,7 +28,7 @@ THE TREE
   engines/                turn a page into files: web (npm); a framework's is in its renderer
   live/                   compile where the page is read: web and the frameworks (npm), egui, compose
   ide/                    vscode (an extension); README.md, the language server for any editor
-  apps/                   playground, example-host
+  apps/                   example-host (the site is in extended-mark.github.io)
   examples/               small hosts and packs that use what is published
   checks/                 compiler cases, the rule table, CommonMark, shared pages
   docs/                   specs (the language), guides (host, runtime, engine)
