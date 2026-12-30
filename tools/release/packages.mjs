@@ -35,6 +35,12 @@ export function packages({ published = true } = {}) {
   return ordered(out);
 }
 
+/** The first of `missing` (names that aren't on the registry in this version) that `pkg` needs to be installed, or
+ * undefined: a package published without it would break every new install. */
+export function needsMissing(pkg, missing) {
+  return Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }).find((d) => missing.has(d));
+}
+
 /** Each package after its neighbours in dependencies, optionalDependencies and
  * peerDependencies; devDependencies are only for its own tests. */
 function ordered(all) {

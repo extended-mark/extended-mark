@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packages } from "../packages.mjs";
+import { needsMissing, packages } from "../packages.mjs";
 import { migrationFindings, migrationTree, npmFindings, releaseBefore, tokenFindings } from "../preflight.mjs";
 
 const names = ["@extended-mark/runtime", "extended-mark", "@extended-mark/react"];
@@ -42,6 +42,25 @@ test("our site's own packages are built and never published: the playground, and
   assert.ok(!names(true).some((n) => n.includes("playground")));
   // what is published needs nothing that isn't
   for (const { pkg } of packages()) assert.ok(!Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }).includes("@extended-mark/mui"), pkg.name);
+});
+
+test("a package only ever published by hand stops a release by trusted publishing, until its publisher is confirmed", () => {
+  // as npm answered for 0.4.1, whose widgets it then refused
+  const hand = { "0.4.0": { _npmUser: { name: "somebody" } } };
+  const seen = { "@extended-mark/widgets": { status: 200, versions: hand }, "@extended-mark/react": { status: 200, versions: { ...hand, "0.3.2": { _npmUser: { trustedPublisher: { id: "github" } } } } } };
+  const names = Object.keys(seen);
+  const { errors } = npmFindings(names, seen, { version: "0.4.1", trusted: true });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^@extended-mark\/widgets was never published by trusted publishing/);
+  assert.deepEqual(npmFindings(names, seen, { version: "0.4.1", trusted: true, confirmed: ["@extended-mark/widgets"] }).errors, []);
+  assert.deepEqual(npmFindings(names, seen, { version: "0.4.1", trusted: false }).errors, []);
+});
+
+test("what needs a package that failed isn't published before it", () => {
+  const missing = new Set(["@extended-mark/widgets"]);
+  const all = Object.fromEntries(packages().map((p) => [p.pkg.name, p.pkg]));
+  assert.equal(needsMissing(all["@extended-mark/react"], missing), "@extended-mark/widgets");
+  assert.equal(needsMissing(all["@extended-mark/runtime"], missing), undefined);
 });
 
 test("a token limited to the @extended-mark scope may not write extended-mark", () => {

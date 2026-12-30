@@ -76,7 +76,8 @@ when it wouldn't. `preflight.mjs` checks what only the registries know:
 - npm: every unscoped name is on npm already. npm refuses a name too like another's (it refused
   `xtmd` for `xtend`, `xml` and others) and says so only when the name is first published, so a new
   unscoped package is published by hand once. `NPM_TOKEN` signs in, may write every package and
-  doesn't run out within two days; under trusted publishing no package is new.
+  doesn't run out within two days; under trusted publishing no package is new, and one only ever published by hand is a problem until its
+  Trusted Publisher is set and `NPM_TRUSTED_CONFIRMED` (a variable) names it.
 - crates.io: under trusted publishing the crate isn't new; its version must be the release's.
 - Open VSX: the namespace exists, and `OVSX_PAT` may publish to it.
 - each registry: whether it publishes, stages, passes over a version it has, or is skipped for want

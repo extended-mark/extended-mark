@@ -461,6 +461,7 @@ jobs:
       - name: Every registry can take VERSION
         env:
           NPM_TRUSTED: ${{ vars.NPM_TRUSTED_PUBLISHING }}
+          NPM_TRUSTED_CONFIRMED: ${{ vars.NPM_TRUSTED_CONFIRMED }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           CRATES_TRUSTED: ${{ vars.CRATES_TRUSTED_PUBLISHING }}
           VSCE_TRUSTED: ${{ vars.VSCE_TRUSTED_PUBLISHING }}
