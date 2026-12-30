@@ -60,7 +60,7 @@ test("the site as files in a folder: every page works, and nothing leads out of 
     await open("/playground?example=plans");
     await t.waitForFunction(() => document.querySelector("[data-testid=status]")?.dataset.state === "ok");
     assert.equal(await t.getByTestId("example-picker").inputValue(), "plans");
-    for (const page of ["/live", "/built", "/embedded", "/demos", "/docs", "/docs/start"]) {
+    for (const page of ["/live", "/built", "/embedded", "/demos", "/download", "/docs", "/docs/start"]) {
       await open(page);
       await t.locator("[data-xtmd-root]").first().waitFor();
     }

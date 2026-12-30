@@ -81,6 +81,35 @@ the one compiler, built in, and does with the IR exactly what its static twin do
 `@extended-mark/wasm`, and in a program the Rust crate `xtmd` (its module `live`). A live document keeps the last page that
 compiled while a draft has errors.
 
+## A text that is still arriving
+
+An agent writes a page a few words at a time. A live document given `streaming` follows it to its last word:
+
+```tsx
+<XtmdLiveDoc source={soFar} streaming={!done} wasm={wasm} />
+```
+
+Only the **end** of the text may be unfinished, and nothing else:
+
+| What has come | What is drawn |
+| --- | --- |
+| Definitions, before their `@@@` | Nothing yet, and no error |
+| Prose, up to any letter | Its words so far, with the marks around them closed |
+| A call that isn't whole | The page without it |
+| A block that isn't closed | What is in it so far. While it lacks a part it must have, the page without it |
+| A block of code | Its whole lines. A table is one from its second line on |
+| A mistake in what is finished | An error, as in any page. In a block that is still open, once that closes |
+
+What the reader filled in stays as the page grows. Set `streaming` to false with the last of the text: it is then compiled
+as a whole page is, so one that was cut off doesn't pass for a good one.
+
+| Where | How |
+| --- | --- |
+| `XtmdLiveDoc`, on every platform | its `streaming` input; in egui, `set_streaming` |
+| `@extended-mark/wasm` | `compiler.build(path, text, packs, { streaming: true })` |
+| The crate `xtmd` | `BuildOptions { streaming: true, .. }` |
+| The command | `xtmd compile page.xtmd --streaming` |
+
 ## Checking it
 
 How well a runtime keeps to the spec is its implementer's to check; xtmd doesn't test them. What helps:

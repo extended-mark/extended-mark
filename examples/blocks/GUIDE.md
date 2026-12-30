@@ -1,63 +1,72 @@
 # Writing a page in Extended Mark
 
-This is all you need for most pages. Write the page, run `xtmd check page.xtmd`, and follow what it says.
+This is all you need for most pages. Write the page, run `xtmd check page.xtmd`, and correct what it says until it is `clean`.
+What stands after that, such as `needs core.draw`, asks nothing of you. `xtmd show card` prints one block with all its inputs and an
+example, and `xtmd show` lists them.
 
-## A page
-
-Definitions stand above a line that holds only `@@@`. The page stands below it: Markdown, and `@calls` on lines of their own.
+## The file
 
 ```xtmd
-let cities: list<text> = ["Turin", "Ghent"];
+$state {
+    loaves: number = 0;
+}
+
+fn left(): number {
+    return 6 - $state.loaves;
+}
 @@@
-# Trips
+# Bakery
 
-Two trips are planned, **both by train**.
+\{left()} loaves are left.
 
-@tiles {
-    @tile(label = "Trips", value = "\{cities.len()}");
-    @tile(label = "Spent", value = "310 €", change = "+40 €", tone = color.BAD);
+@actions {
+    @press(label = "Sell a loaf", tone = color.ACCENT, click = fn() { $state.loaves = $state.loaves + 1; });
 }
 ```
 
-- A call ends with `;`, or with ` {` when it holds something, closed by a `}` on its own line. Inputs are named.
-- `\{…}` puts a value into prose or a `"text"`. Text has no `+`.
-- Calls can't stand inside a Markdown list, quote or table. Markdown can stand inside a block.
-- Colours, sizes and symbols are names: `color.OK WARN BAD INFO ACCENT MUTED`, `text_size.SMALL LARGE`, `weight.MEDIUM BOLD`,
-  `glyph.CHECK CROSS ALERT INFO STAR CART MAIL CLOCK USER SEARCH TRASH PLUS`.
+- **First the definitions, then a line with only `@@@`, then the page.** The `@@@` line is there even when nothing is defined. A `# Title` above it is an error.
+- The page starts with its `# Title`, always.
+- The page is Markdown, with `@calls` on lines of their own. A call ends in `;`, or opens with ` {` and is closed by one `}` on its own line. Count them: a `}` too many is an error.
+- Inputs are named: `@tile(label = "Trips", value = "2");`.
+- `\{…}` puts a value into prose or into a `"text"`, and stands nowhere else: an input takes the value itself, `label = p.name`. Text can't be joined with `+`.
+- Calls can't stand inside a Markdown list, table or quote.
+- Colours, sizes and symbols are names: `color.OK WARN BAD INFO ACCENT MUTED`, `text_size.SMALL LARGE`, `weight.MEDIUM BOLD`, `glyph.CHECK CROSS ALERT INFO STAR CART MAIL CLOCK USER SEARCH TRASH PLUS`.
 
 ## Blocks
 
-Say what a thing is, and the block works out the spacing and how it folds on a phone. **Don't set `gap`, `pad` or widths.**
+Say what a thing is. The block works out the spacing, the alignment and how it folds on a phone. **Never set `gap`, `pad` or a width.**
 
-| Block | For | Its parts |
-|---|---|---|
-| `section(title, note)` | A titled part | children |
-| `section_with_buttons(title, note)` | The same with buttons beside the title | `buttons`, `body` |
-| `split(side_first)` | A main part with a side part beside it. On a phone the main part is on top, or the side part with `side_first = true` | `main`, `side` |
-| `card(tone)` | One group with an edge around it | children |
-| `cards` | Cards to compare, side by side and equally wide | `card`s |
-| `tiles` | Key numbers | `tile(label, value, change, note, tone)` |
-| `items(plain)` | Rows of the same kind, with an edge around them; `plain = true` inside a card | `entry`s, or anything else |
-| `entry(title, note)` | One row: what it is, and a small line under it | what stands at its end: a badge, an amount, a button |
-| `bar(label, value, max, shown, tone)` | How much of something: its name, a bar, and the amount in words (`shown`) | what stands at the end of its line, if anything |
-| `fold(title)` | A line that opens and closes what is under it, such as a question and its answer | children |
-| `badge(value, icon, tone)` | A state in a word, with its symbol and colour: Paid, Late | |
-| `form` | Fields, and the buttons that send them | `fields`, `buttons` |
-| `actions` | Buttons that belong together, and tabs | children |
-| `choices` | Buttons to choose from, equally wide: answers, sizes | `press`es |
-| `empty(title, note, icon)` | What stands where there is nothing | `buttons` |
-| `frame(direction, align, room, narrow, columns)` | Anything else: `direction.ACROSS` or `DOWN`, or a grid. `columns = 4` puts four on every line, lined up, as for seats or days: all of them go in one frame | children |
+| To show | Write |
+|---|---|
+| A titled part | `@section(title, note) { … }` |
+| The same, with small buttons beside the title | `@section_with_buttons(title, note)`, slots `buttons` and `body` |
+| A main part with a side part | `@split(side_first)`, slots `main` and `side` |
+| One group with an edge | `@card(tone) { … }` |
+| Things to compare side by side | `@cards { … }` with a `@card` for each |
+| Key numbers | `@tiles { … }` with `@tile(label, value, change, note, tone);` |
+| Rows of the same kind | `@items(plain) { … }` with `@entry(title, note) { what stands at its end }`; `plain = true` inside a card |
+| How much of something | `@bar(label, value, max, shown, tone) { a button at its end }`; `shown` is the amount in words |
+| A state in a word | `@badge(value, icon, tone);` |
+| A question that opens to its answer | `@fold(title) { … }` |
+| Fields and what sends them | `@form`, slots `fields` and `buttons` |
+| Buttons that belong together, tabs | `@actions { … }` |
+| Answers or sizes to choose from | `@choices { … }` with a `@press` for each |
+| Nothing there yet | `@empty(title, note, icon) { buttons }` |
+| Anything else in a line or a grid | `@frame(direction = direction.ACROSS, align = align.CENTER) { … }`; `@frame(columns = 4)` puts four on every line, as for seats or days |
 
-A block with one part takes it straight in its braces, and a block with nothing in it ends with `;`. One with several parts
-takes `@slot name { … }` for each: only `split`, `form` and `section_with_buttons` do.
+Inside them: Markdown, `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@press(label, click, kind, selected, tone, disabled)`, `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`, `@code(src, lang)`.
+
+Only a block with slots takes `@slot name { … }`. All others take what they hold straight in their braces, and a block that holds nothing ends in `;`.
 
 ```xtmd
 @@@
 # Garden
 
+Two jobs this week.
+
 @split {
     @slot main {
-        @section(title = "This week", note = "Two jobs") {
+        @section(title = "Jobs") {
             @items {
                 @entry(title = "Water the beans", note = "Every evening") {
                     @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
@@ -74,23 +83,9 @@ takes `@slot name { … }` for each: only `split`, `form` and `section_with_butt
 }
 ```
 
-What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@press(label, click, tone, disabled)`,
- `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`, `@code(src, lang)`, and Markdown.
-
-- A symbol alone is a riddle: say a state with `@badge`, which has its word. An icon's own `label` is never drawn.
-- Give `tone = color.ACCENT` to the one button a page is about. Answers to choose from, and buttons that come back in every
-  row, such as "Remove Tea", have no `tone`.
-- Buttons go under what they are about, in `@actions`, and inside its `card` when it has one. A card's only button stands in
-  it without `@actions`, as wide as the card. `section_with_buttons` is for small extras such as "Refresh".
-- What belongs to one thing stands in its row: a vote button in its `bar`, a remove button in its `entry`.
-- Show each thing once: not in tiles and again in rows, and no section titled as the page is.
-- Fields go in a `form`, with an example as their `placeholder`.
-- Say how far along somebody is with a bar: `@bar(label = "Step 1 of 3", value = 1, max = 3);`.
-- Only say what was asked for. `note` is optional: leave it out sooner than make something up.
-
 ## A page that does something
 
-What changes is in `$state`. A button changes it, and the page follows. A field and a slider write to the value they are given.
+What changes stands in `$state`, and only there. A button's `click` or a function changes it, and the page follows.
 
 ```xtmd
 record plant {
@@ -100,13 +95,22 @@ record plant {
 
 $state {
     plants: list<plant> = [plant { name = "Fern", watered = true }, plant { name = "Palm" }];
+    pot: text = "";
     light: int 0..10 = 4;
     note: text = "";
-    open: bool = false;
+    sent: bool = false;
 }
 
+let pots: list<text> = ["Clay", "Tin"];
+
 fn watered(): number {
-    return $state.plants.count(fn(p) { return p.watered; });
+    mut n: number = 0;
+    for (p in $state.plants) {
+        if (p.watered) {
+            n = n + 1;
+        }
+    }
+    return n;
 }
 @@@
 # Plants
@@ -116,8 +120,8 @@ fn watered(): number {
 @items {
     @mut for (item in $state.plants) {
         @if (mut p: plant = item) {
-            @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
-                @press(label = p.name, kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
+            @entry(title = p.name) {
+                @press(label = "Watered \{p.name}", kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
                 @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
             }
         }
@@ -128,45 +132,53 @@ fn watered(): number {
     @empty(title = "No plants", icon = glyph.INFO);
 }
 
-@slider(value = $state.light, label = "Light", range = 0..10);
-
-@field(value = $state.note, label = "Note");
-
-@actions {
-    @press(label = "More light", tone = color.ACCENT, click = fn() { $state.light = ($state.light + 1).clamp(0, 10); });
-    @press(label = $state.open ? "Hide" : "Show", click = fn() { $state.open = !$state.open; });
+@choices {
+    @for (name in pots) {
+        @press(label = name, kind = press_kind.OPTION, selected = $state.pot == name, click = fn() { $state.pot = name; });
+    }
 }
 
-@if ($state.open && $state.note.trim() != "") {
-    You wrote: \{$state.note}
-} else if ($state.open) {
-    Nothing written yet.
+@slider(value = $state.light, label = "Light", range = 0..10);
+
+@form {
+    @slot fields {
+        @field(value = $state.note, label = "Note", placeholder = "Near the window");
+    }
+    @slot buttons {
+        @press(label = "Save", tone = color.ACCENT, click = fn() { $state.sent = $state.note.trim() != ""; });
+    }
+}
+
+@if ($state.sent) {
+    Saved: \{$state.note}
+} else if ($state.pot != "") {
+    A \{$state.pot} pot is chosen.
 }
 ```
 
-- `press_kind`: `BUTTON` (what you get). `CHECK` for a box to tick in a list, `SWITCH` for a setting, `TAB` for one of several
-  views. `OPTION` for a button that stays chosen: an answer, a size, a seat. The last four take `selected`. `press` has no icon.
-- A row that is a switch or a box to tick is the `press` alone, straight in `items`, not in an `entry` that says its name again.
-- A press's `label` says what it is about, for those who only hear it: `label = "Sounds"`, never "On" or "Off".
-- To tick or change a list's items, walk it with `@mut for` as above. To only show it: `@for (p in $state.plants) {`.
-- `- [ ]` in Markdown can't be ticked by the reader. Use `CHECK`.
-- `$state` can be read and changed in functions and buttons. Nothing changes while the page is drawn.
+- **To show a list:** `@for (p in $state.plants) { … }`. **To change or remove its rows:** `@mut for (item in …)`, and then `@if (mut p: plant = item)`. `item` alone may be gone, so it has no fields: use `p`.
+- A choice between a few things is a `text` or a `number` in `$state`, compared with `==`.
+- A local value that changes is `mut n: number = 0;`. One written with `let` never does.
+- `press_kind`: leave it out for a button. `CHECK` is a box to tick, `SWITCH` a setting, `TAB` one of several views, `OPTION` an answer, a size or a seat that stays chosen. These four take `selected`.
+- `- [ ]` in Markdown can't be ticked: use `CHECK`. Settings and boxes to tick are rows: each `@press` stands straight in `@items`, without an `@entry` that says its name again.
+- In the page, `for`, `if` and `mut for` have an `@`. In a function or a widget's `view` they have none.
 
 ## A widget of your own
 
-For something shown more than once. In a `view`, `for`, `if` and slots have no `@`, and calls still do.
+For something shown more than once that no block is.
 
 ```xtmd
 record trip {
     to: text;
-    days: int 0...;
+    days: number;
 }
+
+let trips: list<trip> = [trip { to = "Turin", days = 3 }, trip { to = "Ghent", days = 9 }];
 
 widget trip_card(t: trip) {
     view {
         @card {
             @label(value = t.to, weight = weight.BOLD);
-            @label(value = "\{t.days} days", tone = color.MUTED);
             if (t.days > 7) {
                 @label(value = "Long", tone = color.WARN);
             }
@@ -177,8 +189,6 @@ widget trip_card(t: trip) {
         **\{t.to}**: \{t.days} days
     }
 }
-
-let trips: list<trip> = [trip { to = "Turin", days = 3 }, trip { to = "Ghent", days = 9 }];
 @@@
 # Trips
 
@@ -187,19 +197,23 @@ let trips: list<trip> = [trip { to = "Turin", days = 3 }, trip { to = "Ghent", d
         @trip_card(t = t);
     }
 }
-
-In all \{trips.map(fn(t) { return t.days; }).sum().or(0)} days.
 ```
 
-## What the checker asks for most
+## Types and names
 
-- **Write numbers as plain `number`**, with no range and not `int`: `mut n: number = 0;`, `fn total(): number {`. Then
-  `n = n + 1` just works. A range, as in `int 0..10`, is a promise: everything put there has to end in `.clamp(0, 10)`.
-  A slider's value is the one that wants a range.
-- **A button that changes the list it stands in** (removes its own row, ticks it) needs `@mut for`, not `@for`.
-- **Names are small letters with `_`**: `done_count`, never `doneCount`.
-- **A list item may not be there**: `list.at(0)`, `.first()`, `.find(…)` and `.sum()` give an `opt`. Say what else: `.or(0)`.
-- **"is a keyword"**: `step`, `type`, `record`, `token`, `slot`, `view`, `event`, `only` and `any` can't be names.
-- A list has `len at first last add remove count some all find filter map sum sorted reversed join`. A number has
-  `round() floor() abs() min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
-- `cond ? a : b` picks a value. There is no `+=`, no `null` and no `while`.
+- **Numbers are plain `number`.** Only a slider's value has a range, `int 0..10`, and whatever a button puts there ends in `.clamp(0, 10)`.
+- **These words can't be names, not even of a field:** `step`, `type`, `record`, `token`, `slot`, `view`, `event`, `only`, `any`. Take another word, such as `stage` or `sort`, and use it everywhere.
+- Names are small letters with `_`: `done_count`. The fields of a record end in `;` where it is defined, and stand between commas where one is made.
+- `.at(0)`, `.first()`, `.last()`, `.find(…)` and `.sum()` of a list may have nothing to give. Say what then: `.sum().or(0)`. A list has no `max`: the largest is `.sorted().last().or(0)`.
+- A list has `len at first last add remove count some all find filter map sum sorted reversed join`. A number has `round() floor() abs() min max clamp fmt(places)`. A text has `len trim lower upper has starts ends like replace split`.
+- A function in a call: `list.count(fn(p) { return p.watered; })`. `cond ? a : b` picks a value. There is no `+=`, `null` or `while`.
+
+## A good page
+
+- Words fit their number: `\{n} \{n == 1 ? "vote" : "votes"}`.
+- Say what was asked, and nothing made up. Leave `note` out sooner than fill it.
+- Show each thing once: not in tiles and again in rows, and no section named as the page is.
+- One button a page is about has `tone = color.ACCENT`. Answers, and buttons that come back in every row, have none.
+- A button stands with what it is about: in its row, its bar or its card. A label says what it does without the rest: "Delete the draft", never "Delete".
+- A state is a word with a symbol, `@badge`, never a colour or a symbol alone.
+- How far along somebody is: `@bar(label = "Chapter 2 of 9", value = 2, max = 9);`.

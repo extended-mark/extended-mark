@@ -3,13 +3,16 @@
 Extended Mark's documents drawn with [Material UI](https://mui.com/material-ui/). Extended Mark lays the page out and
 checks it; Material UI draws what is in it. The document doesn't change.
 
+It is the adapter our own site uses, and isn't published on npm: a set of components is yours to choose and to write. Take
+this folder's `src/` as a start for your library's.
+
 ```sh
-npm install @extended-mark/react @extended-mark/mui @mui/material @mui/icons-material @emotion/react @emotion/styled
+npm install @extended-mark/react @extended-mark/runtime @extended-mark/widgets @mui/material @mui/icons-material @emotion/react @emotion/styled
 ```
 
 ```tsx
 import { XtmdDoc } from "@extended-mark/react";
-import { Material, material } from "@extended-mark/mui";
+import { Material, material } from "./mui"; // this folder's src/
 
 <Material>
   <XtmdDoc ir={page} components={material} />

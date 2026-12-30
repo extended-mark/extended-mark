@@ -38,6 +38,7 @@ fn main() {
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     core(&found("core"), &out);
     entities(&found("core/entities.xtmdpack"), &out);
+    guide(&found("examples/blocks"), &out);
     let rules = found("checks/rules.json");
     println!("cargo:rerun-if-changed={}", rules.display());
     println!("cargo:rustc-env=XTMD_RULES={}", rules.canonicalize().unwrap().display());
@@ -68,6 +69,23 @@ fn core(dir: &Path, dest: &Path) {
     }
     out.push_str("];\n");
     std::fs::write(dest.join("core.rs"), out).unwrap();
+}
+
+/// What `xtmd guide` prints, and the example `xtmd show` has for a block.
+fn guide(dir: &Path, dest: &Path) {
+    let guide = dir.join("GUIDE.md");
+    println!("cargo:rerun-if-changed={}", guide.display());
+    let each = dir.join("each");
+    println!("cargo:rerun-if-changed={}", each.display());
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&each).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().map_or(false, |x| x == "xtmd")).collect();
+    files.sort();
+    let mut out = format!("pub static GUIDE: &str = include_str!({:?});\npub static EACH: &[(&str, &str)] = &[\n", guide.canonicalize().unwrap());
+    for f in files {
+        println!("cargo:rerun-if-changed={}", f.display());
+        out.push_str(&format!("    ({:?}, include_str!({:?})),\n", f.file_stem().unwrap().to_str().unwrap(), f.canonicalize().unwrap()));
+    }
+    out.push_str("];\n");
+    std::fs::write(dest.join("guide.rs"), out).unwrap();
 }
 
 fn entities(file: &Path, dest: &Path) {

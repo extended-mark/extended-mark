@@ -372,7 +372,11 @@ impl<'a> Lexer<'a> {
                         return Err(Diagnostic::error(
                             codes::UNEXPECTED_CHAR,
                             Span::new(p, p + c.len_utf8()),
-                            format!("`{}` is not part of Extended Mark's code", c),
+                            match c {
+                                '\'' => "a text stands between double quotes, `\"a\"`".to_string(),
+                                '`' => "a text stands between double quotes, and a value goes in it as `\\{x}`".to_string(),
+                                _ => format!("`{}` is not part of Extended Mark's code", c),
+                            },
                         ));
                     }
                 }
@@ -435,8 +439,8 @@ impl<'a> Lexer<'a> {
             Span::new(p, e),
             format!("`{}` mixes small letters and capitals: a name is small letters, digits and `_`, and only a case or a type parameter is written in capitals", w),
         )
-        .with_fix(w.to_lowercase())
-        .with_edit(Span::new(p, e), w.to_lowercase()))
+        .with_fix(crate::syntax::habits::small_name(w))
+        .with_edit(Span::new(p, e), crate::syntax::habits::small_name(w)))
     }
 }
 

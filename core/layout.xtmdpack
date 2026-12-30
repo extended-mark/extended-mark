@@ -84,7 +84,7 @@ extern widget plane(
     }
 }
 
-//@about Any widget at a point of a plane, as cell places a child in a grid. anchor says which part of it sits on the point.
+//@about Any widget at a point of a plane. anchor says which part of it sits on the point.
 //@about After each layout, it writes where it landed to box.
 extern widget spot(
     at: point,

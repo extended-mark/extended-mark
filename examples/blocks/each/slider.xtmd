@@ -1,0 +1,7 @@
+$state {
+    cups: int 1..8 = 2;
+}
+@@@
+@slider(value = $state.cups, label = "Cups", range = 1..8);
+
+\{$state.cups * 15} g of coffee.

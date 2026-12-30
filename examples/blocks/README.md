@@ -8,8 +8,8 @@ xtmd check examples/blocks/pages/shop.xtmd
 ```
 
 - `pages/` has whole pages, and `each/` one for each block.
-- `GUIDE.md` is how to write such a page, for whoever has the docs beside it.
-- `PROMPT.md` is the same as the system prompt of an agent that writes one: `tools/score` measures how well that goes.
+- `GUIDE.md` is how to write such a page: `xtmd guide` prints it, and `xtmd show` the pages of `each/`.
+- `PROMPT.md` is what an agent that writes one is told besides: `tools/score` measures how well that goes.
 
-`renderers/dom/test/blocks.test.mjs` holds the pages, and every page in the two guides, to their layout in Chromium. The
+`renderers/dom/test/blocks.test.mjs` holds the pages, and every page in the guide, to their layout in Chromium. The
 blocks themselves are in `core/widgets.xtmdpack`, and page 5 of the spec lists them.

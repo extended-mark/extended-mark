@@ -9,7 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import xtmd.android.DeviceZone
 import xtmd.android.DocError
@@ -47,9 +49,12 @@ object LiveCompiler {
     fun get(): NativeCompiler = made ?: synchronized(this) { made ?: NativeCompiler().also { made = it } }
 
     /** Builds a text: on a background thread, counted as a page's work ([XtmdWork]) while it runs. */
-    suspend fun build(path: String, text: String, packs: List<PackFile> = emptyList()): Built =
-        XtmdWork.during { withContext(Dispatchers.Default) { get().build(path, text, packs) } }
+    suspend fun build(path: String, text: String, packs: List<PackFile> = emptyList(), streaming: Boolean = false): Built =
+        XtmdWork.during { withContext(Dispatchers.Default) { get().build(path, text, packs, streaming) } }
 }
+
+/** A text to compile, and how. */
+private class Asked(val source: String, val path: String, val packs: List<PackFile>, val streaming: Boolean)
 
 /** A diagnostic as one line: `page.xtmd:5:3: there is no …`. */
 fun Diagnostic.located(): String = "$file:$line:$column: $message"
@@ -59,6 +64,9 @@ fun Diagnostic.located(): String = "$file:$line:$column: $message"
  * diagnostics, and `packs` are the files of the packs it uses. Everything else is `XtmdDoc`'s:
  * `state` with `onStateChange` controls `$state`, `defaultState` starts the first page, `docState`
  * is the handle.
+ *
+ * `streaming` says the text is still arriving, as an agent writes it: the page follows it to its last word, and
+ * what isn't finished yet is waited for. False with the last of it, which is then compiled as a whole one is.
  */
 @Composable
 fun XtmdLiveDoc(
@@ -66,6 +74,7 @@ fun XtmdLiveDoc(
     modifier: Modifier = Modifier,
     path: String = "page.xtmd",
     packs: List<PackFile> = emptyList(),
+    streaming: Boolean = false,
     state: Map<String, Val>? = null,
     onStateChange: (Map<String, Val>) -> Unit = {},
     defaultState: Map<String, Val> = emptyMap(),
@@ -87,16 +96,25 @@ fun XtmdLiveDoc(
     var ir by remember { mutableStateOf<String?>(null) }
     val latestError by rememberUpdatedState(onError)
     val latestDiagnostics by rememberUpdatedState(onDiagnostics)
-    // a newer text cancels this one: its build's answer is dropped
-    LaunchedEffect(source, path, packs) {
-        val built = runCatching { LiveCompiler.build(path, source, packs) }.getOrElse {
-            latestError(DocError.Compile("the compiler stopped on $path: ${it.message}"))
-            return@LaunchedEffect
+    // one is compiled at a time, and of those that came meanwhile only the newest: were a text dropped for the one
+    // after it, a page written faster than it compiles would never show
+    val asked = remember { Channel<Asked>(Channel.CONFLATED) }
+    LaunchedEffect(source, path, packs, streaming) { asked.trySend(Asked(source, path, packs, streaming)) }
+    LaunchedEffect(asked) {
+        for (a in asked) {
+            val built = try {
+                LiveCompiler.build(a.path, a.source, a.packs, a.streaming)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                latestError(DocError.Compile("the compiler stopped on ${a.path}: ${e.message}"))
+                continue
+            }
+            latestDiagnostics(built.diagnostics)
+            val json = built.irJson
+            if (json != null) ir = json
+            else if (built.errors > 0u) latestError(DocError.Compile(built.why ?: "${a.path} doesn't compile", built.diagnostics.filter { it.severity == "error" }.map { it.located() }))
         }
-        latestDiagnostics(built.diagnostics)
-        val json = built.irJson
-        if (json != null) ir = json
-        else latestError(DocError.Compile(built.why ?: "$path doesn't compile", built.diagnostics.filter { it.severity == "error" }.map { it.located() }))
     }
     XtmdDoc(
         ir = ir,

@@ -1,0 +1,5 @@
+@@@
+@card {
+    @label(value = "Turin", weight = weight.BOLD);
+    @label(value = "Three days in May", size = text_size.SMALL, tone = color.MUTED);
+}

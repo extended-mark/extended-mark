@@ -14,16 +14,16 @@
   import type { Restored, Snapshot } from "@extended-mark/widgets";
   import type { Doc, DocProps } from "@extended-mark/widgets/doc";
 
-  let { source, path = undefined, packs = undefined, wasm = undefined, compiler = undefined, ...props }: Omit<DocProps, "ir"> & LiveProps & { class?: string; id?: string } = $props();
+  let { source, path = undefined, packs = undefined, wasm = undefined, compiler = undefined, streaming = undefined, ...props }: Omit<DocProps, "ir"> & LiveProps & { class?: string; id?: string } = $props();
 
   let ir: DocProps["ir"] = $state.raw(undefined);
   const live = new Live(() => (ir = live.ir));
   // a compiler in hand compiles now, so a server renders the page
   // svelte-ignore state_referenced_locally
-  if (compiler) live.update({ source, path, packs, wasm, compiler }, (e) => props.onError?.(e));
+  if (compiler) live.update({ source, path, packs, wasm, compiler, streaming }, (e) => props.onError?.(e));
   ir = live.ir;
   $effect(() => {
-    live.update({ source, path, packs, wasm, compiler }, (e) => props.onError?.(e));
+    live.update({ source, path, packs, wasm, compiler, streaming }, (e) => props.onError?.(e));
   });
   onDestroy(() => live.destroy());
 

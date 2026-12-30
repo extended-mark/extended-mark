@@ -10,7 +10,6 @@ import ReplayIcon from "@mui/icons-material/Replay";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
 import { ask } from "../compiler.js";
-import { whole } from "../stream.js";
 import answer from "../../pages/answer.xtmd";
 import { File } from "./code.js";
 import { Paused, still, useSeen } from "./motion.js";
@@ -27,17 +26,10 @@ const LAST = PIECES.length;
 async function draw(made: (pages: (Ir | undefined)[]) => boolean) {
   const pages: (Ir | undefined)[] = [undefined];
   let text = "";
-  let before = "";
   for (const [k, piece] of PIECES.entries()) {
     text += piece;
-    const part = k === LAST - 1 ? text : whole(text);
-    let page = pages[k];
-    if (part && part !== before) {
-      const a = await ask({ path: "page.xtmd", text: part, packs: [] });
-      if ("built" in a && a.built?.ir) page = a.built.ir as unknown as Ir;
-      before = part;
-    }
-    pages.push(page);
+    const a = await ask({ path: "page.xtmd", text, packs: [], streaming: k < LAST - 1 });
+    pages.push("built" in a && a.built?.ir ? (a.built.ir as unknown as Ir) : pages[k]);
     if (!made(pages)) return;
   }
 }

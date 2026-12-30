@@ -1,0 +1,9 @@
+A TEXT STILL ARRIVING  compiler/xtmd/src/live/streaming.rs
+`streaming` (xtmd compile --streaming, Compiler.build, a live document's prop) is off unless asked for.
+cuts(text) gives the texts to try, fullest first: what is open closed, or what is cut off left out.
+The first that compiles is the page. An error before the last block is an error as ever: only the end
+is forgiven. A text that is whole is compiled once more without it, so a cut-off page isn't passed.
+The whole page is compiled each time, not its last block: a step takes 10 to 40 ms, and a
+later block may use what an earlier one declares. While streaming, a live document has one compile
+under way and keeps only the newest text waiting, so a slow machine skips steps and never falls behind.
+Tests: compiler/xtmd/tests/live.rs cuts a page at every letter and every example at every line.

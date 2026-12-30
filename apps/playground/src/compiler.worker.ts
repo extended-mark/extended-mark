@@ -8,7 +8,7 @@ export interface Request {
   /** Where xtmd.wasm is. */
   wasm: string;
   /** Left out: only load the compiler, so core is compiled before the first page asks. */
-  build?: { path: string; text: string; packs: PackFile[] };
+  build?: { path: string; text: string; packs: PackFile[]; streaming?: boolean };
 }
 
 export type Answer = { id: number; built?: Built; ms: number; loadMs?: number } | { id: number; error: string; stage: "load" | "build" };
@@ -35,7 +35,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
   if (!build) return reply({ id, ms: 0, loadMs });
   const t = performance.now();
   try {
-    const built = compiler.build(build.path, build.text, build.packs);
+    const built = compiler.build(build.path, build.text, build.packs, { streaming: build.streaming });
     reply({ id, built, ms: Math.round(performance.now() - t), loadMs });
   } catch (err) {
     // a panic: the compiler starts again by itself for the next build

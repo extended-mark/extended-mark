@@ -24,7 +24,7 @@ function running(): Worker {
 }
 
 /** A build, or with none, only the compiler loaded, so that core is compiled before the first page asks. */
-export function ask(build?: { path: string; text: string; packs: PackFile[] }): Promise<Answer> {
+export function ask(build?: Request["build"]): Promise<Answer> {
   const id = ++asked;
   return new Promise((done) => {
     waiting.set(id, done);

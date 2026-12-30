@@ -75,7 +75,7 @@ export class XtmdLiveDoc {
   }
 
   private docProps(p: LiveDocProps): XtmdDocProps {
-    const { source: _s, path: _p, packs: _k, wasm: _w, compiler: _c, ...rest } = p;
+    const { source: _s, path: _p, packs: _k, wasm: _w, compiler: _c, streaming: _t, ...rest } = p;
     return { ...rest, ir: this.live?.ir };
   }
 }

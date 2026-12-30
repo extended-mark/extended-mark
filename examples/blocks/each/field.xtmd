@@ -1,0 +1,12 @@
+$state {
+    name: text = "";
+    note: text = "";
+}
+@@@
+@field(value = $state.name, label = "Name", placeholder = "Ada");
+
+@field(value = $state.note, label = "Note", lines = 3);
+
+@if ($state.name.trim() != "") {
+    Hello, \{$state.name}.
+}

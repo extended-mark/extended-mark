@@ -31,6 +31,11 @@ declare module "#docs/live" {
   const live: Record<string, (() => Promise<{ default: Doc }>) | undefined>;
   export default live;
 }
+declare module "#notes" {
+  import type { Doc } from "./site/docs.js";
+  const notes: Record<string, Doc>;
+  export default notes;
+}
 declare module "#demos" {
   import type { Doc } from "./site/docs.js";
   const examples: Record<string, Doc>;

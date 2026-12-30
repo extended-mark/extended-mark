@@ -378,6 +378,13 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The word of a line of prose that would begin a block, were there an @ before it: `for (x in xs) {`.
+    fn unmarked_block(&self, node: &ProseNode) -> Option<&'static str> {
+        let ProseNode::Text(line) = node else { return None };
+        let said = self.src[line.span.range()].trim();
+        ["mut for", "for", "if", "match"].into_iter().find(|w| said.strip_prefix(w).is_some_and(|r| r.trim_start().starts_with('(')) && said.ends_with('{'))
+    }
+
     fn prose(&mut self, mut pos: usize, region: Region, mode: Mode) -> R<(Prose, Stop)> {
         let mut nodes = Vec::new();
         let mut para_open = false;
@@ -459,7 +466,10 @@ impl<'a> Parser<'a> {
                     return Err(Diagnostic::error(
                         codes::STRAY_BRACE,
                         Span::new(line.content + line.lead, line.end),
-                        "a closing brace with no block open: write `\\}` to show one",
+                        match nodes.iter().rev().find_map(|n| self.unmarked_block(n)) {
+                            Some(word) => format!("a closing brace with no block open: on a page a block starts with an @, `@{} (…) {{`", word),
+                            None => "a closing brace with no block open: take it out, or write `\\}` to show one".to_string(),
+                        },
                     ));
                 }
                 return Ok((Prose { nodes }, Stop::Close { indent: " ".repeat(line.lead), next }));
@@ -582,7 +592,10 @@ impl<'a> Parser<'a> {
             let first = self.brace_line(open.end as usize)?;
             let (body, stop) = self.prose_block(first, region, Mode { nested: true, slots: true, in_match: false })?;
             let Stop::Close { indent: close, next } = stop else {
-                return Err(Diagnostic::error(codes::BLOCK_UNCLOSED, Span::new(at, line.end), "this block is not closed by a line that holds only `}`"));
+                return Err(Diagnostic::error(codes::BLOCK_UNCLOSED, Span::new(at, line.end), match self.src[line.end as usize..region.end].lines().find(|l| matches!(l.trim(), "};" | "})" | "});")) {
+                    Some(_) => "this block is not closed by a line that holds only `}`: a block's `}` has nothing after it, not even a `;`",
+                    None => "this block is not closed by a line that holds only `}`",
+                }));
             };
             let span = Span::new(at, next);
             return Ok((ProseNode::Call(ProseCall { indent, call, block: Some((body, close)), span }), next));

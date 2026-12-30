@@ -1,5 +1,5 @@
-// How well a model writes a page as a coding agent: pi (https://pi.dev) with its own tools, examples/blocks/PROMPT.md as
-// its system prompt, and the checker to run. One fresh agent for each request, in a folder of its own.
+// How well a model writes a page as a coding agent: pi (https://pi.dev) with its own tools, examples/blocks/PROMPT.md and
+// GUIDE.md as its system prompt, and the checker to run. One fresh agent for each request, in a folder of its own.
 //
 //   KEY=… PI=<pi's cli> node tools/score/agent.mjs https://host/v1 <model> /tmp/run [--held] [--only 2] [--effort none]
 //   PI=<pi's cli> node tools/score/agent.mjs --prompt        the system prompt as it reaches the model, with no key
@@ -18,7 +18,7 @@ import { held, prepare, requests } from "./score.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "../..");
-const PROMPT = readFileSync(join(here, "../../examples/blocks/PROMPT.md"), "utf8").trim();
+const PROMPT = ["PROMPT.md", "GUIDE.md"].map((f) => readFileSync(join(repo, "examples/blocks", f), "utf8").trim()).join("\n\n");
 
 /** The system message of a request, its parts joined. */
 export const systemOf = (body) => body.messages.filter((m) => m.role === "system" || m.role === "developer")

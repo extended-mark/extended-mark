@@ -17,6 +17,7 @@ on:
       - engines/**
       - examples/**
       - live/**
+      - notes/**
       - renderers/**
       - runtime/**
       - tools/release/**

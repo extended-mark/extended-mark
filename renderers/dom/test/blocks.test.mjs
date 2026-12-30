@@ -42,8 +42,8 @@ test("the pages are in the canonical layout", () => {
   execFileSync(bin, ["fmt", "--check", pack], { stdio: "pipe" });
 });
 
-for (const file of ["GUIDE.md", "PROMPT.md"]) test(`every page in ${file} compiles, and says nothing about spacing`, async () => {
-  const guide = readFileSync(join(pack, file), "utf8");
+test("every page in the guide compiles, and says nothing about spacing", async () => {
+  const guide = readFileSync(join(pack, "GUIDE.md"), "utf8");
   const written = [...guide.matchAll(/^```xtmd\n([\s\S]*?)^```$/gm)].map((m) => m[1]);
   assert.ok(written.length >= 4);
   for (const text of written) {
