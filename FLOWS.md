@@ -5,84 +5,81 @@ the end. This file is all you need besides the repository. `docs/specs` says wha
 
 ## The idea
 
-The author says **what is connected to what**. The host draws it, however it likes.
+The author says **what is connected to what**. What stands in a node is ordinary Extended Mark: text, a card, a meter, a
+button, a frame, a widget of their own.
 
 ```
-@flow(label = "How a post is published", boxes = [
-    flow_box { id = "draft", name = "Write a draft" },
-    flow_box { id = "check", name = "Check it" },
-    flow_box { id = "out", name = "Publish" },
-], links = [
-    flow_link { from = "draft", to = "check" },
-    flow_link { from = "check", to = "out", label = "passes" },
-    flow_link { from = "check", to = "draft", label = "send back" },
-]);
+@flow(label = "How a post is published") {
+    @node(id = "draft") {
+        @card {
+            @label(value = "Write a draft", weight = weight.BOLD);
+            @meter(label = "Done", value = 40);
+        }
+    }
+    @node(id = "check") { @label(value = "Check it"); }
+    @arrow(from = "draft", to = "check", label = "ready");
+    @arrow(from = "check", to = "draft", label = "send back");
+}
 ```
 
-No positions, sizes, spacing or arrows. A sketch, but one that was tried: see "What was tried".
+No positions, sizes or spacing. A sketch, but one that was tried: see "What was tried".
 
-**This replaces the first version of this plan,** in which the compiler laid flows out with frames and proved the result.
-A flow is a picture whose best form depends on who shows it: a list on a watch, steps on a phone, a map one can move
-around on a desktop. So Extended Mark holds the meaning, and drawing is the host's.
+## Who does what
 
-## What a host has to supply: one widget
+**Extended Mark works out where things go. The host draws them, with whatever it draws everything else with.**
 
-A host supplies **`core/flow`, and nothing else**. Boxes, links and groups are data inside it, not widgets of their own.
+1. The host draws each node as it draws any widget: a card is its own card, a button its own button.
+2. It tells how big each came out.
+3. Extended Mark's layout engine takes those sizes and the arrows, and gives back numbers: a place for each node, and the
+   points each arrow runs through.
+4. The host puts each node at its place and draws the lines, in its own style.
 
-| | What it is | Must a host use it? |
+This isn't new here. A `plane` works so today, on the web, in egui and on Android: `widgets/web/src/planes.ts` and
+`runtime/planes` measure live widgets, and `runtime/*/src/layout.*` places them.
+
+**What a host has to supply: one widget, `core/flow`.** Nodes and arrows arrive inside it, already worked out. It has to
+put children at given places and draw lines through given points. That is all, and there are three ways:
+
+| | The host does | It gets |
 |---|---|---|
-| `label` | What the flow shows, in words | Yes, for screen readers |
-| `boxes` | `id`, `name`, and if wanted `note` and `group` | Yes |
-| `links` | `from`, `to`, and if wanted `label` and `dash` | Yes |
-| `groups` | `id`, `name` | May ignore it |
-| `arrange` | `STEPS`, in order, or `MAP`, a network. A wish, not an order | May ignore it |
-| `pick(id)` | An event: the reader pressed a box | Only if it can be pressed |
-| `chosen` | The box that stands out; the page can set it | May ignore it |
+| Uses our packages | Nothing. Its own cards and buttons are used in the nodes | Our lines, its components |
+| Draws `core/flow` itself | Places children, draws lines | Its own look, our places |
+| Brings its own layout too | Everything, for example with a graph library | Freedom, without our promise |
 
-**The least work, in three sizes:**
+A host that supplies nothing shows the Markdown: what is in each node, then each arrow in words.
 
-1. **None.** A host that supplies nothing shows the flow's Markdown: its boxes, then each link in words. Every flow has
-   this already, as every extern widget does.
-2. **One widget of its own.** It gets plain data and draws with what it has: React Flow, a canvas, a native view. That is
-   one component in `components` for a framework, `widgets` on the plain web, `XtmdPage::widget` in egui, the registry on Android.
-3. **Ours.** Our widget sets draw `core/flow`, so whoever uses them does nothing.
+## What is promised
 
-**A box holds text, not other widgets.** If it could hold any widget, every host would have to place live widgets inside its
-drawing, and one that paints on a canvas couldn't. What a box is about in detail goes beside the flow, shown on `pick`.
-
-## What the compiler checks, and what it can't
-
-| Checked when compiling | The host's to keep |
+| | By whom |
 |---|---|
-| Each link joins two boxes there are | No arrow runs through a box |
-| No two boxes have the same `id` | Names can be read |
-| Each `group` a box names is there | It fits from 320 wide |
-| The room the flow gets is at least its smallest usable width | It works with a keyboard and a screen reader |
+| Each arrow joins two nodes there are, and no two nodes have the same `id` | The compiler |
+| What is in a node fits, on a page from 320 wide | The compiler: the frames' check reaches into nodes |
+| No node covers another, no arrow runs through a node | Our layout, proven by a trial in a real browser |
+| The same, with a layout of the host's own | That host. The guide gives it a list to check against |
 
-**This is a change to the promise of FRAMES.md.** "A layout that would break doesn't compile" can't hold inside a drawing the
-compiler never sees. It holds for the room around the flow. Inside, *our* drawing is proven by a trial, and other hosts
-get a list to check theirs against.
+## WebAssembly, and widgets of the page
 
-## WebAssembly
+**Can a page use normal DOM components for cards and everything else, and WebAssembly for flows alone? Yes.** WebAssembly
+can't draw the DOM, and it doesn't have to: it never draws. Sizes go in as numbers, places come out as numbers. The nodes
+stay ordinary elements of the page, so they keep their styles, focus, typing, selection and screen readers.
 
-**Can today's hosts run it? Yes, and most won't need to.** WebAssembly is only one way to run a layout engine.
-What decides is where the page is made:
+The reference draws the whole map on a canvas, which works because its boxes hold only a name. With widgets in the nodes
+that way is closed, and this one is open.
 
 | Where | How the layout runs | WebAssembly for the reader? |
 |---|---|---|
-| Pages built ahead | When the page is built. The places are written into it, once for wide and once for narrow | **No, and no script** |
-| egui, Android | The same Rust code, compiled into the app, as the runtime is today | **No** |
-| A live document, compiled where it is read | The browser already runs our compiler as WebAssembly | Already there |
-| React and the rest, with a page built to IR | A small module, fetched only when a page has a flow | Yes |
+| A page in the browser: plain web, React and the rest | A small module, fetched only when a page has a flow | Yes |
+| A live document | The same, beside the compiler, which runs as WebAssembly already | Yes |
+| A page built ahead | Sizes are known only at the reader's, so a page with a flow gets a small script and the module. Other pages stay without | Yes |
+| egui, Android | The same Rust code, compiled into the app | No |
 
-So one engine in Rust serves all of them. Facts to plan with:
-
-- Our compiler's module is 6.2 MB (1.7 MB compressed) and runs in browsers today. The reference's layout engine is 0.39 MB
-  (0.15 MB compressed) and asks nothing of the browser.
-- A site with a strict content security policy has to allow `'wasm-unsafe-eval'`, and `worker-src` for a worker.
-- **Where it can't run**, the flow is shown as its Markdown. Nothing is lost but the picture.
-- Large maps take time whatever they run on: in the reference's own figures 95 boxes took 0.6 s and 220 dense ones 15 s.
-  So the layout runs in a worker, and places once found are kept.
+- **Until it has run, or where it can't**, the nodes stand one below another in the order written, with each arrow in words.
+  Every widget in them still works.
+- A node that changes its size, such as a picture that arrives or a text being typed, is laid out again. Nodes keep their
+  order, so nothing jumps to another side.
+- A site with a strict content security policy has to allow `'wasm-unsafe-eval'`.
+- To plan with: our compiler's module is 6.2 MB (1.7 MB compressed) and runs in browsers today. The reference's engine is
+  0.39 MB (0.15 MB compressed). It took 0.6 s for 95 boxes and 15 s for 220 dense ones, so a large map needs a worker.
 
 ## What we take from the reference
 
@@ -95,19 +92,19 @@ soft hexagons, links between groups bundled into highways. It is an inspiration,
 | The engine says what was pressed, the page decides what it means | Reading marks and learning paths: its product's own |
 | The same input always gives the same picture | |
 | `keep`: what was placed stays where it is when boxes are added | |
-| Names are measured by the page, places worked out by the engine | |
-| A list of buttons beside the canvas, for the keyboard and screen readers | |
+| The page measures, the engine works out the places | A canvas for the whole map: nodes hold widgets here |
 
 ## What was tried
 
-On 30 December 2026, with the released 0.4.1 and a throwaway pack, nothing of it kept:
+On 30 December 2026, with the released 0.4.1 and throwaway packs, nothing of them kept:
 
-- A `flow` as one `extern widget` with records for boxes and links **compiles today**. No new syntax, no change to the compiler
-  or to the IR.
-- A link to a box that isn't there is a compile error, by a `require` in the declaration.
-- Its Markdown comes from its declaration, and the runtime hands a host the boxes and links as plain data.
-
-So the language side is small. The work is in the contract, and in our own drawing.
+- **Nodes with any widgets in them compile today**, with `flow`, `node` and `arrow` as extern widgets. No change to the IR.
+- **The frames' check reaches into a node**: one with twelve columns of buttons is refused as too wide for a phone.
+- **A mistyped arrow is a compile error** by a `require`, when nodes and arrows stand in a slot each (`@slot nodes { … }`,
+  `@slot arrows { … }`), as a `plane` has them.
+- **Not yet in one block, as sketched above.** There the compiler can't tell a node from an arrow in a `require`, and the
+  mistake got through to the running page. Closing that is a small change to the compiler, in step 2. If it turns out
+  not to be small, the two slots are the way.
 
 ## Start here
 
@@ -126,35 +123,35 @@ Each ends in something to look at, as its own merge request.
 
 ### Step 1. The contract
 
-Page 5 of the spec gets `flow` and its three records: every input, what a host may ignore, what the Markdown says. Settle here:
-two links between the same boxes, a link from a box to itself, a box with no link, boxes made by a loop.
+Page 5 of the spec gets `flow`, `node` and `arrow`: every input, what a host is given and gives back, what the Markdown says.
+Settle here: two arrows between the same nodes, an arrow from a node to itself, a node with no arrow, nodes made by a loop, a
+flow inside a node.
 Then the list a host checks its own drawing against, in `docs/guides/host.xtmd`.
 
-*Prove it before it goes into core:* draw the same three pages (4 boxes, 30, 100) with two hosts that share nothing, one of
-plain HTML and one on an existing graph library. *Done when* both work from the contract alone, and what they had
+*Prove it before it goes into core:* draw the same three pages (4 nodes, 30, 100, with cards, fields and pictures in them) with two
+hosts that share nothing, one of plain HTML and one in React with Material UI's cards. *Done when* both work from the contract alone, and what they had
 to guess is written into it.
 
 ### Step 2. Into core
 
-`core/layout.xtmdpack` and `core/pack.xtmdpack`. It only adds, so core stays `core@3`. The checks are `require`s in the
-declaration, each with a case in `checks/cases`. Until step 4 our widget sets don't supply it, so it shows its Markdown.
+`core/layout.xtmdpack` and `core/pack.xtmdpack`. It only adds, so core stays `core@3`. Nodes and arrows in one block, and the checks,
+each with a case in `checks/cases`. Until step 4 our widget sets don't supply it, so it shows its Markdown.
 
 *Done when* a host can supply its own on the web, in each framework, in egui and on Android, with a test in each.
 
 ### Step 3. Our engine
 
-A Rust crate beside `runtime/planes`: boxes with their measured sizes and links in, places and lines out. No drawing in it.
-`STEPS` first: ranks from the links, across on a wide page and down on a narrow one, links that go back drawn around
-the side.
+A Rust crate beside `runtime/planes`: measured sizes and arrows in, places and points out. No drawing in it. Steps first: ranks from
+the arrows, across on a wide page and down on a narrow one, arrows that go back drawn around the side.
 
 The trial, as in `tools/frames`: at least 3,000 random flows from 320 to 1920 wide in a real browser, and nothing of ours
-where an arrow runs through a box, a name is cut or something overlaps. It also gives the size up to which `STEPS` can
-be read. *If it can't get there*, stop and decide with Mujtaba.
+where an arrow runs through a node or something overlaps, also after a node has changed its size. It also gives the number of
+nodes up to which steps can be read. *If it can't get there*, stop and decide with Mujtaba.
 
 ### Step 4. Our drawings
 
-- **Web**, in `widgets/web`: SVG in the page's own colours, with a button for each box, so the keyboard works.
-- **Built pages**, in `engines/web`: laid out while building, with no script unless a box can be pressed.
+- **Web**, in `widgets/web`: the nodes are the page's own elements, the lines SVG behind them, in the page's colours.
+- **Built pages**, in `engines/web`: the nodes are in the HTML, a small script places them.
 - **egui** and **Android**, on the same crate, held to the same places by shared cases in `checks/flows`.
 - The WebAssembly module goes into `@extended-mark/widgets`. A package of its own would need its first publish by hand.
 
@@ -166,19 +163,19 @@ A guide, a flow in what `xtmd guide` tells agents, and `examples/graphs` moved o
 ours and another library, as Home does with Material UI. The site is `extended-mark/extended-mark.github.io` and builds from the
 published packages, so that comes after the release.
 
-### Later: `MAP`
+### Later: large maps
 
-Large networks, with groups, zooming, a worker and kept places. Until then a host that needs them supplies its own widget,
-which the contract allows from step 2 on. Without one, `MAP` is drawn as `STEPS` up to its limit, and as Markdown above it.
+Networks with groups, zooming, a worker and kept places, as in the reference. Until then a host can bring its own layout.
 
 ## To decide
 
 | | Recommended | Else |
 |---|---|---|
-| 1. What may a box hold? | Text only: any host can draw it | Any widget: richer, and much more for each host to do |
-| 2. Does 0.4.2 draw large maps itself? | No, `STEPS` only. Hosts can bring their own from the start | Yes: 0.4.2 waits for the largest piece of work here |
+| Does 0.4.2 draw large maps itself? | No, steps only. Hosts can bring their own from the start | Yes: 0.4.2 waits for the largest piece of work here |
 
-Settled before and still so: on a narrow page our drawing runs downwards; links may go back; `flow` is no reserved word.
+**Decided by Mujtaba, 30 December 2026:** a node holds any widget or frame, not only text; nodes and arrows are written in the
+flow's block, not as lists of records. Settled before and still so: on a narrow page our layout runs downwards; arrows may go
+back; `flow` is no reserved word.
 
 ## Releasing 0.4.2
 
