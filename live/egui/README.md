@@ -30,6 +30,8 @@ fn frame(doc: &mut XtmdLiveDoc, editor_text: &str, ui: &mut egui::Ui) {
 - One that doesn't leaves the last page that did. `diagnostics()` has every diagnostic of the
   latest text, and `why()` gives the first error as one line.
 - Before any text has compiled, `show` draws the reason.
+- `set_streaming(true)` says the text is still arriving, as an agent writes it: the page follows it to its last
+  word. False with the last of it ([how](../../docs/guides/runtime.md#a-text-that-is-still-arriving)).
 - `XtmdLiveDoc::with(compiler, path, packs, text, options)` gives the path, the packs' files as text,
   and a compiler of the host's; `compiler()` is the host's own, made the first time it is asked for.
 - Everything else is the `XtmdDoc` it draws: `doc()`, `doc_mut()` (`set`, `snapshot`, `restore` …).

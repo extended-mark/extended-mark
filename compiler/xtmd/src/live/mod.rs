@@ -6,6 +6,8 @@
 //!
 //! xtmd-egui-live and xtmd-android-live link it into the host; xtmd-wasm wraps it for the browser.
 
+pub(crate) mod streaming;
+
 use std::collections::BTreeMap;
 
 use crate::check::Checker;
@@ -94,6 +96,11 @@ pub struct BuildOptions {
     pub rir: bool,
     /// Core's own files in the resolved IR, resolved too: what an editor completes and goes to.
     pub core: bool,
+    /// The text is still arriving, as an agent writes it: its end may be unfinished, and nothing before that
+    /// may be. The IR is of what can be read already, or none while only definitions have come; a mistake in
+    /// what is finished is an error, as ever. Left out once the text is whole: a page that was cut off is
+    /// then one that doesn't compile.
+    pub streaming: bool,
 }
 
 /// What formatting a text gives: its canonical layout (`xtmd fmt`'s), or the syntax errors that
@@ -149,6 +156,9 @@ impl Compiler {
 
     /// [`Compiler::build`], with the resolved IR when `opts` asks.
     pub fn build_with(&self, path: &str, text: &str, packs: &[Source], opts: BuildOptions) -> Built {
+        if opts.streaming && path.ends_with(".xtmd") {
+            return self.build_arriving(path, text, packs, opts);
+        }
         let packs: Vec<Source> = packs.iter().filter(|p| p.path != path).cloned().collect();
         let module = if path.ends_with(".xtmd") { "doc" } else { "main" };
         let main = [Source { path: path.to_string(), text: text.to_string() }];
@@ -176,6 +186,21 @@ impl Compiler {
             ir::File { ir: m }
         });
         Built { ir: if errors == 0 { ir } else { None }, diagnostics, errors, sites, rir }
+    }
+
+    /// A text that is still arriving: the fullest part of it that compiles. What only the open blocks at its
+    /// end are missing is waited for; a mistake that stays with all of those left out is in what is finished.
+    fn build_arriving(&self, path: &str, text: &str, packs: &[Source], opts: BuildOptions) -> Built {
+        let opts = BuildOptions { streaming: false, ..opts };
+        let mut last = None;
+        for cut in streaming::cuts(text) {
+            let b = self.build_with(path, &cut.text, packs, opts);
+            if b.errors == 0 {
+                return b;
+            }
+            last = Some(b);
+        }
+        last.unwrap_or_else(|| Built { ir: None, diagnostics: Vec::new(), errors: 0, sites: BTreeMap::new(), rir: None })
     }
 
     /// `text` in the canonical layout, as `xtmd fmt` writes it: `path` says a document
@@ -230,6 +255,8 @@ pub enum Followed {
     Same,
     /// It compiled: [`Live::ir`] is its IR now.
     Compiled,
+    /// Nothing of a text that is still arriving can be drawn yet.
+    Waiting,
     /// It has errors: [`Live::ir`] is still the last that compiled, and [`Live::diagnostics`] says why.
     Broken,
 }
@@ -241,7 +268,8 @@ pub enum Followed {
 pub struct Live {
     path: String,
     packs: Vec<Source>,
-    built: Option<(String, Vec<Source>)>,
+    streaming: bool,
+    built: Option<(String, Vec<Source>, bool)>,
     ir: Option<ir::File>,
     diagnostics: Vec<Diagnostic>,
     errors: usize,
@@ -257,7 +285,7 @@ impl Default for Live {
 impl Live {
     /// A text to follow at `path` (`page.xtmd` for a document), for diagnostics and the module.
     pub fn new(path: &str) -> Live {
-        Live { path: path.to_string(), packs: Vec::new(), built: None, ir: None, diagnostics: Vec::new(), errors: 0, revision: 0 }
+        Live { path: path.to_string(), packs: Vec::new(), streaming: false, built: None, ir: None, diagnostics: Vec::new(), errors: 0, revision: 0 }
     }
 
     /// The files of the packs the text uses, given with every build.
@@ -270,13 +298,19 @@ impl Live {
         self.packs = packs;
     }
 
+    /// Whether the text is still arriving ([`BuildOptions::streaming`]): the page follows it to its last
+    /// word. Set to false with the last of it, which is then compiled as a whole one is.
+    pub fn set_streaming(&mut self, streaming: bool) {
+        self.streaming = streaming;
+    }
+
     /// Builds `text`, unless it and the packs are what the last build had.
     pub fn follow(&mut self, compiler: &Compiler, text: &str) -> Followed {
-        if self.built.as_ref().is_some_and(|(t, p)| t == text && *p == self.packs) {
+        if self.built.as_ref().is_some_and(|(t, p, s)| t == text && *p == self.packs && *s == self.streaming) {
             return Followed::Same;
         }
-        let b = compiler.build(&self.path, text, &self.packs);
-        self.built = Some((text.to_string(), self.packs.clone()));
+        let b = compiler.build_with(&self.path, text, &self.packs, BuildOptions { streaming: self.streaming, ..BuildOptions::default() });
+        self.built = Some((text.to_string(), self.packs.clone(), self.streaming));
         self.diagnostics = b.diagnostics;
         self.errors = b.errors;
         match b.ir {
@@ -285,6 +319,8 @@ impl Live {
                 self.revision += 1;
                 Followed::Compiled
             }
+            // only definitions have come so far
+            None if self.errors == 0 => Followed::Waiting,
             None => Followed::Broken,
         }
     }

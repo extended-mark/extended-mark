@@ -67,6 +67,10 @@ export interface BuildOptions {
   /** Core's own files in the resolved IR too, first and resolved: what an editor completes and
    * goes to. The first build that asks compiles core again, keeping what its names resolve to. */
   core?: boolean;
+  /** The text is still arriving, as an agent writes it: its end may be unfinished, and nothing before that may be.
+   * The IR is of what can be read already, or null with no errors while only definitions have come. Left out
+   * once the text is whole: a page that was cut off is then one that doesn't compile. */
+  streaming?: boolean;
 }
 
 /** What formatting a text gives: its canonical layout, as `xtmd fmt` writes it, or the syntax
@@ -317,6 +321,7 @@ export class Compiler {
     const req: Record<string, unknown> = { path, text, packs };
     if (options.rir) req.rir = true;
     if (options.core) req.core = true;
+    if (options.streaming) req.streaming = true;
     return this.call("xtmd_build", path, req) as Built;
   }
 

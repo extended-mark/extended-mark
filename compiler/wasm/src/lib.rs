@@ -100,14 +100,14 @@ mod abi {
     }
 
     /// Builds the request at `ptr` (JSON: `{ "path", "text", "packs": [{ "path", "text" }],
-    /// "rir": bool, "core": bool }`), and gives the reply's place.
+    /// "rir": bool, "core": bool, "streaming": bool }`), and gives the reply's place.
     #[no_mangle]
     pub extern "C" fn xtmd_build(c: *const Compiler, ptr: *const u8, len: usize) -> *mut u8 {
         let req = request(ptr, len);
         let field = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
         let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
         let packs = req.get("packs").map(Value::to_string).unwrap_or_else(|| "[]".into());
-        let opts = BuildOptions { rir: flag("rir"), core: flag("core") };
+        let opts = BuildOptions { rir: flag("rir"), core: flag("core"), streaming: flag("streaming") };
         reply(build_json(unsafe { &*c }, field("path"), field("text"), &packs, opts))
     }
 
