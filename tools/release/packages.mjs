@@ -9,7 +9,7 @@ export const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** Every package of Extended Mark's under compiler/npm, the modules' folders and hosts (`extended-mark`, the compiler and
  * its `xtmd` command, and the @extended-mark ones), not a test's or a showcase's;
- * `published` leaves out the private ones (the playground). */
+ * `published` leaves out the private ones (an example's host). */
 export function packages({ published = true } = {}) {
   const out = [];
   const walk = (dir) => {
@@ -33,6 +33,12 @@ export function packages({ published = true } = {}) {
   for (const d of ["runtime", "widgets", "renderers", "engines", "live"]) walk(join(repo, d));
   walk(join(repo, "apps"));
   return ordered(out);
+}
+
+/** The first of `missing` (names that aren't on the registry in this version) that `pkg` needs to be installed, or
+ * undefined: a package published without it would break every new install. */
+export function needsMissing(pkg, missing) {
+  return Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }).find((d) => missing.has(d));
 }
 
 /** Each package after its neighbours in dependencies, optionalDependencies and

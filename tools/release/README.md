@@ -38,7 +38,7 @@ What a release owes the one before it, gone through on the merge request that ra
    the release dry run (`preflight.mjs`) and the pre-commit checks refuse a release without these.
 6. **Read by the release before.** The repository's documents move from the last release:
    `xtmd migrate <folder> --dry-run`, on a copy whose xtmd.toml says the last release, is ready,
-   nothing refused and no question open, for each folder of examples/ and apps/ (the playground with
+   nothing refused and no question open, for each folder of examples/ and apps/ (with
    `--pack examples/graphs`). examples/pack-migration is refused, as it should be: its documents are
    written for kit@1, for `xtmd migrate` to move by the pack's migration.
 
@@ -49,7 +49,7 @@ What it does, in order:
    `@extended-mark/cli-<os>-<cpu>` package (`compiler/npm/extended-mark/scripts/copy-binary.mjs --target <triple>`).
 2. **xtmd.wasm**, for `@extended-mark/wasm` and the live engines (`compiler/wasm/build.sh`).
 3. **Tests:** the same checks every pull request runs (ci.yml): the Rust workspace, every npm
-   package's and the playground's tests.
+   package's tests.
 4. **Publishing.** The GitHub release `v<VERSION>`, titled and described by its note; then the npm
    packages (`publish-npm.mjs`), the VS Code extension and the crate (`publish-crates.sh`). Each
    registry is tried even when one before it failed, and a version a registry has already is left
@@ -76,7 +76,8 @@ when it wouldn't. `preflight.mjs` checks what only the registries know:
 - npm: every unscoped name is on npm already. npm refuses a name too like another's (it refused
   `xtmd` for `xtend`, `xml` and others) and says so only when the name is first published, so a new
   unscoped package is published by hand once. `NPM_TOKEN` signs in, may write every package and
-  doesn't run out within two days; under trusted publishing no package is new.
+  doesn't run out within two days; under trusted publishing no package is new, and one only ever published by hand is a problem until its
+  Trusted Publisher is set and `NPM_TRUSTED_CONFIRMED` (a variable) names it.
 - crates.io: under trusted publishing the crate isn't new; its version must be the release's.
 - Open VSX: the namespace exists, and `OVSX_PAT` may publish to it.
 - each registry: whether it publishes, stages, passes over a version it has, or is skipped for want
@@ -88,7 +89,7 @@ packed.
 
 ## What it publishes
 
-Exactly these. Nothing private (Android, egui, the native runtime, the playground) is published: CI builds and checks them, and no release puts them out.
+Exactly these. Nothing private (Android, egui, the native runtime) is published: CI builds and checks them, and no release puts them out.
 
 - **The GitHub release** `v<VERSION>`: each platform's binary, `xtmd-<VERSION>-<platform>.tar.gz`
   for `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64` and `win32-x64` (what `install.sh`
@@ -138,7 +139,7 @@ permissions: read and write).
 ## The scripts
 
 - `build-ts.mjs [--test | --test-only] [--only <folders> | --except <folders>] [--list]`: installs
-  and builds every npm package in order, the playground last, each after what it uses (npm links a
+  and builds every npm package in order, each after what it uses (npm links a
   `file:` dependency, so it is built first), then tests them all, or those under `--only`'s folders,
   or all but `--except`'s; `--list` says which and does nothing. CI's npm job tests on four
   machines at once, its last part taking every package the others don't name.

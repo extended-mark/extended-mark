@@ -42,7 +42,7 @@ its errors sent back twice at most. `study-pad-1` on low effort, on 29 December 
 the ten held ones once: 59 of 70 answers compiled at once, 68 after their errors were sent back once, 69 after twice.
 The last had an error that its code fence hid from the checker, so it was never sent back.
 Six came in a code fence, which is taken off first, as a chat has to: left on, a page is only a block of code, which
-compiles and shows nothing. Of the unfinished pages closed as Home's answer is (`apps/playground/src/stream.ts`),
+compiles and shows nothing. Of the unfinished pages closed as Home's answer is (the compiler's `streaming`),
 885 of 1,091 compiled, a page a median of 15 times before it was whole; one that doesn't leaves the page before it. Of
 the 60 pages the requests ended in, 59 are all right: `results/0.4.0-study-pad-1-streamed*.json`.
 
@@ -59,4 +59,4 @@ KEY=… PI=<that folder>/node_modules/.bin/pi node tools/score/agent.mjs https:/
 ```
 
 The runs of 29 December 2026 are in `results/0.4.0-study-pad-1-pi*.json`. Home shows 60 of their pages, each right at the first
-check (`apps/playground/src/recorded/answers.json`).
+check (`src/recorded/answers.json` in extended-mark/extended-mark.github.io).

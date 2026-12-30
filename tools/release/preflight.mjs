@@ -29,9 +29,10 @@ import { packages, repo } from "./packages.mjs";
 
 /** What npm's answers say about the packages: an unscoped name npm has never seen can't be released
  * (npm may refuse it, and says so only at its first publish), a new scoped one is staged by the token,
- * and under trusted publishing (set up per package) none may be new. `seen` maps each name to npm's
- * status for it and the versions it has. */
-export function npmFindings(names, seen, { version, trusted }) {
+ * and under trusted publishing (set up per package) none may be new. A package that was only ever published by hand may
+ * have no Trusted Publisher, which npm tells nobody and refuses at the publish: it is a problem until `confirmed` names
+ * it. `seen` maps each name to npm's status for it and the versions it has. */
+export function npmFindings(names, seen, { version, trusted, confirmed = [] }) {
   const errors = [], notes = [], fresh = [];
   for (const name of names) {
     const { status, versions } = seen[name];
@@ -41,6 +42,8 @@ export function npmFindings(names, seen, { version, trusted }) {
       else fresh.push(name);
     } else if (status !== 200) errors.push(`${name}: npm answered ${status}`);
     else if (versions?.[version]) notes.push(`${name}@${version} is on npm already: passed over`);
+    else if (trusted && !confirmed.includes(name) && !Object.values(versions ?? {}).some((v) => v._npmUser?.trustedPublisher))
+      errors.push(`${name} was never published by trusted publishing: give it its Trusted Publisher on npmjs.com (https://www.npmjs.com/package/${name}/access: this repository, release.yml), then name it in the repository variable NPM_TRUSTED_CONFIRMED`);
   }
   return { errors, notes, fresh };
 }
@@ -161,12 +164,13 @@ async function main() {
     const { status, json } = await get(`https://registry.npmjs.org/${name.replace("/", "%2f")}`);
     seen[name] = { status, versions: json?.versions };
   }
-  const found = npmFindings(pkgs, seen, { version, trusted: npmTrusted });
+  const found = npmFindings(pkgs, seen, { version, trusted: npmTrusted, confirmed: (env.NPM_TRUSTED_CONFIRMED ?? "").split(/[\s,]+/) });
   found.errors.forEach(fail);
   found.notes.forEach(note);
   const fresh = found.fresh;
   if (fresh.length) note(`new on npm, staged by the token: ${fresh.join(", ")}`);
-  if (npmTrusted) ok(`trusted publishing publishes the ${pkgs.length} packages`);
+  if (npmTrusted && found.errors.length) note("npm would refuse some of the packages: see above");
+  else if (npmTrusted) ok(`trusted publishing publishes the ${pkgs.length} packages`);
   else if (!npmToken) note("no trusted publishing and no NPM_TOKEN: npm is skipped");
   else {
     const userconfig = join(env.RUNNER_TEMP ?? "/tmp", "preflight.npmrc");

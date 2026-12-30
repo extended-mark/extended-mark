@@ -1,8 +1,0 @@
-@@@
-# Your trip
-
-@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {
-    @press(label = "Change the dates");
-    @press(label = "Add a guest");
-    @press(label = "Book the cabin");
-}

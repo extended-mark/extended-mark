@@ -1,6 +1,6 @@
 // The docs are written in Extended Mark (docs/**/*.xtmd). GitHub shows Markdown, so each has an .md beside it, made here
 // by `xtmd md`: a widget is there as its markdown block writes it. The site draws the .xtmd files themselves
-// (apps/playground/build.mjs).
+// (extended-mark/extended-mark.github.io).
 //
 //   node tools/docs/md.mjs            writes every .md
 //   node tools/docs/md.mjs --check    writes nothing, and fails naming each .md that isn't what its .xtmd makes

@@ -7,7 +7,7 @@
 import { XtmdLiveDoc, Compiler, type PackFile } from "@extended-mark/live/dom";
 import type { ir } from "@extended-mark/runtime";
 import type { Built } from "@extended-mark/wasm";
-import { failedCalls } from "../../../../apps/playground/src/failures.js";
+import { failedCalls } from "./failures.js";
 import { failed, widgets } from "./widgets.js";
 
 declare function acquireVsCodeApi(): { postMessage(m: unknown): void; getState(): unknown; setState(s: unknown): void };
