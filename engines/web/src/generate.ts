@@ -58,6 +58,8 @@ const SENTENCES: Record<string, string[]> = {
 };
 
 class Generator {
+  /** How many lists the page has written out so far. */
+  private lists = 0;
   private readonly decls = new Map<string, ir.Decl>();
   private readonly templates = new Map<string, ir.Template>();
   private readonly fns = new Map<string, ir.FnDecl>();
@@ -452,7 +454,7 @@ class Generator {
       const dot = e.token.lastIndexOf(".");
       return this.constant(`${this.k("kase")}(${str(e.token.slice(0, dot))},${str(e.token.slice(dot + 1))})`);
     }
-    if ("list" in e) return `m.makeList([${e.list.map((x) => this.x(x, at)).join(",")}])`;
+    if ("list" in e) return `m.listed(${this.lists++},[${e.list.map((x) => this.x(x, at)).join(",")}])`;
     if ("record" in e) {
       this.types.add(e.record.type);
       return `m.makeRecord(${str(e.record.type)},${this.entries(e.record.fields, at)},false)`;

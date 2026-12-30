@@ -11,8 +11,8 @@ const made = await build({ entryPoints: [at("../src/stream.ts").pathname], bundl
 const { whole } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].contents).toString("base64")}`);
 
 test("nothing is drawn of definitions, and prose is drawn to its last word", () => {
-  assert.equal(whole("import blocks;\n\n$state {\n"), undefined);
-  assert.equal(whole("import blocks;\n@@@\n"), undefined);
+  assert.equal(whole("import graphs;\n\n$state {\n"), undefined);
+  assert.equal(whole("import graphs;\n@@@\n"), undefined);
   assert.equal(whole("import blo"), undefined);
   assert.equal(whole("# Hel"), "# Hel\n");
   assert.equal(whole("# Hello\nThere"), "# Hello\nThere\n");
@@ -34,7 +34,6 @@ test("open blocks are ended, and a call that is half there is left out", () => {
 
 test("a real answer is a page from its heading on, at every piece", async () => {
   const compiler = await Compiler.load();
-  const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(at("../../../examples/blocks/blocks.xtmdpack"), "utf8") }];
   const { pieces } = JSON.parse(readFileSync(at("./recorded/poll.json"), "utf8"));
   let text = "";
   let drawn = 0;
@@ -42,15 +41,14 @@ test("a real answer is a page from its heading on, at every piece", async () => 
     const part = whole((text += piece));
     if (part === undefined) continue;
     drawn++;
-    assert.deepEqual(compiler.build("page.xtmd", part, packs).diagnostics.filter((d) => d.severity === "error"), [], part);
+    assert.deepEqual(compiler.build("page.xtmd", part).diagnostics.filter((d) => d.severity === "error"), [], part);
   }
   assert.ok(drawn > 20, String(drawn));
-  assert.ok(compiler.build("page.xtmd", text, packs).ir);
+  assert.ok(compiler.build("page.xtmd", text).ir);
 });
 
 test("the answer on Home is a page wherever it is cut, and none of its words waits for the end of its line", async () => {
   const compiler = await Compiler.load();
-  const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(at("../../../examples/blocks/blocks.xtmdpack"), "utf8") }];
   const answer = readFileSync(at("../pages/answer.xtmd"), "utf8");
   const from = answer.indexOf("@@@\n") + 4;
   const broken = new Set();
@@ -60,7 +58,7 @@ test("the answer on Home is a page wherever it is cut, and none of its words wai
     const part = whole(answer.slice(0, k));
     if (!part || seen.has(part)) continue;
     seen.add(part);
-    if (!compiler.build("page.xtmd", part, packs).ir) broken.add(part.slice(-60));
+    if (!compiler.build("page.xtmd", part).ir) broken.add(part.slice(-60));
   }
   assert.deepEqual([...broken], []);
   const prose = answer.indexOf("A room is far darker") + "A room is far darker".length;

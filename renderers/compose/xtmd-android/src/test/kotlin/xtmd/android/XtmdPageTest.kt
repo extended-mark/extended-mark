@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
@@ -98,8 +99,8 @@ open class XtmdPageTest {
         val tree = JSONObject(page.native.observeJson(null)).getJSONObject("tree")
         val widgets = tree.keys().asSequence().map { tree.getJSONObject(it).getString("widget") }.toSet()
         for (w in listOf("core/heading", "core/paragraph", "core/bullets", "core/item", "core/quote", "core/code", "core/math", "core/table", "core/divider",
-            "core/field", "core/slider", "core/press", "core/icon", "core/overlay", "core/grid", "core/cell", "core/canvas", "core/layer", "core/circle",
-            "core/path", "core/handle", "core/place", "core/shade", "core/plane", "core/spot", "core/label", "core/flex")) {
+            "core/field", "core/slider", "core/press", "core/icon", "core/overlay", "core/frame", "core/card", "core/canvas", "core/layer", "core/circle",
+            "core/path", "core/handle", "core/place", "core/shade", "core/plane", "core/spot", "core/label")) {
             assertTrue("the tour has a $w", w in widgets)
         }
         // everything in the tree is drawn: a closed overlay's body too, hidden
@@ -287,5 +288,17 @@ open class XtmdPageTest {
         page.setPage(null, "DARK")
         settle()
         assertEquals("DARK", page.theme)
+    }
+
+    @Test
+    fun cardsOnALineAtStretchAreAsHighAsOneAnother() = runAndroidComposeUiTest<ComponentActivity> {
+        waitsForXtmd()
+        val page = CompiledPage.fromJson(ir(File(repo, "renderers/testing/equal-heights.xtmd")), PageOptions(zone = UtcZone))
+        setContent { XtmdPage(page, externs) }
+        settle()
+        val cards = onAllNodesWithTag("card", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedWith(compareBy({ it.top }, { it.left }))
+        assertEquals(4, cards.size)
+        assertEquals("at align.STRETCH: $cards", cards[0].height, cards[1].height, 1f)
+        assertTrue("left out, each is as high as what it holds: $cards", cards[3].height > cards[2].height + 10)
     }
 }

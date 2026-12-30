@@ -11,6 +11,8 @@ export const SCROLLED = 20;
 const SCROLLS = 8;
 /** What an extern that says nothing needs. */
 const UNSAID = 5;
+/** The room inside a card's edge where nothing is said, core's space.L. */
+export const CARD_PAD = 16;
 /** What a switch draws beside its text: more than any other press. */
 const SWITCH = 4.3;
 
@@ -22,6 +24,7 @@ export const LEAST: Record<string, readonly [width: number, of?: string, beside?
   "core/icon": [1.25],
   "core/press": [5, "label", 2.1],
   "core/field": [8],
+  "core/meter": [3],
   "core/slider": [8],
   "core/overlay": [5],
   "core/paragraph": [5, "value"],
@@ -41,7 +44,7 @@ export const LEAST: Record<string, readonly [width: number, of?: string, beside?
 const APART = new Set(["core/plane", "core/canvas"]);
 /** What a sentence is made of: a text, not children. */
 const SENTENCE = new Set(["words", "bold", "italic", "strike", "link", "code_span", "inline_math", "inline_image", "note_mark", "line_break"].map((n) => `core/${n}`));
-const GROUPS = new Set(["core/frame", "core/flex", "core/grid"]);
+const GROUPS = new Set(["core/frame", "core/card", "core/flex", "core/grid"]);
 
 const WIDTHS: readonly [RegExp, number][] = [
   [/[il'|jI.,:;!]/, 0.41],
@@ -62,7 +65,7 @@ export function widest(text: string, bold = false): number {
   return w * (bold ? 1.12 : 1);
 }
 
-const SPACE: Readonly<Record<string, number>> = { XS: 2, S: 4, M: 8, L: 16, XL: 32 };
+const SPACE: Readonly<Record<string, number>> = { NONE: 0, XS: 2, S: 4, M: 8, L: 16, XL: 32 };
 
 function space(v: Parameters<typeof kase>[0]): number {
   return inner(v) ? SPACE[kase(v) ?? ""] ?? 16 : 0;
@@ -90,6 +93,8 @@ function worked(d: Drawn): number {
   switch (d.widget) {
     case "core/frame":
       return frameNeeds(d);
+    case "core/card":
+      return most(nodes(p.children)) + 2 * (inner(p.pad) ? space(p.pad) : CARD_PAD) + 2;
     case "core/flex": {
       const kids = nodes(p.children);
       const line = kase(p.axis) === "X" && !flag(p.wrap);
@@ -140,7 +145,7 @@ function frameNeeds(d: Drawn): number {
   if (columns) return around + columns * most(kids) + gap * (columns - 1);
   if (kase(p.direction) !== "ACROSS") return around + most(kids);
   const shares = list(p.shares).map((s) => num(s) ?? 1);
-  if (shares.length) {
+  if (shares.length && kase(p.narrow) !== "STACK") {
     const all = shares.reduce((a, b) => a + b, 0);
     return around + kids.reduce((w, k, i) => Math.max(w, (need(k) * all) / (shares[i] ?? 1)), 0) + gap * (shares.length - 1);
   }

@@ -1,0 +1,99 @@
+{
+  "id": "runtime.rows-of-a-list-the-page-writes-stay",
+  "about": "an item of a list the page writes out is the same item at every redraw, whatever is in it now, so its row keeps its variables; another list written there has rows of its own",
+  "source": "runtime-rows-of-a-list-the-page-writes-stay.xtmd",
+  "expect": {
+    "diagnostics": []
+  },
+  "steps": [
+    {
+      "do": {
+        "event": {
+          "site": "s0/s0[1]/s1/s0",
+          "name": "click"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0[1]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "Large: 1"
+              }
+            }
+          },
+          "s0/s0[0]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "Small (yours): 0"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "do": {
+        "event": {
+          "site": "s0/s0[1]/s2",
+          "name": "click"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0[1]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "Large (yours): 1"
+              }
+            }
+          },
+          "s0/s0[0]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "Small: 0"
+              }
+            }
+          }
+        },
+        "state": {
+          "picked": {
+            "text": "Large"
+          }
+        }
+      }
+    },
+    {
+      "do": {
+        "event": {
+          "site": "s1",
+          "name": "click"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0[0]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "One year (yours): 0"
+              }
+            }
+          },
+          "s0/s0[1]/s1/s0": {
+            "widget": "core/press",
+            "props": {
+              "label": {
+                "text": "Two years: 0"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

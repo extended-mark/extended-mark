@@ -100,14 +100,12 @@ describe("the server", () => {
     const res = await fetch(`${s.url}/api/examples`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.deepEqual(body.packs, ["blocks", "graphs"]);
+    assert.deepEqual(body.packs, ["graphs"]);
     assert.deepEqual(
       body.examples.map((e) => e.id),
       ["plans", "costs", "launch", "loan", "status"],
     );
     for (const e of body.examples) assert.ok(e.title && e.source.includes("@@@"), `${e.id} has a title and a source`);
-    assert.deepEqual(body.examples.find((e) => e.id === "plans").packs, ["blocks"]);
-    assert.deepEqual(body.packFiles.blocks.map((f) => f.path), ["blocks/blocks.xtmdpack"]);
     assert.deepEqual(body.packFiles.graphs.map((f) => f.path), ["graphs/graphs.xtmdpack"]);
     assert.equal(body.packFiles.graphs[0].text, await readFile(join(app, "../../examples/graphs/graphs.xtmdpack"), "utf8"));
   });

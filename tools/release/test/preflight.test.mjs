@@ -86,7 +86,7 @@ test("a release whose front end is an older release's, or whose readers read ano
   assert.match(migrationFindings("0.4.0", tags, { ...whole, copied: null }).errors[0], /^compiler\/xtmd\/previous\/ holds no front end, not v0\.3\.2's/);
 });
 
-test("this repository can ship its VERSION: 0.4.0 moves 0.3.2's trees", () => {
-  const f = migrationFindings("0.4.0", tags, migrationTree());
+test("this repository can ship its VERSION: 0.4.1 moves 0.4.0's trees", () => {
+  const f = migrationFindings("0.4.1", [...tags, "v0.4.0"], migrationTree());
   assert.deepEqual(f.errors, []);
 });

@@ -1,6 +1,6 @@
 {
   "name": "@extended-mark/mui",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Material UI for Extended Mark: core's widgets drawn by Material UI's components, for documents in React. Extended Mark lays the page out, Material UI draws what is in it",
   "license": "MIT",
   "homepage": "https://github.com/extended-mark/extended-mark",
@@ -33,7 +33,7 @@
   "peerDependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
-    "@extended-mark/react": "0.4.0",
+    "@extended-mark/react": "0.4.1",
     "@mui/icons-material": "^9.0.0",
     "@mui/material": "^9.0.0",
     "react": "^19.0.0"

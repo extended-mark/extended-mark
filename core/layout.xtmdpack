@@ -6,6 +6,8 @@ package core;
 //@param narrow what children across do where they don't fit beside one another
 //@param columns this many on every line, equally wide, however narrow the page is
 //@param shares how the width of a line across is divided, a number for each child: [2, 1]
+//@param each how wide a child across is worth being: all of a line are equally wide, and at least this
+//@param width the widest the frame gets; left out, it takes the room there is
 //@param gap the room between the children; left out, it is worked out
 //@param pad the room around them; left out, there is none
 extern widget frame(
@@ -15,6 +17,8 @@ extern widget frame(
     narrow: narrow = narrow.WRAP,
     columns: opt<int 1..12> = opt.NONE,
     shares: list<int 1..12> = [],
+    each: opt<size> = opt.NONE,
+    width: opt<size> = opt.NONE,
     gap: opt<space> = opt.NONE,
     pad: opt<space> = opt.NONE,
 ) {
@@ -26,79 +30,18 @@ extern widget frame(
     }
 }
 
-//@about Children along one axis, wrapping onto new lines when wrap is true.
-extern widget flex(
-    axis: axis = axis.Y,
-    wrap: bool = false,
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-    label: text = "",
-) {
+//@about A surface with an edge, around one group: its children stand one below another, as in a frame.
+//@param tone the colour of its edge; left out, a quiet line
+//@param fill what is behind it; left out, the page
+//@param edge the sides its edge is drawn on
+//@param pad the room inside its edge; left out, space.L
+extern widget card(tone: opt<color> = opt.NONE, fill: opt<color> = opt.NONE, edge: edge = edge.ALL, pad: opt<space> = opt.NONE) {
     slot children: view;
     event click();
+    tokens color.LINE, radius.CARD, space.M, space.L;
 
     markdown {
         \{children}
-    }
-}
-
-//@about Children in columns that line up across rows.
-extern widget grid(
-    cols: cols,
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-) {
-    slot children: view;
-    event click();
-
-    markdown {
-        \{children}
-    }
-}
-
-//@about Where a child sits in a grid. Several children may share one cell.
-extern widget cell(
-    span: int 1..12 = 1,
-    row: opt<int 1...> = opt.NONE,
-    col: opt<int 1...> = opt.NONE,
-    place: opt<align> = opt.NONE,
-) {
-    slot child: view;
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about How big a child is, for implementers. Authors use grow, shrink, basis, min_size, max_size and aspect.
-extern widget sizing(
-    grow: opt<number 0...> = opt.NONE,
-    shrink: opt<number 0...> = opt.NONE,
-    basis: opt<size> = opt.NONE,
-    min_width: opt<size> = opt.NONE,
-    min_height: opt<size> = opt.NONE,
-    max_width: opt<size> = opt.NONE,
-    max_height: opt<size> = opt.NONE,
-    aspect: opt<number 0.1..10> = opt.NONE,
-) {
-    slot child: view;
-
-    markdown {
-        \{child}
     }
 }
 

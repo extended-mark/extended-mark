@@ -6,7 +6,7 @@ change (a guide, an error's words, a new kind of layout) makes the language easi
 
 ```sh
 node tools/score/score.mjs prepare /tmp/run          # a folder for each request: the released docs, ./xtmd, request.md
-#   --blocks: with the blocks pack and examples/blocks/GUIDE.md; --held: the ten requests of held.json
+#   --guide: with examples/blocks/GUIDE.md; --held: the ten requests of held.json
 # start one fresh agent for each folder of /tmp/run/asked, with only this:
 #   Work only in the folder /tmp/run/asked/<id>. Read request.md there and do exactly what it says.
 node tools/score/score.mjs report /tmp/run 0.4.0-haiku   # results/0.4.0-haiku.json, and pictures in /tmp/run/seen

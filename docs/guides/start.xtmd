@@ -9,8 +9,8 @@ widget ways(ways: list<way>[1...]) {
     mut at: number = 0;
 
     view {
-        @column(gap = space.S) {
-            @row(gap = space.XS, wrap = true) {
+        @frame {
+            @frame(direction = direction.ACROSS) {
                 for (k, w in ways) {
                     @press(label = w.name, kind = press_kind.TAB, selected = at == k, click = fn() { at = k; });
                 }

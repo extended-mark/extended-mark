@@ -1,17 +1,17 @@
 package core;
 
 //@about The standard library, imported by every file. Everything below is written in Extended Mark or declared extern, as any pack is.
-pack core@2 {
+pack core@3 {
     provides shown, same, ordered, numeric, scaled, literal, int;
     provides map, date, moment, template, hole, latex, can_draw_tex;
     provides point, region, pi, euler;
     provides color_value, font_value, shadow_value, color, space, size, radius, font, shadow, stroke;
-    provides align, justify, direction, room, narrow, weight, text_size, press_kind, edge, overlay_mode, axis, anchor, head, width, theme, track, cols, glyph;
+    provides align, direction, room, narrow, weight, text_size, press_kind, edge, overlay_mode, anchor, head, width, theme, glyph;
     provides page;
-    provides frame, flex, grid, cell, sizing, plane, spot;
+    provides frame, card, plane, spot;
     provides paragraph, heading, bullets, item, quote, code, math, table, footnote, divider, cell_align;
     provides words, bold, italic, strike, link, code_span, inline_math, inline_image, note_mark, line_break;
-    provides label, image, icon, press, field, slider, overlay;
+    provides label, image, icon, press, meter, field, slider, overlay;
     provides canvas, layer, shape, circle, path, place, handle, pixel, shade, rect;
-    provides grow, shrink, basis, min_size, max_size, aspect, column, row, stack, meter, titled, pane;
+    provides section, section_with_buttons, split, cards, tile, tiles, entry, items, bar, badge, fold, actions, choices, form, empty;
 }

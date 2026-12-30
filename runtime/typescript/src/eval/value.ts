@@ -44,6 +44,9 @@ export interface DurationValue {
 export interface ListValue {
   readonly kind: "list";
   readonly items: readonly Item[];
+  /** The list as the page writes it, `[a, b]`, that this one is: each of its items is the one written there, however
+   * often it is worked out. None once it is changed, kept in a variable or built by a fn. */
+  readonly written?: object;
 }
 
 export interface RecordValue {
@@ -185,6 +188,38 @@ export function list(values: readonly Value[], ids: { next: number }): Value {
     items[k] = { id: ids.next, value: values[k] };
   }
   return { kind: "list", items };
+}
+
+/** A value as a variable keeps it: its lists' items are who they are by their numbers, and no longer by where they
+ * were written, since a write can move them. */
+export function kept(v: Value): Value {
+  const entries = (of: readonly Entry[]): readonly Entry[] => {
+    const out = of.map(([n, x]) => [n, kept(x)] as const);
+    return out.every(([, x], k) => x === of[k][1]) ? of : out;
+  };
+  switch (v.kind) {
+    case "list": {
+      const items = v.items.map((i) => {
+        const x = kept(i.value);
+        return x === i.value ? i : { id: i.id, value: x };
+      });
+      return v.written === undefined && items.every((i, k) => i === v.items[k]) ? v : { kind: "list", items };
+    }
+    case "record": {
+      const fields = entries(v.fields);
+      return fields === v.fields ? v : { ...v, fields };
+    }
+    case "case": {
+      const values = entries(v.values);
+      return values === v.values ? v : { ...v, values };
+    }
+    case "opt": {
+      const x = v.value === null ? null : kept(v.value);
+      return x === v.value ? v : { kind: "opt", value: x };
+    }
+    default:
+      return v;
+  }
 }
 
 export function record(ty: string, fields: readonly Entry[]): RecordValue {

@@ -1,18 +1,24 @@
 package t;
 
-widget box_of() {
-    slot label: view;
+widget caption(value: text) {
     view {
-        @label;
+        @label(value = value);
+    }
+    markdown {
+        \{value}
+    }
+}
+
+widget box_of() {
+    slot caption: view;
+    view {
+        @caption;
     }
     markdown {
         Box
     }
 }
 
-fn press(): view {
+fn caption(): view {
     return @label(value = "x");
 }
-
-let icon: view = @label(value = "x");
-let image: text = "x";

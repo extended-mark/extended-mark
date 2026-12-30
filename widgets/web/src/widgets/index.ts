@@ -3,9 +3,9 @@
 
 import type { ViewWidget } from "../draw.js";
 import { bullets, code, divider, footnote, heading, item, math, paragraph, quote, table } from "./blocks.js";
-import { field, icon, image, label, overlay, press, slider } from "./controls.js";
+import { field, icon, image, label, meter, overlay, press, slider } from "./controls.js";
 import { canvas, circle, handle, layer, path, place, shade } from "./gfx.js";
-import { cell, flex, frame, grid, sizing } from "./layout.js";
+import { card, cell, flex, frame, grid, sizing } from "./layout.js";
 import { plane, spot } from "./plane.js";
 import { bold, codeSpan, inlineImage, inlineMath, italic, lineBreak, link, noteMark, strike, words } from "./rich.js";
 
@@ -35,6 +35,7 @@ export const widgets: Record<string, ViewWidget> = {
   "core/icon": icon,
   "core/press": press,
   "core/field": field,
+  "core/meter": meter,
   "core/slider": slider,
   "core/overlay": overlay,
   "core/canvas": canvas,
@@ -45,6 +46,7 @@ export const widgets: Record<string, ViewWidget> = {
   "core/handle": handle,
   "core/shade": shade,
   "core/frame": frame,
+  "core/card": card,
   "core/flex": flex,
   "core/grid": grid,
   "core/cell": cell,

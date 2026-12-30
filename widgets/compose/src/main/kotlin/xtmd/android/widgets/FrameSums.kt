@@ -25,12 +25,25 @@ internal class FrameSums(
     val to: Int? = null,
     val shares: List<Float> = emptyList(),
     val columns: Int? = null,
+    /** How wide a child is worth being beside others. */
+    val each: Float? = null,
     val gap: Float = 0f,
 ) {
     /** Whether its children stay on one line which scrolls. */
     val scrolls get() = across && columns == null && shares.isEmpty() && narrow == "SCROLL"
 
+    /** Whether each child is as high as the line it stands on. */
+    val fills get() = align == "STRETCH" && (across || columns != null)
+
     private fun gaps(n: Int) = gap * maxOf(0, n - 1)
+
+    private fun share(k: Int) = shares.getOrElse(k) { 1f }
+
+    /** The room on one line at which each child has what it needs, at its share of it. */
+    private fun beside(kids: List<Float>): Float {
+        val all = kids.indices.map(::share).sum()
+        return (kids.withIndex().maxOfOrNull { (k, w) -> maxOf(w, each ?: 0f) * all / share(k) } ?: 0f) + gaps(kids.size)
+    }
 
     /** How wide the frame is where nothing limits it. */
     fun likes(kids: List<Child>): Float {
@@ -39,6 +52,7 @@ internal class FrameSums(
             columns != null -> most * columns + gaps(columns)
             !across -> most
             shares.isNotEmpty() -> (kids.zip(shares).maxOfOrNull { (k, s) -> maxOf(k.likes, k.least) * shares.sum() / s } ?: 0f) + gaps(shares.size)
+            each != null -> beside(kids.map { maxOf(it.likes, it.least) })
             else -> kids.map { maxOf(it.likes, it.least) }.sum() + gaps(kids.size)
         }
     }
@@ -49,7 +63,7 @@ internal class FrameSums(
         return when {
             columns != null -> most * columns + gaps(columns)
             !across -> most
-            shares.isNotEmpty() -> (kids.zip(shares).maxOfOrNull { (k, s) -> k * shares.sum() / s } ?: 0f) + gaps(shares.size)
+            shares.isNotEmpty() && narrow != "STACK" -> (kids.zip(shares).maxOfOrNull { (k, s) -> k * shares.sum() / s } ?: 0f) + gaps(shares.size)
             narrow == "KEEP" -> kids.sum() + gaps(kids.size)
             narrow == "SCROLL" -> 8 * em
             else -> most
@@ -71,11 +85,18 @@ internal class FrameSums(
                 else -> Across(line, 0f, room)
             }
         }
-        if (shares.isNotEmpty()) {
+        if (shares.isNotEmpty() && narrow != "STACK") {
             val c = shares.size
             val free = maxOf(0f, room - gaps(c))
             val widths = shares.map { free * it / shares.sum() }
             return List(n) { Across(it / c, widths.take(it % c).sum() + gap * (it % c), widths[it % c]) }
+        }
+        if (each != null && narrow == "WRAP") {
+            // equally wide, as many on a line as there is room for
+            val least = minOf(maxOf(each, kids.maxOfOrNull { it.least } ?: 0f), room)
+            val c = ((room + gap + 0.01f) / (least + gap)).toInt().coerceIn(1, maxOf(1, n))
+            val w = (room - gaps(c)) / c
+            return List(n) { Across(it / c, (it % c) * (w + gap), w) }
         }
         return when (narrow) {
             "KEEP" -> line(0, room, kept(room, kids), 0)
@@ -87,16 +108,20 @@ internal class FrameSums(
                 }
             }
             "STACK" -> {
-                val most = kids.maxOfOrNull { it.least } ?: 0f
-                if (most * n + gaps(n) <= room) {
-                    val w = (room - gaps(n)) / maxOf(1, n)
-                    List(n) { Across(0, it * (w + gap), w) }
+                if (beside(kids.map { it.least }) <= room + 0.01f) {
+                    val all = kids.indices.map(::share).sum()
+                    var x = 0f
+                    List(n) { k ->
+                        val w = (room - gaps(n)) * share(k) / all
+                        Across(0, x, w).also { x += w + gap }
+                    }
                 } else {
                     List(n) { Across(it, 0f, room) }
                 }
             }
             else -> {
-                val widths = kids.map { minOf(maxOf(it.likes, it.least), room) }
+                // the one that gets the room left over starts from the least it is of use at
+                val widths = kids.mapIndexed { k, it -> minOf(if (to == k + 1) it.least else maxOf(it.likes, it.least), room) }
                 val out = ArrayList<Across>(n)
                 var from = 0
                 var line = 0

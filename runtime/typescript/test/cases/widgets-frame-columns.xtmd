@@ -1,0 +1,11 @@
+widget sample() {
+    view {
+        @frame(columns = 2, gap = space.S) {
+            @label(value = "one");
+            @label(value = "two");
+            @label(value = "three");
+        }
+    }
+}
+@@@
+@sample;

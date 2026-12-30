@@ -272,7 +272,7 @@ jobs:
         run: node tools/release/build-ts.mjs --only renderers/dom,apps/playground --needed
       - name: The notes for agents, the docs and the tools
         run: |
-          node --test tools/ci/test/*.test.mjs tools/release/test/build-ts.test.mjs tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
+          node --test tools/ci/test/*.test.mjs tools/release/test/build-ts.test.mjs tools/release/test/check-numbers.test.mjs tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
           node tools/docs/md.mjs --check
           node tools/llm/check.mjs
       - name: The pre-commit checks, and the table of what each release removes

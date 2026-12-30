@@ -48,7 +48,6 @@ COPY apps/playground ./apps/playground
 # the docs, which are pages of the site
 COPY docs ./docs
 # the pack the answer on Home is written with
-COPY examples/blocks/blocks.xtmdpack ./examples/blocks/blocks.xtmdpack
 # each package installed, then built, in the order they need each other: npm copies a file:
 # package (or links it) as it is then, so what it needs is built first. The packages' tests
 # need the xtmd binary (extended-mark), which isn't built here
@@ -74,7 +73,6 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # the packs a page may import (server.mjs: PACKS), where they are in the repo
 COPY examples/graphs ./examples/graphs
-COPY examples/blocks/blocks.xtmdpack ./examples/blocks/blocks.xtmdpack
 COPY --from=ui /src/apps/playground/server.mjs /src/apps/playground/package.json ./apps/playground/
 COPY --from=ui /src/apps/playground/examples ./apps/playground/examples
 COPY --from=ui /src/apps/playground/dist ./apps/playground/dist

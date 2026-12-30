@@ -25,7 +25,7 @@ let half: number = limit / 2;
 let worked: int = area(3);
 let rows: list<row> = [row { of = fn() { return limit; } }];
 let note: rich_text = "so **far**";
-let still: view = @column {
+let still: view = @frame {
     @label(value = "\{limit}");
 };
 let moving: int = $state.n;

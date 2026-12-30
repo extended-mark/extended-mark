@@ -13,8 +13,8 @@ publish = false
 name = "xtmd_egui_widgets"
 
 [dependencies]
-xtmd-runtime = { path = "../../runtime/rust", version = "0.4.0" }
-xtmd = { path = "../../compiler/xtmd", version = "0.4.0", default-features = false }
+xtmd-runtime = { path = "../../runtime/rust", version = "0.4.1" }
+xtmd = { path = "../../compiler/xtmd", version = "0.4.1", default-features = false }
 serde_json.workspace = true
 egui = { version = "0.37" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

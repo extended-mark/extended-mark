@@ -6,8 +6,8 @@ let names: list<text> = ["api", "worker"];
 @@@
 # Indented blocks
 
-@titled(title = "Build") {
-    @slot body {
+@section(title = "Build") {
+    @if (true) {
         It passed in **4 minutes**.
 
         ```sh

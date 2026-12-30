@@ -15,4 +15,5 @@ The compiler takes the widest any platform draws: a large text is 22 on Android 
 4.3 em there. A press in a frame has 16 dp beside its text on Android, not Material's 24, to keep to 2.1 em.
 Letter widths are a table (widest), held to each platform's fonts by tools/frames/texts.json.
 In egui a press's text wraps, and a box or a button fills the column it is in (kit::filled).
+Two groups in a row on the page itself stand space.XL apart: style.css, egui lib.rs show, Compose Parts.
 Not laid out here: a plane's and a canvas's own children. Not held: text at 200 % on a page under 640.

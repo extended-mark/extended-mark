@@ -191,6 +191,36 @@ fn a_loops_rows_keep_their_widgets_variables_by_item_not_by_position() {
 }
 
 #[test]
+fn the_rows_of_a_list_the_page_writes_out_stay_whatever_is_in_them_now() {
+    let mut p = page(include_str!("../../typescript/test/cases/runtime-rows-of-a-list-the-page-writes-stay.xtmd"));
+    let who = |p: &Page| (0..2).map(|k| p.at(&format!("s0/s0[{}]/s2", k)).unwrap().id.clone()).collect::<Vec<_>>();
+    let first = who(&p);
+    click(&mut p, "s0/s0[1]/s1/s0");
+    // the press the reader is on changes the list it is in, and is still the same press: a renderer keeps its focus
+    click(&mut p, "s0/s0[1]/s2");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Large (yours): 1"));
+    assert_eq!(who(&p), first);
+    // another list written in the same loop has rows of its own, and coming back makes the first ones again
+    click(&mut p, "s1");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Two years: 0"));
+    assert!(who(&p).iter().all(|k| !first.contains(k)));
+    click(&mut p, "s1");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Large (yours): 0"));
+    assert_eq!(who(&p), first);
+}
+
+#[test]
+fn a_list_kept_in_a_variable_has_its_items_and_not_its_places() {
+    let mut p = page("widget row(t: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{t}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n}\n\nwidget board() {\n    mut names: list<text> = [\"a\", \"b\"];\n    view {\n        for (t in names) {\n            @row(t = t);\n        }\n        @press(label = \"Drop\", click = fn() { names.remove(\"a\"); });\n        @press(label = \"Anew\", click = fn() { names = [\"b\", \"c\"]; });\n    }\n}\n@@@\n@board;\n");
+    click(&mut p, "s0/s0[1]/s1/s0");
+    click(&mut p, "s0/s2");
+    assert_eq!(p.observe_tree()["s0/s0[0]/s1/s0"].props["label"], text("b: 1"));
+    // a list put in the variable is another, with items of its own
+    click(&mut p, "s0/s3");
+    assert_eq!(p.observe_tree()["s0/s0[0]/s1/s0"].props["label"], text("b: 0"));
+}
+
+#[test]
 fn a_widget_that_fails_while_drawing_is_a_notice_and_is_tried_again() {
     let mut p = page("$state {\n    parts: int 0... = 0;\n}\n\nwidget share() {\n    view {\n        @label(value = \"Each: \\{100 / $state.parts}\");\n    }\n}\n@@@\n@share;\n\nAfter.\n");
     assert_eq!(p.take_outcome().failures, vec![refused_code("failure.number", "s0")]);
@@ -356,7 +386,7 @@ fn a_spot_outside_its_planes_bounds_is_a_warning_once_as_it_moves_out() {
 
 #[test]
 fn a_widget_in_a_list_slot_writes_its_markdown_with_its_inputs() {
-    let mut p = page("widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{label}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @stack {\n            @tally(label = \"a\");\n            @tally(label = \"b\");\n        }\n    }\n}\n@@@\n@pile;\n");
+    let mut p = page("widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{label}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @frame {\n            @tally(label = \"a\");\n            @tally(label = \"b\");\n        }\n    }\n}\n@@@\n@pile;\n");
     // as the compiler writes it, with the values it has now
     assert_eq!(p.markdown().unwrap(), "a has 0\n\nb has 0\n");
     let press = p.observe_tree().into_iter().find(|(_, m)| m.props.get("label") == Some(&text("a: 0"))).unwrap().0;
@@ -369,8 +399,8 @@ fn a_widget_in_a_list_slot_writes_its_markdown_with_its_inputs() {
 
 #[test]
 fn a_widget_of_another_kind_at_a_key_keeps_its_own_variables() {
-    let mut p = page("$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = \"one \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = \"two \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = \"swap\", click = fn() { $state.which = !$state.which; });\n        @stack {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n");
-    let at = "s0/s1/s1[0]/s3/s0";
+    let mut p = page("$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = \"one \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = \"two \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget layers() {\n    slot children: list<view>;\n\n    view {\n        for (c in children) {\n            @c;\n        }\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = \"swap\", click = fn() { $state.which = !$state.which; });\n        @layers {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n");
+    let at = "s0/s1/s0[0]/s1/s0";
     click(&mut p, at);
     assert_eq!(p.observe_tree()[at].props["label"], text("one 1"));
     click(&mut p, "s0/s0");

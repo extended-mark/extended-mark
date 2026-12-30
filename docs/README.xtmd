@@ -6,9 +6,9 @@ record door {
 //@about Pages to begin with, a box each. In Markdown they are a list.
 widget doors(doors: list<door>[1...]) {
     view {
-        @frame(align = align.STRETCH, gap = space.M) {
+        @frame {
             for (d in doors) {
-                @column(gap = space.XS, pad = space.L, stroke = color.LINE, radius = radius.CARD) {
+                @card {
                     @paragraph(value = d.title);
                     @label(value = d.about, tone = color.MUTED);
                 }

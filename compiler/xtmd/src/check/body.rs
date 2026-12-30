@@ -754,7 +754,9 @@ impl Checker {
     }
 
     fn visible_in_widget(&self, cx: &Cx, name: &str) -> bool {
-        cx.widget.as_ref().map_or(false, |w| w.inputs.iter().any(|i| i.0 == name) || w.cells.iter().any(|c| c.0 == name) || w.slots.iter().any(|s| s.0 == name))
+        // a rule of `$state` reads its fields by their own names
+        let field = cx.state_rules && cx.state.as_ref().is_some_and(|fields| fields.iter().any(|f| f.0 == name));
+        field || cx.widget.as_ref().map_or(false, |w| w.inputs.iter().any(|i| i.0 == name) || w.cells.iter().any(|c| c.0 == name) || w.slots.iter().any(|s| s.0 == name))
     }
 
     fn case(&mut self, cx: &mut Cx, target: &ast::Expr, name: &ast::Ident, args: Option<&ast::Group<ast::Arg>>, expect: Option<&Ty>, span: Span) -> (ir::Expr, Ty) {

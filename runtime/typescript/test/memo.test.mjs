@@ -94,7 +94,7 @@ test("a view's let read in a slot's rows is followed (#14005)", () => {
 
     view {
         let lock: bool = locked();
-        @column {
+        @frame {
             for (i in 0..2) {
                 @press(label = lock ? "locked \\{i}" : "open \\{i}", click = fn() { chosen = i; });
             }
@@ -126,7 +126,7 @@ widget rows(items: list<text>) {
     event pick(at: number);
     view {
         for (p, x in items) {
-            @column {
+            @frame {
                 @press(label = "\\{p}: \\{x}", click = fn() { invoke pick(p); });
             }
         }
@@ -228,39 +228,37 @@ test("the runtime makes up no value for a slot the IR doesn't fill", () => {
 // What reaches a slot only through the caller's own values: the cases have no page of this shape, so
 // they don't find a memo that forgets it.
 const SLOTS = {
-  "a let, two slots deep": `@column {
-            @row {
+  "a let, two slots deep": `@frame {
+            @frame(direction = direction.ACROSS) {
                 @label(value = "on \\{on}");
             }
         }`,
-  "a let's branch": `@column {
+  "a let's branch": `@frame {
             if (on) {
                 @label(value = "yes");
             } else {
                 @label(value = "no");
             }
         }`,
-  "a match on a let": `@titled(title = "f") {
-            body {
-                match (on) {
-                    case true {
-                        @label(value = "yes");
-                    }
-                    case false {
-                        @label(value = "no");
-                    }
+  "a match on a let": `@section(title = "f") {
+            match (on) {
+                case true {
+                    @label(value = "yes");
+                }
+                case false {
+                    @label(value = "no");
                 }
             }
         }`,
-  "a let in a loop": `@column {
+  "a let in a loop": `@frame {
             for (i in 0..2) {
                 let mine: text = on ? "yes \\{i}" : "no \\{i}";
-                @row {
+                @frame(direction = direction.ACROSS) {
                     @label(value = mine);
                 }
             }
         }`,
-  "a handler": `@column {
+  "a handler": `@frame {
             @press(label = "keep", click = fn() { kept = on; });
         }`,
   "a widget that places its slot twice": `@twice {
@@ -273,10 +271,10 @@ for (const [name, view] of Object.entries(SLOTS)) {
     const ir = source(`widget twice() {
     slot body: view;
     view {
-        @column {
+        @frame {
             @body;
         }
-        @column {
+        @frame {
             @body;
         }
     }

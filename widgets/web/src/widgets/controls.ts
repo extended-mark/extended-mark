@@ -5,7 +5,7 @@
 
 import { Num } from "@extended-mark/runtime/num";
 import type { Node as Drawn } from "@extended-mark/runtime";
-import { exact, flag, kase, nodes, range, str } from "../values.js";
+import { exact, flag, kase, nodes, num, range, str } from "../values.js";
 import { FILLED, GLYPHS } from "../icons.js";
 import { safeSrc } from "../rich.js";
 import type { ViewWidget } from "../draw.js";
@@ -229,6 +229,18 @@ export const slider: ViewWidget = (d, ctx) => {
   });
   on(input, "click", claim);
   return h("div", "slider", {}, [h("label", "slider.label", { for: id }, [str(d.inputs.label)]), input, h("output", "slider.value", { for: id, "aria-hidden": "true" }, [shown])]);
+};
+
+// ---- meter
+
+export const meter: ViewWidget = (d, ctx) => {
+  const most = num(d.inputs.max) ?? 100;
+  const value = Math.min(Math.max(num(d.inputs.value) ?? 0, 0), most);
+  const el = h("div", "meter", { role: "meter", "aria-label": str(d.inputs.label) || undefined, "aria-valuemin": "0", "aria-valuemax": `${most}`, "aria-valuenow": `${value}` }, [h("div", "meter.fill", {})]);
+  const fill = (el.children as VNode[])[0];
+  css(fill, "width", `${most > 0 ? +((value / most) * 100).toFixed(2) : 0}%`);
+  css(fill, "background", ctx.tokens.color(d.inputs.tone));
+  return el;
 };
 
 // ---- overlay

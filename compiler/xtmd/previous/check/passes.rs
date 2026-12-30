@@ -3,7 +3,19 @@
 use crate::previous::check::body::{Cx, Local, LocalKind, LITERAL_MARK};
 use crate::previous::check::ty::Ty;
 use crate::previous::check::*;
-use crate::previous::eval::{interp::Constants, FailKind, Machine, Program};
+use std::collections::HashSet;
+use crate::previous::eval::{interp::Constants, FailKind, Failure, Fixed, Machine, Program};
+
+/// What stands in for core/entities.xtmdpack: its table is [`entities`].
+pub(crate) const NO_ENTITIES: &str = "package core;\n\nlet entities: map<text> = map { entries = [] };\n";
+
+/// core's `entities`, as checking its file gives it.
+fn entities() -> crate::previous::eval::Value {
+    use crate::previous::eval::Value;
+    let record = |ty: &str, fields: Vec<(&str, Value)>| Value::Record(Rc::new(crate::previous::eval::value::Record { ty: Rc::from(ty), fields: fields.into_iter().map(|(n, v)| (Rc::from(n), v)).collect() }));
+    let entries = crate::previous::syntax::markdown::ENTITIES.iter().map(|(k, v)| record("record", vec![("key", Value::text(k)), ("value", Value::text(v))])).collect();
+    record("core/map", vec![("entries", Value::list(entries, &mut 0))])
+}
 
 impl Checker {
     pub(crate) fn bodies(&mut self) {
@@ -66,7 +78,7 @@ impl Checker {
                                 cx.scopes.last_mut().unwrap().push(Local { name: fl.name.clone(), ty: fl.ty.clone(), mutable: false, kind: LocalKind::Plain, known: Some(crate::previous::check::proof::Known::of(&fl.ir)), own_origin: false });
                             }
                             let b = self.block(&mut cx, &req.body);
-                            rules.push(ir::Require { message: text_of(&req.message), reads: Vec::new(), body: b });
+                            rules.push(ir::Require { warn: req.warn, message: text_of(&req.message), body: b, reads: Default::default() });
                         }
                     }
                     self.out.requires.insert(d, rules);
@@ -76,7 +88,7 @@ impl Checker {
             }
         }
         // tokens blocks
-        for (d, case, file, value) in self.token_values.clone().into_iter().skip(self.from.tokens) {
+        for (d, case, file, value) in self.token_values.iter().skip(self.from.tokens).cloned().collect::<Vec<_>>() {
             let DefKind::Token { value: vt, cases, .. } = self.defs[d].kind.clone() else { continue };
             let mut cx = Cx::new(file);
             let carrying = cases.iter().find(|c| c.name == case).map_or(false, |c| !c.fields.is_empty());
@@ -97,6 +109,8 @@ impl Checker {
                     self.out.channel_defaults.insert((c, v.name.clone()), x);
                 }
             }
+            let refs = self.channels[c].token_refs.clone();
+            self.channels[c].tokens = self.extern_tokens(file, &refs);
         }
         // lets
         for l in self.from.lets..self.lets.len() {
@@ -138,8 +152,8 @@ impl Checker {
             cells: Vec::new(),
             requires: Vec::new(),
             fns: Vec::new(),
-            view: nodes.clone(),
-            markdown: nodes,
+            view: nodes,
+            markdown: None,
             levels: Vec::new(),
         });
     }
@@ -171,6 +185,9 @@ impl Checker {
                             self.want(&cx, e, &x, &ti, format!("`$state.{}`", f.name.name));
                             x
                         });
+                        if self.holds_calls(&t, 0) {
+                            self.error(file, codes::VIEW_IN_MUT, f.ty.span, "`$state` holds data, and a view or a rich_text is a list of calls: keep the text, and make the calls from it where they are placed");
+                        }
                         irf.push(ir::Field { name: f.name.name.clone(), ty: ti, mutable: false, default: d });
                     }
                     ast::Member::Require(r) => {
@@ -179,7 +196,7 @@ impl Checker {
                         cx.state_rules = true;
                         cx.ret = Some(Some(Ty::Bool));
                         let b = self.block(&mut cx, &r.body);
-                        rules.push(ir::Require { message: text_of(&r.message), reads: Vec::new(), body: b });
+                        rules.push(ir::Require { warn: r.warn, message: text_of(&r.message), body: b, reads: Default::default() });
                     }
                 }
             }
@@ -192,18 +209,18 @@ impl Checker {
             };
             let mut fns = Vec::new();
             for f in e.fns.iter() {
-                // the app calls it with values of its own and reads nothing back (page 6)
+                // the host calls it with values of its own and reads nothing back (page 6)
                 if let Some(ast::RetType::Type(t)) = &f.sig.ret {
-                    self.error(file, codes::RETURN, t.span, format!("`{}.{}` is called by the app, which reads nothing back: an exposed fn returns nothing, so leave out its return type", e.name.name, f.sig.name.name));
+                    self.error(file, codes::RETURN, t.span, format!("`{}.{}` is called by the host, which reads nothing back: an exposed fn returns nothing, so leave out its return type", e.name.name, f.sig.name.name));
                 }
                 for p in f.sig.params.iter().filter(|p| p.mutable) {
-                    self.error(file, codes::EXPOSED_MUT, p.name.span, format!("`{}` can't be `mut`: the app gives `{}.{}` its values, and an exposed fn takes them as constants", p.name.name, e.name.name, f.sig.name.name));
+                    self.error(file, codes::EXPOSED_MUT, p.name.span, format!("`{}` can't be `mut`: the host gives `{}.{}` its values, and an exposed fn takes them as constants", p.name.name, e.name.name, f.sig.name.name));
                 }
                 let mut cx = Cx::new(file);
                 cx.state = fields.clone();
                 // a return type written is reported above, once: its `return`s aren't again
                 cx.ret = Some(if matches!(f.sig.ret, Some(ast::RetType::Type(_))) { Some(Ty::Err) } else { None });
-                // the app calls an exposed fn: an action
+                // the host calls an exposed fn: an action
                 cx.action = true;
                 cx.exposed = true;
                 cx.fn_depth = cx.scopes.len();
@@ -214,22 +231,22 @@ impl Checker {
                     cx.scopes.last_mut().unwrap().push(Local { name: p.name.clone(), ty: p.ty.clone(), mutable: p.mutable, kind: LocalKind::Plain, known: Some(crate::previous::check::proof::Known::of(&p.ir)), own_origin: false });
                 }
                 let body = f.body.as_ref().map(|b| self.block(&mut cx, b)).unwrap_or_default();
-                fns.push(ir::ExposeFns { name: f.sig.name.name.clone(), params: ps.iter().map(|p| ir::Param { name: p.name.clone(), ty: p.ir.clone(), mutable: false }).collect(), body });
+                fns.push(ir::ExposeFns { name: f.sig.name.name.clone(), params: ps.iter().map(|p| ir::Param { name: p.name.clone(), ty: p.ir.clone(), mutable: false }).collect(), body, writes: Default::default() });
             }
             self.out.exposes.push(ir::Expose { channel, fns });
         }
     }
 
-    /// The program so far, for the evaluator.
-    pub fn program(&mut self) -> Program {
-        let saved_out = self.out.clone();
-        let saved_handlers = self.handlers.clone();
-        let m = self.module_ir();
-        self.out = saved_out;
-        self.handlers = saved_handlers;
-        let mut p = Program::from_module(&m);
+    /// The program so far, for the evaluator: core's, made once, and what this compile declares.
+    pub fn program(&self) -> Program {
+        let mut p = self.base.as_deref().cloned().unwrap_or_default();
+        for d in self.decls_changed(&self.out).chain(self.decls_from(&self.out, self.from)) {
+            p.add(&d);
+        }
         for (k, v) in &self.constants {
-            p.lets.insert(k.clone(), v.clone());
+            if !self.base.as_ref().map_or(false, |b| b.lets.contains_key(k)) {
+                p.lets.insert(k.clone(), v.clone());
+            }
         }
         p
     }
@@ -239,7 +256,11 @@ impl Checker {
         let prog = self.program();
         // literals: `"2026-11-20"` where a date is wanted is date.from("2026-11-20"), now
         let mut errors: Vec<(usize, Span, String)> = Vec::new();
+        // records' `warn` rules that constants break
+        let mut warned: Vec<(usize, Span, String)> = Vec::new();
         let pending = std::mem::take(&mut self.pending);
+        // a surface's fns are signatures, so a literal there is kept as written, never worked out
+        let surfaces: std::collections::HashSet<usize> = (0..self.files.len()).filter(|f| self.files[*f].pack.contains('@')).collect();
         {
             let mut patch = |e: &mut ir::Expr| {
                 let ir::Expr::Call(c) = e else { return };
@@ -247,7 +268,11 @@ impl Checker {
                 let inner = c.args[0].clone();
                 let mut m = Machine::new(&prog, Box::new(Constants));
                 match m.eval(&inner) {
-                    Ok(crate::previous::eval::Value::Opt(Some(v))) => *e = v.to_ir(),
+                    Ok(crate::previous::eval::Value::Opt(Some(v))) => {
+                        let p = &pending[id];
+                        warned.extend(m.warned.iter().map(|w| (p.file, p.span, w.clone())));
+                        *e = v.to_ir()
+                    }
                     Ok(_) => {
                         let p = &pending[id];
                         let why = m.last_rule.clone().map(|r| format!(": {}", r)).unwrap_or_default();
@@ -255,6 +280,7 @@ impl Checker {
                         *e = inner;
                     }
                     Err(f) if f.kind == FailKind::NotConstant => *e = inner,
+                    Err(_) if surfaces.contains(&pending[id].file) => *e = inner,
                     Err(f) => {
                         let p = &pending[id];
                         errors.push((p.file, p.span, format!("working out this literal failed: {}", f.message)));
@@ -262,7 +288,7 @@ impl Checker {
                     }
                 }
             };
-            walk_out(&mut self.out, &mut patch);
+            walk_out(&mut self.out, self.from.defs, &mut patch);
             for h in &mut self.handlers {
                 for s in &mut h.body {
                     walk_stmt(s, &mut patch);
@@ -284,6 +310,7 @@ impl Checker {
         let links = links_value(&self.prose_links);
         let mut errors: Vec<(usize, Span, String)> = Vec::new();
         let mut literal_errors: Vec<(usize, Span, String)> = Vec::new();
+        let mut blocks_in: Vec<(usize, Span, String)> = Vec::new();
         {
             let mut patch = |e: &mut ir::Expr| {
                 let ir::Expr::Call(c) = e else { return };
@@ -292,6 +319,7 @@ impl Checker {
                 let holes = t.holes.clone();
                 let placeholders: Vec<crate::previous::eval::Value> = (0..holes.len()).map(|k| placeholder_hole(k)).collect();
                 let mut m = Machine::new(&prog, Box::new(Constants));
+                m.md_native = true;
                 let tpl = match template_value(&mut m, &t.pieces, placeholders) {
                     Ok(v) => v,
                     Err(_) => return,
@@ -299,14 +327,27 @@ impl Checker {
                 let p = &pending[id];
                 // in code, a literal is its type's `from`; a document's prose also sees its link definitions
                 let literal = p.ty.strip_prefix("literal:");
-                let out = if t.ty.name == "core/rich_text" && literal.is_none() {
-                    m.call("core/rich_text.read", vec![crate::previous::eval::Binding::Value(tpl), crate::previous::eval::Binding::Value(links.clone())])
+                let rich = t.ty.name == "core/rich_text";
+                let out = if rich && literal.is_none() {
+                    m.call("core/md_inline", vec![crate::previous::eval::Binding::Value(tpl), crate::previous::eval::Binding::Value(links.clone())])
+                } else if rich {
+                    m.call("core/md_read", vec![crate::previous::eval::Binding::Value(tpl)])
                 } else {
                     m.call(&format!("{}.from", t.ty.name), vec![crate::previous::eval::Binding::Value(tpl)])
                 };
                 match out {
                     Ok(Some(crate::previous::eval::Value::Opt(Some(v)))) => {
-                        *e = if t.ty.name == "core/rich_text" { rich_ir(&v, &holes) } else { put_holes(v.to_ir(), &holes) };
+                        let mut lower = crate::previous::check::rich::Rich::new(&holes, &p.holes);
+                        *e = match (rich, literal) {
+                            (true, None) => lower.sentence(Some(&v)),
+                            (true, Some(_)) => lower.literal(&v),
+                            _ => put_holes(v.to_ir(), &holes),
+                        };
+                        if let (ir::Expr::Rich(r), Some(of)) = (&*e, &p.sentence_for) {
+                            if r.blocks {
+                                blocks_in.push((p.file, p.span, of.clone()));
+                            }
+                        }
                     }
                     Ok(_) => {
                         let why = m.last_rule.clone().map(|r| format!(": {}", r)).unwrap_or_default();
@@ -318,7 +359,7 @@ impl Checker {
                     Err(f) => errors.push((p.file, p.span, format!("reading this Markdown failed: {}", f.message))),
                 }
             };
-            walk_out(&mut self.out, &mut patch);
+            walk_out(&mut self.out, self.from.defs, &mut patch);
             for h in &mut self.handlers {
                 for s in &mut h.body {
                     walk_stmt(s, &mut patch);
@@ -331,27 +372,45 @@ impl Checker {
         for (file, span, msg) in literal_errors {
             self.error(file, codes::LITERAL, span, msg);
         }
+        for (file, span, of) in blocks_in {
+            self.error(file, codes::SENTENCE, span, format!("`{}` takes a sentence, and this literal is blocks of Markdown", of));
+        }
         // constant lets, each once the ones it reads are known
         let mut prog = self.program();
-        let mut left: Vec<usize> = (self.from.lets..self.lets.len()).collect();
+        let mut left: Vec<(usize, Failure)> = (self.from.lets..self.lets.len()).map(|l| (l, Failure::new(FailKind::NotConstant, String::new()))).collect();
+        if let Some(k) = left.iter().position(|(l, _)| &*self.files[self.lets[*l].file].src == NO_ENTITIES) {
+            let (l, _) = left.swap_remove(k);
+            let v = entities();
+            let full = self.lets[l].full.clone();
+            prog.lets.insert(full.clone(), v.clone());
+            self.out.let_values.insert(l, v.to_ir());
+            self.constants.insert(full, v);
+        }
         loop {
             let mut progress = false;
             let mut still = Vec::new();
-            for l in left {
+            for (l, _) in left {
                 let Some(value) = self.out.let_values.get(&l).cloned() else { continue };
-                let out = {
-                    let mut m = Machine::new(&prog, Box::new(Constants));
-                    m.eval(&value)
+                let (out, told) = {
+                    let mut m = Machine::new(&prog, Box::new(Fixed));
+                    (m.eval(&value), m.warned)
                 };
                 match out {
+                    // a widget, or code held to run later, that reads what changes
+                    Ok(_) if self.reads_moving(&prog, &value).is_some() => {
+                        let why = self.reads_moving(&prog, &value).unwrap();
+                        still.push((l, Failure::new(FailKind::NotConstant, why)))
+                    }
                     Ok(v) => {
+                        let (file, span) = (self.lets[l].file, self.lets[l].span);
+                        warned.extend(told.into_iter().map(|w| (file, span, w)));
                         let full = self.lets[l].full.clone();
                         prog.lets.insert(full.clone(), v.clone());
                         self.constants.insert(full, v.clone());
                         self.out.let_values.insert(l, v.to_ir());
                         progress = true;
                     }
-                    Err(f) if f.kind == FailKind::NotConstant => still.push(l),
+                    Err(f) if f.kind == FailKind::NotConstant => still.push((l, f)),
                     Err(_) if self.failed_lets.contains(&l) => {}
                     Err(f) => {
                         let (file, span) = (self.lets[l].file, self.lets[l].span);
@@ -364,12 +423,24 @@ impl Checker {
                 break;
             }
         }
+        // one that reads another that isn't a constant is told by that one
+        let moving: HashSet<String> = left.iter().map(|(l, _)| self.lets[*l].full.clone()).collect();
+        for (l, f) in left {
+            let Some(x) = self.out.let_values.get(&l).cloned() else { continue };
+            if self.failed_lets.contains(&l) || f.message.starts_with("Let(") && reads_lets(&x).iter().any(|n| moving.contains(n)) {
+                continue;
+            }
+            let why = if f.message.contains("only known when the page runs") { "it reads what is only known when the page runs".into() } else { f.message };
+            let (file, span, name) = (self.lets[l].file, self.lets[l].span, self.lets[l].name.clone());
+            self.error(file, codes::LET_NOT_CONSTANT, span, format!("a `let` at the top of a file is a constant, and `{name}` isn't: {why}. A fn gives a value that changes: `fn {name}(): … {{ return …; }}`, read as `{name}()`"));
+        }
         // token values: constants, with their records' rules checked now
-        for (d, case, file, src) in self.token_values.clone().into_iter().skip(self.from.tokens) {
+        for (d, case, file, src) in self.token_values.iter().skip(self.from.tokens).cloned().collect::<Vec<_>>() {
             let Some(x) = self.out.token_values.get(&(d, case.clone())).cloned() else { continue };
-            let mut m = Machine::new(&prog, Box::new(Constants));
+            let mut m = Machine::new(&prog, Box::new(Fixed));
             match m.eval(&x) {
                 Ok(v) => {
+                    warned.extend(m.warned.iter().map(|w| (file, src.span, w.clone())));
                     self.out.token_values.insert((d, case), v.to_ir());
                 }
                 Err(f) if f.kind == FailKind::NotConstant => {}
@@ -377,12 +448,14 @@ impl Checker {
             }
         }
         // defaults that are constants become their values
-        let keys: Vec<(DefId, String)> = self.out.defaults.keys().cloned().collect();
+        let keys: Vec<(DefId, String)> = self.out.defaults.own().keys().cloned().collect();
         for k in keys {
-            let x = self.out.defaults[&k].clone();
-            let mut m = Machine::new(&prog, Box::new(Constants));
+            let x = self.out.defaults.own()[&k].clone();
+            let mut m = Machine::new(&prog, Box::new(Fixed));
             match m.eval(&x) {
                 Ok(v) if !matches!(v, crate::previous::eval::Value::Fn(_) | crate::previous::eval::Value::View(_)) => {
+                    let (file, span) = self.field_span(k.0, &k.1);
+                    warned.extend(m.warned.iter().map(|w| (file, span, w.clone())));
                     self.out.defaults.insert(k, v.to_ir());
                 }
                 Err(f) if !matches!(f.kind, FailKind::NotConstant | FailKind::Ir) => {
@@ -392,19 +465,48 @@ impl Checker {
                 _ => {}
             }
         }
-        let keys: Vec<(usize, String)> = self.out.channel_defaults.keys().cloned().collect();
+        let keys: Vec<(usize, String)> = self.out.channel_defaults.own().keys().cloned().collect();
         for k in keys {
-            let x = self.out.channel_defaults[&k].clone();
-            let mut m = Machine::new(&prog, Box::new(Constants));
+            let x = self.out.channel_defaults.own()[&k].clone();
+            let mut m = Machine::new(&prog, Box::new(Fixed));
             if let Ok(v) = m.eval(&x) {
                 self.out.channel_defaults.insert(k, v.to_ir());
             }
         }
         // contracts: every proof, now that the constants are known
         self.settle_proofs(&prog);
-        self.settle_spots(&prog);
         self.settle_widget_requires(&prog);
+        warned.sort_by(|a, b| (a.0, a.1.start, &a.2).cmp(&(b.0, b.1.start, &b.2)));
+        warned.dedup();
+        for (file, span, message) in warned {
+            self.warning(file, codes::WARN, span, format!("this warns: {}", message));
+        }
         self.known_at.clear();
+    }
+
+    /// What code in a value reads that can be another value later, through the fns it calls: a lambda and a
+    /// sentence's holes are worked out when they are used.
+    fn reads_moving(&self, prog: &Program, x: &ir::Expr) -> Option<String> {
+        let mut todo = vec![x.clone()];
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut why = None;
+        while let Some(mut x) = todo.pop() {
+            walk_expr(&mut x, &mut |e| match e {
+                ir::Expr::Get(ir::Get::State(n)) => why = Some(format!("it reads `$state.{n}`")),
+                ir::Expr::Get(ir::Get::Extern(n)) => why = Some(format!("it reads `{n}`, which the host gives")),
+                ir::Expr::Place(p) if matches!(p.root, ir::Root::State(_)) => why = Some("it reads `$state`".into()),
+                ir::Expr::Call(c) if seen.insert(c.name.clone()) => {
+                    if let Some(f) = prog.fns.get(&c.name) {
+                        // a fn's body, as the body of a fn held in a value
+                        todo.push(ir::Expr::Fn(Box::new(ir::Lambda { params: Vec::new(), returns: None, body: f.body.clone() })));
+                    } else if prog.externs.contains_key(&c.name) && !crate::previous::eval::natives::exists(&c.name) {
+                        why = Some(format!("it calls `{}`, an extern fn, which its supplier may replace", c.name));
+                    }
+                }
+                _ => {}
+            });
+        }
+        why
     }
 
     fn field_span(&self, d: DefId, name: &str) -> (usize, Span) {
@@ -419,6 +521,18 @@ impl Checker {
 }
 
 /// The document's link definitions as core's `map<text>`.
+/// The lets an expression reads, by full name.
+fn reads_lets(x: &ir::Expr) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut x = x.clone();
+    walk_expr(&mut x, &mut |e| {
+        if let ir::Expr::Get(ir::Get::Let(n)) = e {
+            out.push(n.clone());
+        }
+    });
+    out
+}
+
 fn links_value(links: &[(String, String)]) -> crate::previous::eval::Value {
     use crate::previous::eval::Value;
     use std::rc::Rc;
@@ -448,7 +562,7 @@ fn template_value(m: &mut Machine, pieces: &[String], holes: Vec<crate::previous
 }
 
 /// Which hole a placeholder text stands for.
-fn hole_of(s: &str) -> Option<usize> {
+pub(crate) fn hole_of(s: &str) -> Option<usize> {
     let mut it = s.chars();
     let c = it.next()?;
     if it.next().is_none() && ('\u{E000}'..='\u{F8FF}').contains(&c) {
@@ -459,7 +573,7 @@ fn hole_of(s: &str) -> Option<usize> {
 }
 
 /// The IR with each placeholder text replaced by its hole's expression.
-fn put_holes(mut x: ir::Expr, holes: &[ir::Expr]) -> ir::Expr {
+pub(crate) fn put_holes(mut x: ir::Expr, holes: &[ir::Expr]) -> ir::Expr {
     walk_expr(&mut x, &mut |e| {
         if let ir::Expr::Text(s) = e {
             if let Some(k) = hole_of(s) {
@@ -472,70 +586,28 @@ fn put_holes(mut x: ir::Expr, holes: &[ir::Expr]) -> ir::Expr {
     x
 }
 
-/// A rich_text value as the IR's `rich` form, its holes put back as expressions.
-fn rich_ir(v: &crate::previous::eval::Value, holes: &[ir::Expr]) -> ir::Expr {
-    use crate::previous::eval::Value;
-    use ir::SegmentSegmentPart as P;
-    let mut segments = Vec::new();
-    let Value::Record(r) = v else { return v.to_ir() };
-    let Some(Value::List(list)) = r.get("segments") else { return v.to_ir() };
-    for item in &list.items {
-        let Value::Record(seg) = &item.value else { continue };
-        let (Some(Value::Case(part)), Some(Value::Record(marks))) = (seg.get("part"), seg.get("marks")) else { continue };
-        let get = |n: &str| part.values.iter().find(|(k, _)| &**k == n).map(|(_, x)| x.clone());
-        let text = |n: &str| get(n).map(|x| x.to_ir());
-        let (kind, value, src, alt) = match &*part.name {
-            "TEXT" => match get("value") {
-                Some(Value::Text(t)) => match hole_of(&t) {
-                    Some(k) => {
-                        let h = holes.get(k).cloned().unwrap_or(ir::Expr::Text(String::new()));
-                        let is_view = !matches!(h, ir::Expr::Show(_) | ir::Expr::Text(_)) && !matches!(&h, ir::Expr::Get(_) | ir::Expr::Field(_) | ir::Expr::Call(_) | ir::Expr::Template(_) | ir::Expr::Op(_));
-                        (if is_view { P::View } else { P::Text }, Some(h), None, None)
-                    }
-                    None => (P::Text, Some(ir::Expr::Text(t.to_string())), None, None),
-                },
-                _ => (P::Text, text("value"), None, None),
-            },
-            "CODE" => (P::Code, text("value"), None, None),
-            "MATH" => (P::Math, get("tex").map(|x| put_holes(x.to_ir(), holes)), None, None),
-            "IMAGE" => (P::Image, None, text("src"), text("alt")),
-            "NOTE" => (P::Note, text("mark"), None, None),
-            "VIEW" => (P::View, text("child"), None, None),
-            _ => (P::Break, None, None, None),
-        };
-        let flag = |n: &str| matches!(marks.get(n), Some(Value::Bool(true)));
-        let link = match marks.get("link") {
-            Some(Value::Opt(Some(l))) => Some(l.to_ir()),
-            _ => None,
-        };
-        let any = flag("bold") || flag("italic") || flag("strike") || link.is_some();
-        let m = any.then(|| ir::Marks { bold: flag("bold"), italic: flag("italic"), strike: flag("strike"), link });
-        segments.push(ir::Segment { segment: ir::SegmentSegment { part: kind, value, src, alt, marks: m } });
-    }
-    ir::Expr::Rich(ir::Rich { segments })
-}
-
 pub(crate) fn text_of(t: &ast::TextLit) -> String {
     t.parts.iter().map(|p| if let ast::TextPart::Piece { raw, .. } = p { crate::previous::syntax::lexer::decode_piece(raw) } else { String::new() }).collect()
 }
 
-fn walk_out(out: &mut decl::Out, f: &mut dyn FnMut(&mut ir::Expr)) {
-    for b in out.fn_bodies.values_mut() {
+/// Every expression this compile made: those of what it is made on are done.
+fn walk_out(out: &mut decl::Out, first: DefId, f: &mut dyn FnMut(&mut ir::Expr)) {
+    for b in out.fn_bodies.own_mut().values_mut() {
         for s in b {
             walk_stmt(s, f);
         }
     }
-    for x in out.let_values.values_mut() {
+    for x in out.let_values.own_mut().values_mut() {
         walk_expr(x, f);
     }
-    for rs in out.requires.values_mut() {
+    for rs in out.requires.own_mut().values_mut() {
         for r in rs {
             for s in &mut r.body {
                 walk_stmt(s, f);
             }
         }
     }
-    for x in out.defaults.values_mut().chain(out.token_values.values_mut()).chain(out.channel_defaults.values_mut()).chain(out.case_defaults.values_mut()) {
+    for x in out.defaults.own_mut().values_mut().chain(out.token_values.own_mut().values_mut()).chain(out.channel_defaults.own_mut().values_mut()).chain(out.case_defaults.own_mut().values_mut()) {
         walk_expr(x, f);
     }
     if let Some(s) = &mut out.state {
@@ -557,13 +629,13 @@ fn walk_out(out: &mut decl::Out, f: &mut dyn FnMut(&mut ir::Expr)) {
             }
         }
     }
-    for (_, t) in &mut out.templates {
-        walk_template(t, f);
+    for (_, t) in out.templates.iter_mut().filter(|(d, _)| *d >= first) {
+        walk_template(Rc::make_mut(t), f);
     }
     if let Some(t) = &mut out.doc {
         walk_template(t, f);
     }
-    for ns in out.extern_markdown.values_mut() {
+    for ns in out.extern_markdown.own_mut().values_mut() {
         for n in ns {
             walk_node(n, f);
         }
@@ -586,7 +658,7 @@ pub(crate) fn walk_template(t: &mut ir::Template, f: &mut dyn FnMut(&mut ir::Exp
             walk_stmt(s, f);
         }
     }
-    for n in t.view.iter_mut().chain(t.markdown.iter_mut()) {
+    for n in t.view.iter_mut().chain(t.markdown.iter_mut().flatten()) {
         walk_node(n, f);
     }
 }
@@ -604,13 +676,8 @@ pub(crate) fn walk_expr(e: &mut ir::Expr, f: &mut dyn FnMut(&mut ir::Expr)) {
             }
         }
         X::Tokval(t) => walk_expr(&mut t.value, f),
-        X::Rich(r) => {
-            for s in &mut r.segments {
-                for x in [&mut s.segment.value, &mut s.segment.src, &mut s.segment.alt].into_iter().flatten() {
-                    walk_expr(x, f);
-                }
-            }
-        }
+        X::Rich(r) => std::sync::Arc::make_mut(&mut r.nodes).iter_mut().for_each(|n| walk_node(n, f)),
+        X::Sentence(x) => walk_expr(x, f),
         X::Template(t) => t.holes.iter_mut().for_each(|x| walk_expr(x, f)),
         X::View(v) => {
             v.args.values_mut().for_each(|x| walk_expr(x, f));

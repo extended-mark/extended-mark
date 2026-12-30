@@ -12,7 +12,9 @@ use serde_json::Value;
 
 use crate::migrate::ir::schema;
 
-pub mod v1;
+pub mod core;
+mod layout;
+pub(crate) mod walk;
 
 /// The resolved IR's version this xtmd prints.
 pub const VERSION: u64 = crate::decompile::RIR_SHAPE;
@@ -26,15 +28,15 @@ pub struct Step {
     pub run: fn(&mut Value, &mut Asked) -> Result<(), Vec<String>>,
 }
 
-/// The step this xtmd takes, from the release before it, 0.3.2's rir 1, to rir 2.
-pub static STEP: Option<Step> = Some(Step { from: 1, schema: v1::SCHEMA, run: v1::step });
+/// The step this xtmd takes, from the release before it, 0.4.0, whose resolved IR is rir 2 as this one's is.
+pub static STEP: Option<Step> = Some(Step { from: 2, schema: NOW, run: core::step });
 
 /// Whether the step is whole, as a release must have it (tools/release/preflight.mjs): until it is, a
 /// tree written for the release before goes through the steps of cli/migrate.rs, which edit its text.
 pub const READY: bool = true;
 
 /// Whether `xtmd migrate` takes a tree written for the release before through the step: when it is
-/// whole, or, before, when XTMD_MIGRATE_STEP is set, for the step's own tests (tests/migrate_032.rs).
+/// whole, or, before, when XTMD_MIGRATE_STEP is set, for the step's own tests (tests/migrate_040.rs).
 pub fn ready() -> bool {
     READY || std::env::var_os("XTMD_MIGRATE_STEP").is_some()
 }

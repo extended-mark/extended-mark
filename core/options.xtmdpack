@@ -1,7 +1,6 @@
 package core;
 
 enum align { START, CENTER, END, STRETCH, BASELINE }
-enum justify { START, CENTER, END, BETWEEN, AROUND }
 enum direction { ACROSS, DOWN }
 
 //@about Where the room left over on a line of a frame goes.
@@ -24,7 +23,6 @@ enum text_size { SMALL, NORMAL, LARGE }
 enum press_kind { BUTTON, TAB, OPTION, TOGGLE, SWITCH, CHECK, RADIO, PLAIN }
 enum edge { ALL, TOP, RIGHT, BOTTOM, LEFT, X, Y }
 enum overlay_mode { POPOVER, TOOLTIP, DIALOG, MENU }
-enum axis { X, Y }
 enum anchor { CENTER, N, S, E, W, NE, NW, SE, SW }
 enum head { NONE, ARROW, DOT }
 enum width { NARROW, MEDIUM, WIDE }
@@ -40,18 +38,6 @@ fn theme.show(self): text {
             return "dark";
         }
     }
-}
-
-enum track {
-    AUTO,
-    FR(share: int 1...),
-    CH(count: int 1...),
-    SIZE(of: size),
-}
-
-enum cols {
-    EQUAL(count: int 1..12),
-    TRACKS(of: list<track>[1...]),
 }
 
 //@about A symbol from a fixed set, drawn in the implementer's own icon style.

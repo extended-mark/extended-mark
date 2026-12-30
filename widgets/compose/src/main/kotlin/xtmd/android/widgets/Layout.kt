@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,9 +54,8 @@ import xtmd.android.length
 import xtmd.android.num
 import xtmd.android.site
 
-// Layout: flex as a Row, a Column or a FlowRow, grid as a Layout of its own with column tracks,
-// cell as a grid item, and sizing as the flex item whose weight and limits it says. Lengths are
-// core's tokens, in dp.
+// Layout: a frame's children placed as FrameSums works them out, and a card, the surface around one. flex, grid, cell
+// and sizing are what 0.4.0's core laid out with: a page built then still draws. Lengths are core's tokens, in dp.
 
 /** How a sizing tells the Row or Column around it to share out room: its weight there. */
 internal class FlexItem(val weight: (Float) -> Modifier, val across: Boolean)
@@ -72,10 +73,18 @@ internal fun boxed(p: Props): Modifier {
     }
     var m: Modifier = Modifier
     if (p["shadow"].inner() != null) m = m.shadow(1.dp, shape, clip = false)
-    color(p["fill"])?.let { m = m.background(it, shape) }
-    val stroke = color(p["stroke"])
+    m = m.surface(shape, color(p["fill"]), color(p["stroke"]), p.case("edge"))
+    if (radius != null) m = m.clip(shape)
+    length(p["pad"])?.let { m = m.padding(it) }
+    return m
+}
+
+/** What is behind a box, and the line on its edges. */
+private fun Modifier.surface(shape: Shape, fill: Color?, stroke: Color?, edge: String?): Modifier {
+    var m = this
+    if (fill != null) m = m.background(fill, shape)
     if (stroke != null) {
-        val sides = when (p.case("edge")) {
+        val sides = when (edge) {
             "TOP" -> listOf(true, false, false, false)
             "RIGHT" -> listOf(false, true, false, false)
             "BOTTOM" -> listOf(false, false, true, false)
@@ -100,8 +109,6 @@ internal fun boxed(p: Props): Modifier {
             }
         }
     }
-    if (radius != null) m = m.clip(shape)
-    length(p["pad"])?.let { m = m.padding(it) }
     return m
 }
 
@@ -169,7 +176,7 @@ fun XtmdFlex(p: Props, ctx: WidgetContext) {
 }
 
 /** Those that are as wide as what holds them: the others stand at its start. */
-private val FILLS = setOf("core/frame", "core/flex", "core/grid", "core/cell", "core/sizing", "core/press", "core/label")
+private val FILLS = setOf("core/frame", "core/card", "core/flex", "core/grid", "core/cell", "core/sizing", "core/press", "core/label")
 
 /** A press in a frame keeps no more room beside its text than its `least` says. */
 internal val LocalInFrame = compositionLocalOf { false }
@@ -178,14 +185,33 @@ internal val LocalInFrame = compositionLocalOf { false }
  * [FrameSums] works it out. */
 @Composable
 fun XtmdFrame(p: Props, ctx: WidgetContext) {
-    val kids = p.slot("children")
     val sums = frameSums(p.node)
-    val pad = length(p["pad"]) ?: 0.dp
+    var m = Modifier.site(ctx, "frame")
+    if (grouped(p.slot("children"))) m = m.selectableGroup()
+    if (sums.scrolls) m = m.horizontalScroll(rememberScrollState())
+    Arranged(p.slot("children"), sums, m.padding(length(p["pad"]) ?: 0.dp), ctx, length(p["width"])?.let { it - (length(p["pad"]) ?: 0.dp) * 2 })
+}
+
+/** A surface with an edge, around one group: its children go down, as a frame's do. */
+@Composable
+fun XtmdCard(p: Props, ctx: WidgetContext) {
+    val edge = p.case("edge") ?: "ALL"
+    val shape: Shape = if (edge == "ALL") MaterialTheme.shapes.medium else RectangleShape
+    val m = Modifier.site(ctx, "card")
+        .surface(shape, color(p["fill"]), color(p["tone"]) ?: MaterialTheme.colorScheme.outlineVariant, edge)
+        .clip(shape)
+        .clicks(ctx)
+        .padding(cardEdge(p.node))
+    Arranged(p.slot("children"), frameSums(p.node), m, ctx)
+}
+
+/** Children, each at its place as [sums] works it out, no wider together than [widest]. */
+@Composable
+private fun Arranged(kids: List<Node>, sums: FrameSums, modifier: Modifier, ctx: WidgetContext, widest: Dp? = null) {
     val least = ArrayList<Float>(kids.size)
     for (k in kids) least += leastOf(k)
-    var m = Modifier.site(ctx, "frame")
-    if (grouped(kids)) m = m.selectableGroup()
-    if (sums.scrolls) m = m.horizontalScroll(rememberScrollState())
+    // on a line whose children are as high as it, each has to be asked how high it is before it is measured
+    val fills = sums.fills && kids.all(::canSay)
     Layout(
         content = {
             CompositionLocalProvider(LocalFlexItem provides null, LocalInFrame provides true) {
@@ -193,16 +219,18 @@ fun XtmdFrame(p: Props, ctx: WidgetContext) {
                 for (k in kids) key(k.id) { Box(propagateMinConstraints = k.widget in FILLS && k.failed == null) { ctx.Child(k) } }
             }
         },
-        modifier = m.padding(pad),
+        modifier = modifier,
     ) { measurables, constraints ->
         val own = measurables.mapIndexed { k, it ->
             Child(least[k], if (canSay(kids[k])) it.maxIntrinsicWidth(Constraints.Infinity).toDp().value else SCROLLED)
         }
-        val room = if (constraints.hasBoundedWidth) constraints.maxWidth.toDp().value else sums.likes(own)
+        val given = if (constraints.hasBoundedWidth) constraints.maxWidth.toDp().value else sums.likes(own)
+        val room = minOf(given, widest?.value ?: given)
         val at = sums.widths(room, own, SCROLLED * fontScale)
+        val lines = if (fills) sums.heights(at, measurables.mapIndexed { k, it -> it.maxIntrinsicHeight(at[k].width.dp.roundToPx()).toDp().value }).first else null
         val placeables = measurables.mapIndexed { k, it ->
             val w = at[k].width.dp.roundToPx()
-            it.measure(Constraints(minWidth = w, maxWidth = w))
+            it.measure(Constraints(minWidth = w, maxWidth = w, minHeight = lines?.get(k)?.height?.dp?.roundToPx() ?: 0))
         }
         val (places, high) = sums.heights(at, placeables.map { it.height.toDp().value })
         val wide = if (sums.scrolls) at.lastOrNull()?.let { it.x + it.width } ?: 0f else room

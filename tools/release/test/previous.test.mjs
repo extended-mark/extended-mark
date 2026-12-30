@@ -70,7 +70,7 @@ test("a tag of 0.3: a crate a part, lib.rs its module, and its core", () => {
   assert.match(out.get("mod.rs"), /pub const TAG: &str = "v0\.3\.2";/);
 });
 
-test("a tag of 0.4 on: the xtmd crate's modules, without its command, its editor support or its own previous", () => {
+test("a tag of 0.4 on: the xtmd crate's modules, without its command, its editor support, its migrations or its own previous", () => {
   const root = tagged(
     "modules",
     {
@@ -81,6 +81,7 @@ test("a tag of 0.4 on: the xtmd crate's modules, without its command, its editor
       "compiler/xtmd/src/syntax.rs": "pub fn x() {}\n",
       "compiler/xtmd/src/cli/mod.rs": "cli\n",
       "compiler/xtmd/src/lsp/mod.rs": "lsp\n",
+      "compiler/xtmd/src/migrate/mod.rs": "migrate\n",
       "compiler/xtmd/previous/mod.rs": "0.3.2's\n",
       "core/types.xtmdpack": "package core;\n",
       "core/surfaces/core@1.xtmdpack": "package core@1;\n",

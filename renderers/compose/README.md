@@ -134,7 +134,7 @@ Rust with the Android targets. Gradle comes from the wrapper (8.14.4); AGP 8.13.
 runtime/kotlin/rust/build.sh            # 1. libxtmd_android.so for the host, arm64-v8a, armeabi-v7a and x86_64, and the bindings
 cd renderers/compose
 ./gradlew assembleRelease              # 2. the AARs: <module>/build/outputs/aar/, of the three modules
-./gradlew publish                      #    or published, as xtmd:xtmd-android:0.4.0 and what it needs, to build/repo
+./gradlew publish                      #    or published, as xtmd:xtmd-android:0.4.1 and what it needs, to build/repo
 ./gradlew :sample:assembleDebug         # 3. the APK: sample/build/outputs/apk/debug/sample-debug.apk
 ./gradlew testDebugUnitTest               # the unit tests (Robolectric)
 ```

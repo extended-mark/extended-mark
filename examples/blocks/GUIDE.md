@@ -1,4 +1,4 @@
-# Writing a page in Extended Mark, with blocks
+# Writing a page in Extended Mark
 
 This is all you need for most pages. Write the page, run `xtmd check page.xtmd`, and follow what it says.
 
@@ -7,8 +7,6 @@ This is all you need for most pages. Write the page, run `xtmd check page.xtmd`,
 Definitions stand above a line that holds only `@@@`. The page stands below it: Markdown, and `@calls` on lines of their own.
 
 ```xtmd
-import blocks;
-
 let cities: list<text> = ["Turin", "Ghent"];
 @@@
 # Trips
@@ -29,12 +27,10 @@ Two trips are planned, **both by train**.
 
 ## Blocks
 
-Say what a thing is, and the block works out the spacing and how it folds on a phone. **Don't set `gap`, `pad` or widths, and
-don't use `row`, `column` or `grid`.**
+Say what a thing is, and the block works out the spacing and how it folds on a phone. **Don't set `gap`, `pad` or widths.**
 
 | Block | For | Its parts |
 |---|---|---|
-| `parts` | Stands around everything after the first paragraph, on any page with two blocks or more | children |
 | `section(title, note)` | A titled part | children |
 | `section_with_buttons(title, note)` | The same with buttons beside the title | `buttons`, `body` |
 | `split(side_first)` | A main part with a side part beside it. On a phone the main part is on top, or the side part with `side_first = true` | `main`, `side` |
@@ -56,26 +52,23 @@ A block with one part takes it straight in its braces, and a block with nothing 
 takes `@slot name { … }` for each: only `split`, `form` and `section_with_buttons` do.
 
 ```xtmd
-import blocks;
 @@@
 # Garden
 
-@parts {
-    @split {
-        @slot main {
-            @section(title = "This week", note = "Two jobs") {
-                @items {
-                    @entry(title = "Water the beans", note = "Every evening") {
-                        @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
-                    }
-                    @entry(title = "Pick the peas");
+@split {
+    @slot main {
+        @section(title = "This week", note = "Two jobs") {
+            @items {
+                @entry(title = "Water the beans", note = "Every evening") {
+                    @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
                 }
+                @entry(title = "Pick the peas");
             }
         }
-        @slot side {
-            @card(tone = color.WARN) {
-                **Frost tonight.** Cover the seedlings.
-            }
+    }
+    @slot side {
+        @card(tone = color.WARN) {
+            **Frost tonight.** Cover the seedlings.
         }
     }
 }
@@ -100,8 +93,6 @@ What goes into them: `@label(value, size, weight, tone)`, `@icon(name, tone, lab
 What changes is in `$state`. A button changes it, and the page follows. A field and a slider write to the value they are given.
 
 ```xtmd
-import blocks;
-
 record plant {
     name: text;
     mut watered: bool = false;
@@ -125,7 +116,7 @@ fn watered(): number {
 @items {
     @mut for (item in $state.plants) {
         @if (mut p: plant = item) {
-            @frame(direction = direction.ACROSS, align = align_to.CENTER, room = room.FIRST) {
+            @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
                 @press(label = p.name, kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
                 @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
             }
@@ -166,8 +157,6 @@ fn watered(): number {
 For something shown more than once. In a `view`, `for`, `if` and slots have no `@`, and calls still do.
 
 ```xtmd
-import blocks;
-
 record trip {
     to: text;
     days: int 0...;

@@ -15,7 +15,7 @@ fn core_sources() -> Vec<Source> {
 // as XTMD Integration reported it on 0.3.2: an input named `icon` hid core's widget `icon`
 const DOC: &str = r#"widget p2(text: text, icon: opt<glyph> = opt.NONE) {
     view {
-        @row {
+        @frame(direction = direction.ACROSS) {
             if (let g: glyph = icon) {
                 @icon(name = g);
             }

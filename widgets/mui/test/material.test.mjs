@@ -24,7 +24,7 @@ const app = (page) => bundle(esbuild, at("./app.mjs"), { alias: { "#page": at(pa
 test("on a server every widget of the adapter's is on the page, drawn by Material UI", () => {
   const html = renderToString(h(XtmdDoc, { ir: irs.everything, components: material }));
   // what opens over the page isn't there until it is open
-  for (const name of ["label", "icon", "press", "field", "slider", "overlay", "paragraph", "heading", "bullets", "item", "quote", "code", "table", "divider"]) {
+  for (const name of ["label", "icon", "press", "field", "slider", "meter", "overlay", "paragraph", "heading", "bullets", "item", "quote", "code", "table", "divider"]) {
     const [, first] = new RegExp(`<xtmd-widget[^>]*data-xtmd-widget="core/${name}"[^>]*>(?:<style[^>]*>[^<]*</style>)*(<[^>]*>)`).exec(html) ?? [];
     assert.match(first ?? "", new RegExp(`data-part="${name}"`), name);
     assert.match(first, /class="[^"]*Mui/, name);

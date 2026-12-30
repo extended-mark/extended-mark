@@ -1,5 +1,6 @@
 widget loud() {
     slot body: view;
+
     view {
         @body;
     }
@@ -44,6 +45,7 @@ widget titled(title: rich_text) {
 
 widget pile() {
     slot rows: list<name>;
+
     view {
         for (r in rows) {
             @r;
@@ -60,6 +62,7 @@ widget pile() {
 
 widget framed() {
     slot head: name;
+
     view {
         @head;
     }
@@ -78,6 +81,7 @@ In a sentence: \{@said(who = "Grace")}, and *\{@said(who = "Alan")}*.
 
 @pile {
     @name(who = "one");
+
     @name(who = "two");
 }
 

@@ -27,6 +27,7 @@ pub const LEAST: &[(&str, f32, Option<&str>, f32)] = &[
     ("core/icon", 1.25, None, 0.0),
     ("core/press", 5.0, Some("label"), 2.1),
     ("core/field", 8.0, None, 0.0),
+    ("core/meter", 3.0, None, 0.0),
     ("core/slider", 8.0, None, 0.0),
     ("core/overlay", 5.0, None, 0.0),
     ("core/paragraph", 5.0, Some("value"), 0.0),
@@ -51,7 +52,7 @@ fn slot<'a>(d: &'a Drawn, name: &str) -> &'a [Drawn] {
 }
 
 fn grouped(kids: &[Drawn]) -> bool {
-    kids.iter().any(|k| matches!(k.widget.as_str(), "core/frame" | "core/flex" | "core/grid"))
+    kids.iter().any(|k| matches!(k.widget.as_str(), "core/frame" | "core/card" | "core/flex" | "core/grid"))
 }
 
 /// The room between a frame's children: what it says, or a step of core's, more where one is a group of its own.
@@ -76,6 +77,11 @@ fn most(kids: &[Drawn], of: impl Fn(&Drawn) -> f32) -> f32 {
 
 fn sum(kids: &[Drawn], gap: f32, of: impl Fn(&Drawn) -> f32) -> f32 {
     kids.iter().map(of).sum::<f32>() + gap * kids.len().saturating_sub(1) as f32
+}
+
+/// The room a card keeps at its edges, its line with it.
+pub fn card_edge(ctx: &Ctx<'_>, d: &Drawn) -> f32 {
+    ctx.length(inner(get(d, "pad"))).unwrap_or_else(|| ctx.space_step("L")) + 1.0
 }
 
 /// The room a flex or a grid keeps at its edges.
@@ -103,7 +109,7 @@ fn frame(ctx: &Ctx<'_>, d: &Drawn, of: impl Fn(&Drawn) -> f32, pressed: bool) ->
             n as f32 * most(kids, of) + gap * (n as f32 - 1.0)
         } else if case(get(d, "direction")) != Some("ACROSS") {
             most(kids, of)
-        } else if !shares.is_empty() {
+        } else if !shares.is_empty() && case(get(d, "narrow")) != Some("STACK") {
             let all: f32 = shares.iter().sum();
             kids.iter().zip(&shares).map(|(k, s)| of(k) * all / s).fold(0.0, f32::max) + gap * (shares.len() - 1) as f32
         } else {
@@ -124,6 +130,7 @@ pub fn least(ui: &Ui, ctx: &Ctx<'_>, d: &Drawn) -> f32 {
     }
     match d.widget.as_str() {
         "core/frame" => return frame(ctx, d, of, true),
+        "core/card" => return 2.0 * card_edge(ctx, d) + most(slot(d, "children"), of),
         "core/flex" => {
             let kids = slot(d, "children");
             let across = case(get(d, "axis")) == Some("X") && !flag(get(d, "wrap"), false);
@@ -165,7 +172,16 @@ fn likes(ui: &Ui, ctx: &Ctx<'_>, d: &Drawn) -> f32 {
         return SCROLLED;
     }
     match d.widget.as_str() {
-        "core/frame" => frame(ctx, d, of, false),
+        "core/frame" => {
+            let own = frame(ctx, d, of, false);
+            // equally wide, each at least so much
+            let each = ctx.length(inner(get(d, "each"))).map_or(0.0, |e| {
+                let kids = slot(d, "children");
+                kids.len() as f32 * most(kids, of).max(e) + gap(ctx, d) * kids.len().saturating_sub(1) as f32
+            });
+            own.max(each).min(ctx.length(inner(get(d, "width"))).unwrap_or(f32::INFINITY))
+        }
+        "core/card" => 2.0 * card_edge(ctx, d) + most(slot(d, "children"), of),
         "core/flex" => {
             let gap = ctx.length(inner(get(d, "gap"))).unwrap_or(0.0);
             let kids = slot(d, "children");

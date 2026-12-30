@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::check::codes::{COLUMNS_ALONE, LIST_ON_ONE_LINE, ROOM_TO, SHARES, TOO_NARROW};
+use crate::check::codes::{COLUMNS_ALONE, EACH, LIST_ON_ONE_LINE, ROOM_TO, SHARES, TOO_NARROW};
 use crate::formats::ir::{self, Cond, Expr, Get, Node, Pattern};
 
 /// The narrowest page a layout has to hold on, the room at its edges, and its text's size, in px.
@@ -138,6 +138,8 @@ struct Frame {
     columns: Option<usize>,
     shares: Vec<f64>,
     to: Option<usize>,
+    /// How wide a child is worth being, in px: what shares a line is at least that.
+    each: Option<f64>,
     gap: Option<f64>,
     around: f64,
 }
@@ -241,6 +243,7 @@ impl<'m> Frames<'m> {
     fn space(&self, x: Option<&'m Expr>, s: &Scope<'m>) -> Option<f64> {
         let px = |v: &Expr| match v {
             Expr::Token(t) => match t.as_str() {
+                "core/space.NONE" => 0.0,
                 "core/space.XS" => 2.0,
                 "core/space.S" => 4.0,
                 "core/space.M" => 8.0,
@@ -253,6 +256,24 @@ impl<'m> Frames<'m> {
         // one only the running page knows is taken for a wide one
         let unknown = if self.alone { 0.0 } else { 16.0 };
         self.opt(x, s).map_or(Some(unknown), |v| v.map(|(v, _)| px(v)))
+    }
+
+    /// A size, in px: as core has it, and one only the running page knows is taken for a middling one.
+    fn size(&self, x: Option<&'m Expr>, s: &Scope<'m>) -> Option<f64> {
+        let px = |v: &Expr| match v {
+            Expr::Token(t) => match t.as_str() {
+                "core/size.CHOICE" => 64.0,
+                "core/size.TILE" => 128.0,
+                "core/size.CARD" => 200.0,
+                "core/size.L" => 480.0,
+                "core/size.M" => 320.0,
+                "core/size.S" => 160.0,
+                _ => 8.0,
+            },
+            Expr::Tokval(t) => number(&t.value).unwrap_or(160.0),
+            _ => 160.0,
+        };
+        self.opt(x, s).map_or(Some(160.0), |v| v.map(|(v, _)| px(v)))
     }
 
     // ---- what stands in a slot
@@ -455,7 +476,7 @@ impl<'m> Frames<'m> {
     /// Whether a child is a group of its own, so that more room stands beside it.
     fn grouped(items: &[Item<'m>]) -> bool {
         items.iter().any(|i| match i {
-            Item::One(Kid::Call(c, _)) => matches!(c.name, "core/frame" | "core/flex" | "core/grid"),
+            Item::One(Kid::Call(c, _)) => matches!(c.name, "core/frame" | "core/card"),
             Item::One(Kid::Unknown) => false,
             Item::Times(v, _) => Self::grouped(v),
             Item::Either(bs) => bs.iter().any(|b| Self::grouped(b)),
@@ -489,10 +510,11 @@ impl<'m> Frames<'m> {
             _ => Vec::new(),
         };
         let to = self.case(c.args.get("room"), s).filter(|r| r.name == "TO").and_then(|r| r.values.values().next()).and_then(number).map(|n| n as usize);
+        let each = if c.args.contains_key("each") { self.size(c.args.get("each"), s) } else { None };
         let gap = self.space(c.args.get("gap"), s);
         let around = 2.0 * self.space(c.args.get("pad"), s).unwrap_or(0.0);
         let gap = gap.or(Some(if Self::grouped(kids) { 16.0 } else { 8.0 }));
-        Frame { across, narrow, columns, shares, to, gap, around }
+        Frame { across, narrow, columns, shares, to, each, gap, around }
     }
 
     /// The smallest usable width of a child, in px. Infinite where there is none.
@@ -504,21 +526,7 @@ impl<'m> Frames<'m> {
                 let kids = self.children(c, s, "children");
                 self.frame_needs(&self.frame(c, s, &kids), &kids)
             }
-            "core/flex" => {
-                let kids = self.children(c, s, "children");
-                let gap = self.space(c.args.get("gap"), s).unwrap_or(0.0);
-                let sum = self.sum(&kids, gap);
-                let line = self.case(c.args.get("axis"), s).is_some_and(|a| a.name == "X") && !matches!(c.args.get("wrap").and_then(|w| self.value(w, s)), Some((Expr::Bool(true), _)));
-                (if line && !sum.endless { sum.line } else { sum.most }) + self.edge(c, s)
-            }
-            "core/grid" => {
-                let kids = self.children(c, s, "children");
-                let sum = self.sum(&kids, 0.0);
-                let gap = self.space(c.args.get("gap"), s).unwrap_or(0.0);
-                let n = self.case(c.args.get("cols"), s).filter(|x| x.name == "EQUAL").and_then(|x| x.values.values().next()).and_then(number).unwrap_or(1.0);
-                n * sum.most + gap * (n - 1.0) + self.edge(c, s)
-            }
-            "core/sizing" | "core/cell" => slot("child"),
+            "core/card" => slot("children") + self.edge(c, s),
             "core/overlay" => slot("anchor"),
             "core/label" => self.label(c, s),
             "core/icon" => {
@@ -549,10 +557,10 @@ impl<'m> Frames<'m> {
         self.least.get(name).cloned().unwrap_or(Least { width: UNSAID, of: None, beside: 0.0 })
     }
 
-    /// The room a flex or a grid keeps at its edges.
+    /// The room a card keeps at its edges, its line with it.
     fn edge(&self, c: &Call<'m>, s: &Scope<'m>) -> f64 {
-        let stroke = !matches!(self.opt(c.args.get("stroke"), s), Some(None));
-        2.0 * self.space(c.args.get("pad"), s).unwrap_or(0.0) + if stroke { 2.0 } else { 0.0 }
+        let pad = if c.args.contains_key("pad") { self.opt(c.args.get("pad"), s).flatten().map(|_| self.space(c.args.get("pad"), s).unwrap_or(16.0)) } else { None };
+        2.0 * pad.unwrap_or(16.0) + 2.0
     }
 
     /// The most a text takes on one line, in em: infinite for one that isn't known and has no longest length.
@@ -647,7 +655,7 @@ impl<'m> Frames<'m> {
                 n as f64 * sum.most + gap * (n.max(1) - 1) as f64
             } else if !f.across {
                 sum.most
-            } else if !f.shares.is_empty() {
+            } else if !f.shares.is_empty() && f.narrow != "STACK" {
                 let all: f64 = f.shares.iter().sum();
                 let wide = self.shared(kids).iter().zip(&f.shares).map(|(w, s)| w * all / s).fold(0.0, f64::max);
                 wide + gap * (f.shares.len() - 1) as f64
@@ -706,12 +714,7 @@ impl<'m> Frames<'m> {
             let kids = self.children(c, s, slot);
             let gets = match c.name {
                 "core/overlay" if slot == "body" => PAGE - 2.0 * MARGIN - 2.0 * (16.0 + 1.0),
-                "core/flex" => room - self.edge(c, s),
-                "core/grid" => {
-                    let gap = self.space(c.args.get("gap"), s).unwrap_or(0.0);
-                    let n = self.case(c.args.get("cols"), s).filter(|x| x.name == "EQUAL").and_then(|x| x.values.values().next()).and_then(number).unwrap_or(1.0);
-                    (room - self.edge(c, s) - gap * (n - 1.0)) / n
-                }
+                "core/card" => room - self.edge(c, s),
                 _ => room - self.least(c.name).beside * EM,
             };
             kids.iter().for_each(|i| self.visit(i, gets));
@@ -727,6 +730,12 @@ impl<'m> Frames<'m> {
         let before = self.out.len();
         if f.columns.is_some() && (!f.shares.is_empty() || f.to.is_some()) {
             return self.wrong(c, s, COLUMNS_ALONE, "`columns` divides the width itself, so `shares` and `room` have nothing left to say: leave them out, or leave out `columns`".into());
+        }
+        if f.each.is_some() && (!f.across || f.columns.is_some() || !matches!(f.narrow, "WRAP" | "STACK")) {
+            return self.wrong(c, s, EACH, "`each` says how wide a child is worth being beside others, so it goes with `direction.ACROSS`, where they wrap or stack: leave out `columns`, `narrow.KEEP` and `narrow.SCROLL`".into());
+        }
+        if f.each.is_some() && !f.shares.is_empty() && f.narrow != "STACK" {
+            return self.wrong(c, s, EACH, "with `shares` the children stand on one line or under one another, so `each` goes with `narrow = narrow.STACK`".into());
         }
         if !f.shares.is_empty() {
             if !f.across {
@@ -754,7 +763,7 @@ impl<'m> Frames<'m> {
         self.visit_children(&kids, &mut at, &|k, w| {
             let gets = if let Some(n) = f.columns {
                 (inside - gap * (n.max(1) - 1) as f64) / n as f64
-            } else if f.across && !f.shares.is_empty() {
+            } else if f.across && !f.shares.is_empty() && f.narrow != "STACK" {
                 (inside - gap * (f.shares.len() - 1) as f64) * f.shares.get(k).copied().unwrap_or(1.0) / all
             } else if f.across && f.narrow == "SCROLL" {
                 // what a scrolling frame holds is as wide as it needs, since it can be reached; only never without an end
@@ -780,8 +789,8 @@ impl<'m> Frames<'m> {
         if needs > room + 0.01 {
             let how = if f.columns.is_some() {
                 "take fewer `columns`"
-            } else if f.across && !f.shares.is_empty() {
-                "leave out `shares`, so that they wrap"
+            } else if f.across && !f.shares.is_empty() && f.narrow != "STACK" {
+                "write `narrow = narrow.STACK`, so that they stand under one another where they don't fit"
             } else if f.across && f.narrow == "KEEP" {
                 "leave out `narrow`, so that they wrap"
             } else {

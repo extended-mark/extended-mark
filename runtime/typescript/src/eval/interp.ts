@@ -193,7 +193,7 @@ export class Machine extends Ops {
 
   /** The rows a `for` walks, as the statement walks them (a step each): each row's locals (its
    * position, when it has one, then its name: the item, or for `mut for` a reference to the real
-   * item) and its key: the item's identity for a list, the number for a range. */
+   * item) and its key: for a list, who the item is (`rowKey`), and for a range the number. */
   loopRows(bindings: readonly (readonly [string, Binding])[], owner: number | undefined, f: ir.NodeFor | ir.StmtFor): { key: number | string; bindings: [string, Binding][] }[] {
     return this.withFrame(bindings, owner, () => {
       const rows: { key: number | string; bindings: [string, Binding][] }[] = [];
@@ -217,7 +217,7 @@ export class Machine extends Ops {
       }
       const over = this.eval(f.over);
       if (over.kind === "list") {
-        over.items.forEach((i, k) => row(k, i.id, { value: i.value }));
+        over.items.forEach((i, k) => row(k, this.rowKey(over, k), { value: i.value }));
       } else if (over.kind === "range") {
         this.walkRange(over).forEach((v, k) => row(k, V.asNum(v)?.show() ?? String(k), { value: v }));
       } else {
@@ -758,7 +758,7 @@ export class Machine extends Ops {
         for (let k = 0; k < items.length; k++) {
           out[k] = this.eval(items[k]);
         }
-        return this.makeList(out);
+        return { ...(this.makeList(out) as V.ListValue), written: items };
       }
       case "record": {
         const r = (e as { record: ir.ExprRecord }).record;

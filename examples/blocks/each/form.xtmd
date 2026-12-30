@@ -1,0 +1,17 @@
+$state {
+    name: text = "";
+    email: text = "";
+    news: bool = true;
+}
+@@@
+@form {
+    @slot fields {
+        @field(value = $state.name, label = "Name", placeholder = "Mia Berg");
+        @field(value = $state.email, label = "Email", placeholder = "mia@example.com");
+        @press(label = "Send me news", kind = press_kind.SWITCH, selected = $state.news, click = fn() { $state.news = !$state.news; });
+    }
+    @slot buttons {
+        @press(label = "Sign up", tone = color.ACCENT, disabled = $state.name == "" || $state.email == "");
+        @press(label = "Cancel");
+    }
+}

@@ -111,6 +111,12 @@ impl Look {
         self.number(host, Some(&v)).unwrap_or(8.0)
     }
 
+    /// One of core's corners by name, in points: `CARD`, `PILL`.
+    pub fn radius(&self, host: &dyn Host, name: &str) -> f32 {
+        let v = Value::Case(std::rc::Rc::new(xtmd::eval::value::Case { ty: "core/radius".into(), name: name.into(), values: Vec::new() }));
+        self.number(host, Some(&v)).unwrap_or(8.0)
+    }
+
     /// A font token by name: `BODY`, `HEADING`, `MONO`.
     pub fn font(&self, host: &dyn Host, name: &str) -> Font {
         let v = Value::Case(std::rc::Rc::new(xtmd::eval::value::Case { ty: "core/font".into(), name: name.into(), values: Vec::new() }));

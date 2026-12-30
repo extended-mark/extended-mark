@@ -1,158 +1,120 @@
 package core;
 
-//@about Takes a share of the spare room in a row or column.
-widget grow(by: number 0... = 1) {
-    slot child: view;
+// Blocks: a page says what it shows, and the block works out the spacing and how it folds on a narrow screen. Room
+// follows how closely things belong together: space.S inside one thing (a label and its value), space.M between the
+// widgets of a group, space.L between groups and inside a card's edge.
 
-    view {
-        @sizing(grow = by) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about How much it gives up when there isn't room. 0 never shrinks.
-widget shrink(by: number 0... = 1) {
-    slot child: view;
-
-    view {
-        @sizing(shrink = by) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about The size it starts from, before growing or shrinking.
-widget basis(size: size) {
-    slot child: view;
-
-    view {
-        @sizing(basis = size) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its smallest width and height.
-widget min_size(width: opt<size> = opt.NONE, height: opt<size> = opt.NONE) {
-    slot child: view;
-
-    view {
-        @sizing(min_width = width, min_height = height) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its largest width and height.
-widget max_size(width: opt<size> = opt.NONE, height: opt<size> = opt.NONE) {
-    slot child: view;
-
-    view {
-        @sizing(max_width = width, max_height = height) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Its shape: width divided by height.
-widget aspect(ratio: number 0.1..10) {
-    slot child: view;
-
-    view {
-        @sizing(aspect = ratio) {
-            @child;
-        }
-    }
-
-    markdown {
-        \{child}
-    }
-}
-
-//@about Children one below another.
-widget column(
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-) {
+//@about A part of a page: its title and its content.
+//@param note a sentence under the title
+widget section(title: text, note: text = "") {
     slot children: view;
-    event click();
 
     view {
-        @flex(axis = axis.Y, align = align, justify = justify, gap = gap, pad = pad, fill = fill, stroke = stroke, edge = edge, radius = radius, shadow = shadow, click = fn() { invoke click(); }) {
-            @children;
-        }
-    }
-
-    markdown {
-        \{children}
-    }
-}
-
-//@about Children side by side, wrapping when there is no room.
-widget row(
-    align: align = align.STRETCH,
-    justify: justify = justify.START,
-    gap: opt<space> = opt.NONE,
-    pad: opt<space> = opt.NONE,
-    fill: opt<color> = opt.NONE,
-    stroke: opt<color> = opt.NONE,
-    edge: edge = edge.ALL,
-    radius: opt<radius> = opt.NONE,
-    shadow: opt<shadow> = opt.NONE,
-    wrap: bool = true,
-) {
-    slot children: view;
-    event click();
-
-    view {
-        @flex(axis = axis.X, wrap = wrap, align = align, justify = justify, gap = gap, pad = pad, fill = fill, stroke = stroke, edge = edge, radius = radius, shadow = shadow, click = fn() { invoke click(); }) {
-            @children;
-        }
-    }
-
-    markdown {
-        \{children}
-    }
-}
-
-//@about Children on top of each other, the last one in front: a grid with every child in one cell.
-widget stack(align: align = align.CENTER, justify: justify = justify.CENTER, pad: opt<space> = opt.NONE) {
-    slot children: list<view>;
-
-    view {
-        @grid(cols = cols.EQUAL(1), align = align, justify = justify, pad = pad) {
-            for (c in children) {
-                @cell(row = 1, col = 1) {
-                    @c;
+        @frame(gap = space.L) {
+            @frame(gap = space.XS) {
+                @label(value = title, size = text_size.LARGE, weight = weight.BOLD);
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
                 }
+            }
+            @children;
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        @if (note != "") {
+            \{note}
+        }
+
+        \{children}
+    }
+}
+
+//@about A section whose title has buttons at the end of its line.
+//@param note a sentence under the title
+widget section_with_buttons(title: text, note: text = "") {
+    slot buttons: view;
+    slot body: view;
+
+    view {
+        @frame(gap = space.L) {
+            @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+                @frame(gap = space.XS) {
+                    @label(value = title, size = text_size.LARGE, weight = weight.BOLD);
+                    if (note != "") {
+                        @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                    }
+                }
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @buttons;
+                }
+            }
+            @body;
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        @if (note != "") {
+            \{note}
+        }
+
+        \{body}
+    }
+}
+
+//@about A main part with a side part beside it, or under it where there is no room.
+//@param side_first the side part comes before the main one, and above it where there is no room
+widget split(side_first: bool = false) {
+    slot main: view;
+    slot side: view;
+
+    view {
+        if (side_first) {
+            @frame(direction = direction.ACROSS, narrow = narrow.STACK, shares = [1, 2], each = size.S, gap = space.XL) {
+                @frame(gap = space.XL) {
+                    @side;
+                }
+                @frame(gap = space.XL) {
+                    @main;
+                }
+            }
+        } else {
+            @frame(direction = direction.ACROSS, narrow = narrow.STACK, shares = [2, 1], each = size.S, gap = space.XL) {
+                @frame(gap = space.XL) {
+                    @main;
+                }
+                @frame(gap = space.XL) {
+                    @side;
+                }
+            }
+        }
+    }
+
+    markdown {
+        @if (side_first) {
+            \{side}
+        }
+
+        \{main}
+
+        @if (!side_first) {
+            \{side}
+        }
+    }
+}
+
+//@about Cards to compare, side by side and equally wide, with as many on a line as fit.
+widget cards() {
+    slot children: list<view>[1...];
+
+    view {
+        @frame(direction = direction.ACROSS, each = size.CARD, align = align.STRETCH, gap = space.L) {
+            for (c in children) {
+                @c;
             }
         }
     }
@@ -164,64 +126,289 @@ widget stack(align: align = align.CENTER, justify: justify = justify.CENTER, pad
     }
 }
 
-//@about How much of something, as a bar.
-widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<color> = opt.NONE) {
+//@about One key number: what it is, the number large, how it changed.
+//@param tone the colour of the change
+widget tile(
+    label: text,
+    value: text,
+    change: text = "",
+    note: text = "",
+    tone: color = color.MUTED,
+) {
     view {
-        @flex(axis = axis.X, fill = color.LINE, radius = radius.PILL, label = label) {
-            @grow(by = value.clamp(0, max)) {
-                @min_size(height = size.XS) {
-                    @flex(fill = tone.or(color.ACCENT), radius = radius.PILL) { }
+        @card {
+            @frame(gap = space.S) {
+                @label(value = label, size = text_size.SMALL, tone = color.MUTED);
+                @frame(direction = direction.ACROSS, align = align.BASELINE, gap = space.M) {
+                    @label(value = value, size = text_size.LARGE, weight = weight.BOLD);
+                    if (change != "") {
+                        @label(value = change, size = text_size.SMALL, tone = tone);
+                    }
                 }
-            }
-            @grow(by = (max - value).clamp(0, max)) { // the same share as max - value.clamp(0, max)
-                @flex { }
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                }
             }
         }
     }
 
     markdown {
-        \{label}: \{value} of \{max}
+        @if (change != "" && note != "") {
+            - **\{label}**: \{value} (\{change}, \{note})
+        } else if (change != "" || note != "") {
+            - **\{label}**: \{value} (\{change}\{note})
+        } else {
+            - **\{label}**: \{value}
+        }
     }
 }
 
-//@about A titled shell around content, with room for actions.
-widget titled(title: text = "", height: opt<size> = opt.NONE) {
-    slot body: view;
-    slot actions: opt<view>;
+//@about Tiles side by side, equally wide, with as many on a line as fit.
+widget tiles() {
+    slot children: list<tile>[1...];
 
     view {
-        @column(gap = space.S, pad = space.M, stroke = color.LINE, radius = radius.CARD) {
-            @row(justify = justify.BETWEEN, align = align.CENTER) {
-                @label(value = title, weight = weight.BOLD);
-                if (let a: view = actions) {
+        @frame(direction = direction.ACROSS, each = size.TILE, align = align.STRETCH, gap = space.L) {
+            for (t in children) {
+                @t;
+            }
+        }
+    }
+
+    markdown {
+        @for (t in children) {
+            \{t}
+        }
+    }
+}
+
+//@about One row of items: what it is, and what stands at its end.
+//@param note a line under the title
+widget entry(title: text, note: text = "") {
+    slot children: opt<view>; // what stands at its end: a badge, an amount, a button
+
+    view {
+        @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+            @frame(gap = space.XS) {
+                @label(value = title, weight = weight.MEDIUM);
+                if (note != "") {
+                    @label(value = note, size = text_size.SMALL, tone = color.MUTED);
+                }
+            }
+            if (let e: view = children) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @e;
+                }
+            }
+        }
+    }
+
+    markdown {
+        @bullets {
+            @item {
+                \{title}
+
+                @if (note != "") {
+                    \{note}
+                }
+
+                @if (let e: view = children) {
+                    \{e}
+                }
+            }
+        }
+    }
+}
+
+// Rows with a line between them, for items.
+widget ruled(rows: list<view>) {
+    view {
+        @frame(gap = space.M) {
+            for (k, r in rows) {
+                if (k > 0) {
+                    @divider;
+                }
+                @r;
+            }
+        }
+    }
+
+    markdown {
+        @for (r in rows) {
+            \{r}
+        }
+    }
+}
+
+//@about Rows of the same kind, one under another, with a line between them.
+//@param plain no edge around them, as in a card, which has one
+widget items(plain: bool = false) {
+    slot children: list<view>;
+
+    view {
+        if (plain) {
+            @ruled(rows = children);
+        } else if (children.len() > 0) {
+            @card {
+                @ruled(rows = children);
+            }
+        }
+    }
+
+    markdown {
+        @for (e in children) {
+            \{e}
+        }
+    }
+}
+
+//@about How much of something, with its name before it and the amount in words after it.
+//@param value how much there is, of max; what is outside is drawn as the nearest end
+//@param shown the amount in words: "4 votes", "80%"
+widget bar(label: text, value: number, max: number = 100, shown: text = "", tone: opt<color> = opt.NONE) {
+    slot children: opt<view>; // what stands at the end of its line: a badge, a button
+
+    view {
+        let most: number = max.max(0.001);
+        @frame(gap = space.S) {
+            @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER, gap = space.M) {
+                @label(value = label);
+                if (shown != "") {
+                    @label(value = shown, size = text_size.SMALL, tone = color.MUTED);
+                }
+                if (let e: view = children) {
+                    @e;
+                }
+            }
+            @meter(value = (value / most * 100).clamp(0, 100), label = label, tone = tone);
+        }
+    }
+
+    markdown {
+        @bullets {
+            @item {
+                \{label}: \{shown == "" ? "\{value} of \{max}" : shown}
+
+                @if (let e: view = children) {
+                    \{e}
+                }
+            }
+        }
+    }
+}
+
+//@about A state in a word, with its symbol and colour: the word is always there for those who can't tell the others.
+widget badge(value: text, icon: opt<glyph> = opt.NONE, tone: color = color.MUTED) {
+    view {
+        @frame(direction = direction.ACROSS, narrow = narrow.KEEP, align = align.CENTER, gap = space.S) {
+            if (let i: glyph = icon) {
+                @icon(name = i, tone = tone);
+            }
+            @label(value = value, weight = weight.MEDIUM, tone = tone);
+        }
+    }
+
+    markdown {
+        \{value}
+    }
+}
+
+//@about A line that opens and closes what is under it: a question and its answer.
+widget fold(title: text) {
+    slot children: view;
+    mut open: bool = false;
+
+    view {
+        @frame(gap = space.M) {
+            @frame(align = align.START, direction = direction.ACROSS) {
+                @press(label = title, kind = press_kind.PLAIN, selected = open, click = fn() { open = !open; }) {
+                    @icon(name = open ? glyph.MINUS : glyph.PLUS, tone = color.MUTED);
+                    @label(value = title, weight = weight.MEDIUM);
+                }
+            }
+            if (open) {
+                @children;
+            }
+        }
+    }
+
+    markdown {
+        **\{title}**
+
+        \{children}
+    }
+}
+
+//@about Buttons that belong together.
+widget actions() {
+    slot children: view;
+
+    view {
+        @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+            @children;
+        }
+    }
+
+    markdown {
+        \{children}
+    }
+}
+
+//@about Buttons to choose one from, equally wide and easy to hit: answers, sizes.
+widget choices() {
+    slot children: list<view>;
+
+    view {
+        @frame(direction = direction.ACROSS, each = size.CHOICE, width = size.L, gap = space.M) {
+            for (c in children) {
+                @c;
+            }
+        }
+    }
+
+    markdown {
+        @for (c in children) {
+            \{c}
+        }
+    }
+}
+
+//@about What the reader fills in, and the buttons that send it.
+widget form() {
+    slot fields: view;
+    slot buttons: opt<view>;
+
+    view {
+        @frame(width = size.L, gap = space.L) {
+            @fields;
+            if (let a: view = buttons) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
                     @a;
                 }
             }
-            @min_size(height = height) {
-                @body;
-            }
         }
     }
 
     markdown {
-        **\{title}**
-
-        \{body}
+        \{fields}
     }
 }
 
-//@about A plain titled section, with a note and an optional footer.
-widget pane(title: text = "", note: text = "") {
-    slot body: view;
-    slot footer: opt<view>;
+//@about What stands where there is nothing yet: a symbol, a sentence, and what to do about it.
+widget empty(title: text, note: text = "", icon: glyph = glyph.INFO) {
+    slot buttons: opt<view>;
 
     view {
-        @column(gap = space.S) {
-            @label(value = title, weight = weight.BOLD);
-            @label(value = note, size = text_size.SMALL, tone = color.MUTED);
-            @body;
-            if (let f: view = footer) {
-                @f;
+        @frame(align = align.CENTER, gap = space.M, pad = space.XL) {
+            @icon(name = icon, tone = color.MUTED, size = text_size.LARGE);
+            @label(value = title, weight = weight.BOLD, align = align.CENTER);
+            if (note != "") {
+                @label(value = note, tone = color.MUTED, align = align.CENTER);
+            }
+            if (let a: view = buttons) {
+                @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.M) {
+                    @a;
+                }
             }
         }
     }
@@ -229,6 +416,6 @@ widget pane(title: text = "", note: text = "") {
     markdown {
         **\{title}**
 
-        \{body}
+        \{note}
     }
 }

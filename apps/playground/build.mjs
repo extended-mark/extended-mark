@@ -83,11 +83,10 @@ export async function buildBundle({ minify = true, sourcemap = !minify, outdir =
     return made.ir;
   };
   const ir = (name) => compiled(`pages/${name}.xtmd`, readFileSync(join(here, "pages", `${name}.xtmd`), "utf8"));
-  const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(join(here, "../../examples/blocks/blocks.xtmdpack"), "utf8") }];
   const examples = JSON.parse(readFileSync(join(here, "examples/index.json"), "utf8"));
   const documents = [
     { name: "coffee", ir: ir("coffee").ir },
-    ...examples.map((e) => ({ name: `demo-${e.id}`, ir: compiled(`examples/${e.file}`, readFileSync(join(here, "examples", e.file), "utf8"), packs).ir })),
+    ...examples.map((e) => ({ name: `demo-${e.id}`, ir: compiled(`examples/${e.file}`, readFileSync(join(here, "examples", e.file), "utf8")).ir })),
     ...DOCS.map((d) => ({ name: `doc-${d.slug}`, ir: compiled(`docs/${d.file}.xtmd`, sourceOf(d, base)).ir })),
   ];
 

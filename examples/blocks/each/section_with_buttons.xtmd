@@ -1,0 +1,10 @@
+@@@
+@section_with_buttons(title = "Team", note = "Four people") {
+    @slot buttons {
+        @press(label = "Invite");
+        @press(label = "Export");
+    }
+    @slot body {
+        Mia, Ben, Ana and Tom can edit this page.
+    }
+}

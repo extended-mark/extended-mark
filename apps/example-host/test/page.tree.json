@@ -165,114 +165,102 @@
       }
     },
     {
-      "id": "s2/s0/s0",
-      "widget": "core/flex",
+      "id": "s2/s0",
+      "widget": "core/frame",
       "inputs": {
-        "align": {
-          "case": {
-            "enum": "core/align",
-            "name": "STRETCH"
-          }
-        },
-        "axis": {
-          "case": {
-            "enum": "core/axis",
-            "name": "Y"
-          }
-        },
-        "edge": {
-          "case": {
-            "enum": "core/edge",
-            "name": "ALL"
-          }
-        },
-        "fill": {
-          "none": {}
-        },
         "gap": {
           "some": {
             "token": "core/space.S"
           }
         },
-        "justify": {
+        "direction": {
           "case": {
-            "enum": "core/justify",
+            "enum": "core/direction",
+            "name": "DOWN"
+          }
+        },
+        "align": {
+          "case": {
+            "enum": "core/align",
             "name": "START"
           }
+        },
+        "room": {
+          "case": {
+            "enum": "core/room",
+            "name": "AFTER"
+          }
+        },
+        "narrow": {
+          "case": {
+            "enum": "core/narrow",
+            "name": "WRAP"
+          }
+        },
+        "columns": {
+          "none": {}
+        },
+        "shares": {
+          "list": []
+        },
+        "each": {
+          "none": {}
+        },
+        "width": {
+          "none": {}
         },
         "pad": {
           "none": {}
         },
-        "radius": {
-          "none": {}
-        },
-        "shadow": {
-          "none": {}
-        },
-        "stroke": {
-          "none": {}
-        },
-        "wrap": {
-          "bool": false
-        },
-        "label": {
-          "text": ""
-        },
         "children": {
           "nodes": [
             {
-              "id": "s2/s1[1]/s3/s0/s0",
-              "widget": "core/flex",
+              "id": "s2/s1[1]/s3/s0",
+              "widget": "core/frame",
               "inputs": {
-                "align": {
+                "direction": {
                   "case": {
-                    "enum": "core/align",
-                    "name": "STRETCH"
+                    "enum": "core/direction",
+                    "name": "ACROSS"
                   }
-                },
-                "axis": {
-                  "case": {
-                    "enum": "core/axis",
-                    "name": "X"
-                  }
-                },
-                "edge": {
-                  "case": {
-                    "enum": "core/edge",
-                    "name": "ALL"
-                  }
-                },
-                "fill": {
-                  "none": {}
                 },
                 "gap": {
                   "some": {
                     "token": "core/space.S"
                   }
                 },
-                "justify": {
+                "align": {
                   "case": {
-                    "enum": "core/justify",
+                    "enum": "core/align",
                     "name": "START"
                   }
                 },
+                "room": {
+                  "case": {
+                    "enum": "core/room",
+                    "name": "AFTER"
+                  }
+                },
+                "narrow": {
+                  "case": {
+                    "enum": "core/narrow",
+                    "name": "WRAP"
+                  }
+                },
+                "columns": {
+                  "none": {}
+                },
+                "shares": {
+                  "list": []
+                },
+                "each": {
+                  "none": {}
+                },
+                "width": {
+                  "none": {}
+                },
                 "pad": {
                   "none": {}
-                },
-                "radius": {
-                  "none": {}
-                },
-                "shadow": {
-                  "none": {}
-                },
-                "stroke": {
-                  "none": {}
-                },
-                "wrap": {
-                  "bool": true
-                },
-                "label": {
-                  "text": ""
                 },
                 "children": {
                   "nodes": [
@@ -362,58 +350,52 @@
               }
             },
             {
-              "id": "s2/s1[2]/s3/s0/s0",
-              "widget": "core/flex",
+              "id": "s2/s1[2]/s3/s0",
+              "widget": "core/frame",
               "inputs": {
-                "align": {
+                "direction": {
                   "case": {
-                    "enum": "core/align",
-                    "name": "STRETCH"
+                    "enum": "core/direction",
+                    "name": "ACROSS"
                   }
-                },
-                "axis": {
-                  "case": {
-                    "enum": "core/axis",
-                    "name": "X"
-                  }
-                },
-                "edge": {
-                  "case": {
-                    "enum": "core/edge",
-                    "name": "ALL"
-                  }
-                },
-                "fill": {
-                  "none": {}
                 },
                 "gap": {
                   "some": {
                     "token": "core/space.S"
                   }
                 },
-                "justify": {
+                "align": {
                   "case": {
-                    "enum": "core/justify",
+                    "enum": "core/align",
                     "name": "START"
                   }
                 },
+                "room": {
+                  "case": {
+                    "enum": "core/room",
+                    "name": "AFTER"
+                  }
+                },
+                "narrow": {
+                  "case": {
+                    "enum": "core/narrow",
+                    "name": "WRAP"
+                  }
+                },
+                "columns": {
+                  "none": {}
+                },
+                "shares": {
+                  "list": []
+                },
+                "each": {
+                  "none": {}
+                },
+                "width": {
+                  "none": {}
+                },
                 "pad": {
                   "none": {}
-                },
-                "radius": {
-                  "none": {}
-                },
-                "shadow": {
-                  "none": {}
-                },
-                "stroke": {
-                  "none": {}
-                },
-                "wrap": {
-                  "bool": true
-                },
-                "label": {
-                  "text": ""
                 },
                 "children": {
                   "nodes": [

@@ -1,0 +1,18 @@
+package t;
+
+widget box_of() {
+    slot label: view;
+    view {
+        @label;
+    }
+    markdown {
+        Box
+    }
+}
+
+fn press(): view {
+    return @label(value = "x");
+}
+
+let icon: view = @label(value = "x");
+let image: text = "x";

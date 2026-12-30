@@ -4,7 +4,7 @@
 
 import { Failure, MAX_DEPTH, Ops, type Binding, type Declared, type Place, type PlaceRoot } from "@extended-mark/runtime/ops";
 import { Num } from "@extended-mark/runtime/num";
-import { keptItems, none, numberedStart, sortedEntries, toIr, type Value } from "@extended-mark/runtime/values";
+import { kept, keptItems, none, numberedStart, sortedEntries, toIr, type Value } from "@extended-mark/runtime/values";
 import type { Native } from "@extended-mark/runtime/natives";
 import type { Input, ir } from "@extended-mark/runtime";
 
@@ -251,9 +251,9 @@ export class Kit extends Ops {
     this.fnsGiven = given.fns ?? {};
     this.ready();
     for (const [c, values] of Object.entries(prog.ch ?? {})) {
-      for (const [n, [, x]] of Object.entries(values)) if (x) this.externs.set(`${c}.${n}`, x(this, []));
+      for (const [n, [, x]] of Object.entries(values)) if (x) this.externs.set(`${c}.${n}`, kept(x(this, [])));
     }
-    for (const [n, x] of prog.st ?? []) if (x) this.state.set(n, x(this, []));
+    for (const [n, x] of prog.st ?? []) if (x) this.state.set(n, kept(x(this, [])));
     for (const [c, values] of Object.entries(given.externs ?? {})) for (const [k, x] of Object.entries(values)) this.giveExtern(c, k, this.given(x, `${c}.${k}`));
     if (given.page) this.applyPage(given.page);
     this.startFrom(given.state ?? {});
@@ -377,6 +377,13 @@ export class Kit extends Ops {
     return v;
   }
 
+  private readonly literals: object[] = [];
+
+  /** A list the page writes out: the `n`th in its script. */
+  listed(n: number, values: Value[]): Value {
+    return { ...this.makeList(values), written: (this.literals[n] ??= {}) } as unknown as Value;
+  }
+
   // ---- what expressions read
 
   st(name: string): Value {
@@ -450,12 +457,12 @@ export class Kit extends Ops {
     if (kind === "state") {
       const f = this.prog.st?.find((f) => f[0] === name);
       if (f && !this.fits(value, f[2])) throw new Failure("Rule", `$state.${name} is outside its contract`);
-      this.state.set(name, value);
+      this.state.set(name, kept(value));
       this.bump(`s:${name}`);
     } else if (kind === "cell") {
       const c = r.owner.t.c?.find((c: [string]) => c[0] === name);
       if (c && !this.fits(value, c[2])) throw new Failure("Rule", `${name} is outside its contract`);
-      r.owner.c.set(name, value);
+      r.owner.c.set(name, kept(value));
       this.bump(`c:${r.owner.id}:${name}`);
     } else {
       const p = r.owner.pl.get(name);

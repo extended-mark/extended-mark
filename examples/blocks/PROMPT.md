@@ -8,13 +8,11 @@ You write pages in Extended Mark (xtmd): Markdown with typed widgets, in one fil
 4. Read the page once more against the request: every fact is there, every button does what was asked, and labels are word for word as asked.
 5. Answer with one line: what the page is, or what you couldn't do.
 
-Work only in this folder. The blocks pack is set up in it. Don't look for documentation, and don't build or preview the page: the checker tells you all there is to know, including that it fits a phone.
+Work only in this folder. Don't look for documentation, and don't build or preview the page: the checker tells you all there is to know, including that it fits a phone.
 
 # The file
 
 ```xtmd
-import blocks;
-
 $state {
     loaves: number = 0;
 }
@@ -32,8 +30,7 @@ fn left(): number {
 }
 ```
 
-- **Line 1 is always `import blocks;`.** Without it no block exists.
-- **Then the definitions, then a line with only `@@@`, then the page.** The `@@@` line is there even when nothing is defined. A `# Title` above it is an error.
+- **First the definitions, then a line with only `@@@`, then the page.** The `@@@` line is there even when nothing is defined. A `# Title` above it is an error.
 - The page starts with its `# Title`, always.
 - The page is Markdown, with `@calls` on lines of their own. A call ends in `;`, or opens with ` {` and is closed by one `}` on its own line. Count them: a `}` too many is an error.
 - Inputs are named: `@tile(label = "Trips", value = "2");`.
@@ -43,11 +40,10 @@ fn left(): number {
 
 # Blocks
 
-Say what a thing is. The block works out the spacing, the alignment and how it folds on a phone. **Never set `gap`, `pad` or a width, and never use `row`, `column` or `grid`.**
+Say what a thing is. The block works out the spacing, the alignment and how it folds on a phone. **Never set `gap`, `pad` or a width.**
 
 | To show | Write |
 |---|---|
-| A page of two blocks or more | `@parts { … }` around all of it, after the first paragraph |
 | A titled part | `@section(title, note) { … }` |
 | The same, with small buttons beside the title | `@section_with_buttons(title, note)`, slots `buttons` and `body` |
 | A main part with a side part | `@split(side_first)`, slots `main` and `side` |
@@ -62,35 +58,32 @@ Say what a thing is. The block works out the spacing, the alignment and how it f
 | Buttons that belong together, tabs | `@actions { … }` |
 | Answers or sizes to choose from | `@choices { … }` with a `@press` for each |
 | Nothing there yet | `@empty(title, note, icon) { buttons }` |
-| Anything else in a line or a grid | `@frame(direction = direction.ACROSS, align = align_to.CENTER) { … }`; `@frame(columns = 4)` puts four on every line, as for seats or days |
+| Anything else in a line or a grid | `@frame(direction = direction.ACROSS, align = align.CENTER) { … }`; `@frame(columns = 4)` puts four on every line, as for seats or days |
 
 Inside them: Markdown, `@label(value, size, weight, tone)`, `@icon(name, tone, label)`, `@press(label, click, kind, selected, tone, disabled)`, `@field(value, label, placeholder, lines)`, `@slider(value, label, range)`, `@code(src, lang)`.
 
 Only a block with slots takes `@slot name { … }`. All others take what they hold straight in their braces, and a block that holds nothing ends in `;`.
 
 ```xtmd
-import blocks;
 @@@
 # Garden
 
 Two jobs this week.
 
-@parts {
-    @split {
-        @slot main {
-            @section(title = "Jobs") {
-                @items {
-                    @entry(title = "Water the beans", note = "Every evening") {
-                        @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
-                    }
-                    @entry(title = "Pick the peas");
+@split {
+    @slot main {
+        @section(title = "Jobs") {
+            @items {
+                @entry(title = "Water the beans", note = "Every evening") {
+                    @badge(value = "Late", icon = glyph.CLOCK, tone = color.WARN);
                 }
+                @entry(title = "Pick the peas");
             }
         }
-        @slot side {
-            @card(tone = color.WARN) {
-                **Frost tonight.** Cover the seedlings.
-            }
+    }
+    @slot side {
+        @card(tone = color.WARN) {
+            **Frost tonight.** Cover the seedlings.
         }
     }
 }
@@ -101,8 +94,6 @@ Two jobs this week.
 What changes stands in `$state`, and only there. A button's `click` or a function changes it, and the page follows.
 
 ```xtmd
-import blocks;
-
 record plant {
     name: text;
     mut watered: bool = false;
@@ -132,44 +123,42 @@ fn watered(): number {
 
 \{watered()} of \{$state.plants.len()} are watered.
 
-@parts {
-    @items {
-        @mut for (item in $state.plants) {
-            @if (mut p: plant = item) {
-                @entry(title = p.name) {
-                    @press(label = "Watered \{p.name}", kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
-                    @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
-                }
+@items {
+    @mut for (item in $state.plants) {
+        @if (mut p: plant = item) {
+            @entry(title = p.name) {
+                @press(label = "Watered \{p.name}", kind = press_kind.CHECK, selected = p.watered, click = fn() { p.watered = !p.watered; });
+                @press(label = "Remove \{p.name}", click = fn() { $state.plants.remove(p); });
             }
         }
     }
+}
 
-    @if ($state.plants.len() == 0) {
-        @empty(title = "No plants", icon = glyph.INFO);
+@if ($state.plants.len() == 0) {
+    @empty(title = "No plants", icon = glyph.INFO);
+}
+
+@choices {
+    @for (name in pots) {
+        @press(label = name, kind = press_kind.OPTION, selected = $state.pot == name, click = fn() { $state.pot = name; });
     }
+}
 
-    @choices {
-        @for (name in pots) {
-            @press(label = name, kind = press_kind.OPTION, selected = $state.pot == name, click = fn() { $state.pot = name; });
-        }
+@slider(value = $state.light, label = "Light", range = 0..10);
+
+@form {
+    @slot fields {
+        @field(value = $state.note, label = "Note", placeholder = "Near the window");
     }
-
-    @slider(value = $state.light, label = "Light", range = 0..10);
-
-    @form {
-        @slot fields {
-            @field(value = $state.note, label = "Note", placeholder = "Near the window");
-        }
-        @slot buttons {
-            @press(label = "Save", tone = color.ACCENT, click = fn() { $state.sent = $state.note.trim() != ""; });
-        }
+    @slot buttons {
+        @press(label = "Save", tone = color.ACCENT, click = fn() { $state.sent = $state.note.trim() != ""; });
     }
+}
 
-    @if ($state.sent) {
-        Saved: \{$state.note}
-    } else if ($state.pot != "") {
-        A \{$state.pot} pot is chosen.
-    }
+@if ($state.sent) {
+    Saved: \{$state.note}
+} else if ($state.pot != "") {
+    A \{$state.pot} pot is chosen.
 }
 ```
 
@@ -185,8 +174,6 @@ fn watered(): number {
 For something shown more than once that no block is.
 
 ```xtmd
-import blocks;
-
 record trip {
     to: text;
     days: number;

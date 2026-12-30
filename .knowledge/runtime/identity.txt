@@ -2,6 +2,8 @@ WHO A WIDGET IS
 Path: where it is drawn now (loop rows by position). Key: who it is (loop rows by item).
 A row's widget follows its item, so its variables, element, focus and id stay when it moves.
 Items of a list have identities of their own, kept through a sort or an insert.
+A list the page writes out, [a, b], is worked out at every redraw: its rows' keys are where each item is
+written (rowKey: w<which list>.<which item>), until the list is put in a variable (kept, stored in Rust).
 The same content placed twice is two widgets: the second key ends in ~2.
 A node's id is its key. The same IR and data give the same ids, on a server as in a browser.
 A path is not one widget's alone: what is in the slot of a call held as a value (in a list slot) is drawn at

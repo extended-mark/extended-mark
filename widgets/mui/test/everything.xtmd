@@ -47,6 +47,7 @@ widget controls() {
             @field(value = $state.short, label = "Code");
             @field(value = $state.note, label = "Note", lines = 3);
             @slider(value = $state.level, label = "Level");
+            @meter(value = $state.level, max = 10, label = "Filled");
             @frame(direction = direction.ACROSS, align = align.CENTER) {
                 @icon(name = glyph.CHECK, tone = color.OK, label = "Good");
                 @label(value = "sent \{$state.sent}, size \{$state.size}, tab \{$state.tab}, level \{$state.level}, name \{$state.name}, code \{$state.short}");

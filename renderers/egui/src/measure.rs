@@ -41,7 +41,7 @@ fn token_of(page: &Page, v: Option<&Value>) -> f64 {
 }
 
 /// Widgets that hold others: their size is their children's, with their gap and pad.
-const CONTAINERS: [&str; 5] = ["core/flex", "core/grid", "core/cell", "core/sizing", "core/spot"];
+const CONTAINERS: [&str; 3] = ["core/frame", "core/card", "core/spot"];
 
 /// A drawn widget's size in the fixed sizes: (width, height).
 pub fn fixed_size(page: &Page, d: &Drawn) -> (f64, f64) {
@@ -50,7 +50,7 @@ pub fn fixed_size(page: &Page, d: &Drawn) -> (f64, f64) {
     if CONTAINERS.contains(&d.widget.as_str()) {
         let sizes: Vec<(f64, f64)> = d.children().map(|k| fixed_size(page, k)).collect();
         let between = gap * (sizes.len().max(1) - 1) as f64;
-        let across = d.widget == "core/flex" && matches!(d.props.get("axis"), Some(Value::Case(c)) if &*c.name == "X");
+        let across = d.widget == "core/frame" && matches!(d.props.get("direction"), Some(Value::Case(c)) if &*c.name == "ACROSS");
         let (w, h) = if across {
             (sizes.iter().map(|s| s.0).sum::<f64>() + between, sizes.iter().map(|s| s.1).fold(0.0, f64::max))
         } else {

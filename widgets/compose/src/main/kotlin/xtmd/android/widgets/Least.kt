@@ -3,6 +3,8 @@ package xtmd.android.widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import xtmd.android.case
 import xtmd.android.ffi.Node
 import xtmd.android.ffi.Val
@@ -26,6 +28,7 @@ internal val LEAST: Map<String, Triple<Float, String?, Float>> = mapOf(
     "core/icon" to Triple(1.25f, null, 0f),
     "core/press" to Triple(5f, "label", 2.1f),
     "core/field" to Triple(8f, null, 0f),
+    "core/meter" to Triple(3f, null, 0f),
     "core/slider" to Triple(8f, null, 0f),
     "core/overlay" to Triple(5f, null, 0f),
     "core/paragraph" to Triple(5f, "value", 0f),
@@ -50,7 +53,7 @@ private const val SWITCH = 4.3f
 /** What a sentence is made of: a text, not children. */
 private val SENTENCE = setOf("words", "bold", "italic", "strike", "link", "code_span", "inline_math", "inline_image", "note_mark", "line_break").map { "core/$it" }.toSet()
 
-private val GROUPS = setOf("core/frame", "core/flex", "core/grid")
+private val GROUPS = setOf("core/frame", "core/card", "core/flex", "core/grid")
 
 internal fun Node.slot(name: String): List<Node> = slots.firstOrNull { it.name == name }?.nodes ?: emptyList()
 
@@ -65,10 +68,15 @@ internal fun frameSums(d: Node): FrameSums {
         to = room.field("child").num()?.toInt(),
         shares = d.props["shares"].items().map { (it.num() ?: 1.0).toFloat() },
         columns = d.props["columns"].num()?.toInt()?.coerceAtLeast(1),
+        each = length(d.props["each"])?.value,
         // core's steps M and L, more where a child is a group of its own
         gap = length(d.props["gap"])?.value ?: if (d.slot("children").any { it.widget in GROUPS }) 16f else 8f,
     )
 }
+
+/** The room a card keeps at its edges, its line with it. */
+@Composable
+internal fun cardEdge(d: Node): Dp = (length(d.props["pad"]) ?: 16.dp) + 1.dp
 
 /** Its smallest usable width, in dp. */
 @Composable
@@ -85,6 +93,7 @@ internal fun leastOf(d: Node): Float {
             for (k in kids) each += leastOf(k)
             edge + frameSums(d).least(each, em)
         }
+        "core/card" -> 2 * cardEdge(d).value + most(kids)
         "core/flex" -> {
             var sum = gap * maxOf(0, kids.size - 1)
             for (k in kids) sum += leastOf(k)

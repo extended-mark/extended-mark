@@ -1,0 +1,18 @@
+@@@
+@cards {
+    @card {
+        @label(value = "Free", weight = weight.BOLD);
+        @label(value = "One project, for trying things out");
+        @press(label = "Start");
+    }
+    @card(tone = color.ACCENT) {
+        @label(value = "Team", weight = weight.BOLD);
+        @label(value = "As many projects as you like, shared with everybody you work with, and a history of ninety days");
+        @press(label = "Choose Team", tone = color.ACCENT);
+    }
+    @card {
+        @label(value = "Company", weight = weight.BOLD);
+        @label(value = "Your own sign-in");
+        @press(label = "Talk to us");
+    }
+}

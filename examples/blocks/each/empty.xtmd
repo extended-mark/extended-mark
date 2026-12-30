@@ -1,0 +1,4 @@
+@@@
+@empty(title = "The basket is empty", note = "What you add shows up here", icon = glyph.CART) {
+    @press(label = "Go to the shop");
+}

@@ -33,7 +33,7 @@ afterEvaluate {
                 from(components["release"])
                 groupId = "xtmd"
                 artifactId = "xtmd-android-widgets"
-                version = "0.4.0"
+                version = "0.4.1"
             }
         }
         repositories { maven { url = uri(rootProject.layout.buildDirectory.dir("repo")) } }

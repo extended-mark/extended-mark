@@ -1,5 +1,3 @@
-import blocks;
-
 $state {
     open_for: number 1..50 = 25;
     subject: text = "People";

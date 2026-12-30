@@ -90,6 +90,11 @@
   margin-block-start: 1.25em;
 }
 
+/* two groups in a row are two parts of the page, and stand a page's room apart */
+.xtmd-root > :is(.xtmd-frame, .xtmd-card) + :is(.xtmd-frame, .xtmd-card) {
+  margin-block-start: var(--xtmd-space-xl);
+}
+
 .xtmd-heading {
   font-family: var(--xtmd-font-heading-family);
   font-weight: var(--xtmd-font-heading-weight);
@@ -592,6 +597,14 @@ dialog.xtmd-overlay-body::backdrop {
   min-width: 0;
 }
 
+.xtmd-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--xtmd-radius-card);
+}
+
 .xtmd-frame-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -599,6 +612,19 @@ dialog.xtmd-overlay-body::backdrop {
   min-width: 0;
 }
 
+.xtmd-meter {
+  height: 0.5em;
+  min-width: 0;
+  border-radius: var(--xtmd-radius-pill);
+  background: var(--xtmd-color-line);
+  overflow: hidden;
+}
+
+.xtmd-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--xtmd-color-accent);
+}
 
 .xtmd-grid {
   display: grid;
