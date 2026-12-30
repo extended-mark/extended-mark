@@ -257,7 +257,7 @@ describe("the examples, compiled by the xtmd.wasm the page runs", () => {
 
 test("server.mjs as a program reads PORT, PLAYGROUND_DIST and the DEVBENCH_NOTIFY_* variables", async () => {
   const notify = await fakeNotify();
-  // a dist/ of its own: the real one may be half made by the browser test, and the program would build it again
+  // a dist/ of its own: the real one may not be built, and the program would build it
   const dist = await fakeDist();
   const child = spawn(process.execPath, [join(app, "server.mjs")], {
     env: { ...process.env, PORT: "0", HOST: "127.0.0.1", PLAYGROUND_DIST: dist, DEVBENCH_NOTIFY_URL: notify.url, DEVBENCH_NOTIFY_TOKEN: "env-token-456" },

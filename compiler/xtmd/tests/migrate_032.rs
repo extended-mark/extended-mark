@@ -98,19 +98,46 @@ fn migrate(u: &Unit, scratch: &Path) -> String {
     }
 }
 
+// Two tests, for CI to run on two machines (tools/ci/rust-tests.mjs): each unit is a run of xtmd, and there are hundreds.
 #[test]
-fn every_0_3_2_file_is_migrated_as_expected() {
+fn every_0_3_2_file_is_migrated_as_expected_first_half() {
+    migrated_as_expected(0);
+}
+
+#[test]
+fn every_0_3_2_file_is_migrated_as_expected_second_half() {
+    migrated_as_expected(1);
+}
+
+/// Every other unit of the corpus, from the first or the second.
+fn migrated_as_expected(half: usize) {
     let units = units();
+    let bless = std::env::var("XTMD_BLESS").is_ok();
+    if bless && half == 1 {
+        return; // the first writes the file, of them all
+    }
     // the whole tag: its documents and its packs' files, but core's
     let docs = units.iter().filter(|u| !u.id.starts_with("probes/")).flat_map(|u| &u.files).filter(|f| f.ends_with(".xtmd")).count();
     assert!(docs >= 120 && units.len() >= 300, "the corpus is short: {} units, {} documents", units.len(), docs);
-    let scratch = std::env::temp_dir().join(format!("xtmd-migrate-032-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("xtmd-migrate-032-{}-{}", half, std::process::id()));
+    let ours: Vec<&Unit> = units.iter().enumerate().filter(|(i, _)| bless || i % 2 == half).map(|(_, u)| u).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
     let results: Vec<(String, bool, String)> = std::thread::scope(|s| {
         // a thread a core: each unit is a run of its own xtmd
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let chunks: Vec<&[Unit]> = units.chunks(units.len().div_ceil(threads)).collect();
-        let handles: Vec<_> = chunks.into_iter().map(|c| s.spawn(|| c.iter().map(|u| (u.id.clone(), u.valid, migrate(u, &scratch))).collect::<Vec<_>>())).collect();
-        handles.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        let (next, ours, scratch) = (&next, &ours, &scratch);
+        let take = move || {
+            let mut done = Vec::new();
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(u) = ours.get(i) else { return done };
+                done.push((i, (u.id.clone(), u.valid, migrate(u, scratch))));
+            }
+        };
+        let handles: Vec<_> = (0..threads).map(|_| s.spawn(take)).collect();
+        let mut all: Vec<_> = handles.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        all.sort_by_key(|(i, _)| *i);
+        all.into_iter().map(|(_, r)| r).collect()
     });
     let _ = std::fs::remove_dir_all(&scratch);
     let now: String = results.iter().map(|(id, valid, s)| format!("{}\t{}\t{}\n", id, if *valid { "valid" } else { "invalid" }, s)).collect();
@@ -125,11 +152,13 @@ fn every_0_3_2_file_is_migrated_as_expected() {
         count(false, "refused")
     );
     let expected_path = corpus().join("expected.tsv");
-    if std::env::var("XTMD_BLESS").is_ok() {
+    if bless {
         std::fs::write(&expected_path, &now).unwrap();
         return;
     }
     let expected = std::fs::read_to_string(&expected_path).unwrap_or_default();
-    let differ: Vec<String> = now.lines().zip(expected.lines().chain(std::iter::repeat(""))).filter(|(a, b)| a != b).map(|(a, b)| format!("  was {:?}, is {:?}", b, a)).collect();
-    assert!(differ.is_empty() && now.lines().count() == expected.lines().count(), "{} units changed (XTMD_BLESS=1 writes expected.tsv anew):\n{}", differ.len(), differ.join("\n"));
+    assert_eq!(expected.lines().count(), units.len(), "expected.tsv has a line a unit (XTMD_BLESS=1 writes it anew)");
+    let expected: Vec<&str> = expected.lines().skip(half).step_by(2).collect();
+    let differ: Vec<String> = now.lines().zip(expected.iter().copied()).filter(|(a, b)| a != b).map(|(a, b)| format!("  was {:?}, is {:?}", b, a)).collect();
+    assert!(differ.is_empty() && now.lines().count() == expected.len(), "{} units changed (XTMD_BLESS=1 writes expected.tsv anew):\n{}", differ.len(), differ.join("\n"));
 }

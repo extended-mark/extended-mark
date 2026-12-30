@@ -1,6 +1,7 @@
 RUNNING THE TESTS
 cargo build --release -p xtmd                 in compiler; npm and Android tests build pages with it
 cargo test --workspace --no-fail-fast         in compiler (use --release: the evaluator is slow without)
+node tools/ci/rust-tests.mjs                  the same tests, as CI: programs side by side; opt level 1
 compiler/wasm/build.sh                        before the npm suites
 node tools/release/build-ts.mjs --test        installs, builds and tests every npm package
   --only engines,runtime / --except …         some of them (CI: four machines); --list says which

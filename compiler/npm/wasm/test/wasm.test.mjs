@@ -4,7 +4,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cli from "extended-mark";
@@ -34,6 +35,37 @@ const cases = [casesDir, pagesDir].flatMap((d) => walk(d, (p) => p.endsWith(".js
   return [{ id: c.id, source: join(dir, c.source), packs, files: files.map((path) => ({ path, text: readFileSync(path, "utf8") })) }];
 });
 
+/** Each of them, as many at once as there are processors: nearly all the time goes to the binary. */
+async function each(all, run) {
+  const left = [...all];
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    while (left.length) await run(left.shift());
+  }));
+}
+
+/** What the binary gives for every case: a run for those with the same packs, which compiles core once and not a time a case. `out`
+ * is what it wrote for a case, and `said` the diagnostics of the case's own file. */
+async function ofBinary(...command) {
+  const groups = new Map();
+  for (const c of cases) groups.set(c.packs.join(), [...(groups.get(c.packs.join()) ?? []), c]);
+  const dir = mkdtempSync(join(tmpdir(), "xtmd-wasm-test-"));
+  const [out, said] = [new Map(), new Map(cases.map((c) => [c.source, []]))];
+  await each([...groups.values()].entries(), async ([k, group]) => {
+    // one document is written to the file named, and nothing is said of it; several go in a folder, with a line for each
+    const alone = group.length === 1 && join(dir, `${k}.json`);
+    const to = command[0] === "compile" ? ["--out", alone || join(dir, `${k}`)] : [];
+    const run = await cli.run([...command, ...group.map((c) => c.source), ...group[0].packs.flatMap((p) => ["--pack", p]), ...to, "--format", "json"]);
+    assert.ok(run.code === 0 || run.code === 1, run.stderr);
+    if (alone && command[0] === "compile" && run.code === 0) out.set(group[0].source, JSON.parse(readFileSync(alone, "utf8")));
+    for (const l of `${run.stdout}\n${run.stderr}`.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l))) {
+      if (l.result === "written") out.set(l.file, JSON.parse(readFileSync(l.out, "utf8")));
+      if (l.type === "diagnostic") said.get(l.file)?.push(l);
+    }
+  });
+  rmSync(dir, { recursive: true });
+  return { out, said };
+}
+
 const started = Date.now();
 const compiler = await Compiler.load();
 const loadMs = Date.now() - started;
@@ -46,14 +78,10 @@ test("xtmd.wasm loads, compiling core once", () => {
 
 test("every case gives the binary's IR, or the binary's errors", async () => {
   let built = 0;
+  const [{ out }, { said }] = await Promise.all([ofBinary("compile"), ofBinary("check")]);
   for (const c of cases) {
     const got = compiler.build(c.source, readFileSync(c.source, "utf8"), c.files);
-    let want;
-    try {
-      want = await cli.build(c.source, { packs: c.packs });
-    } catch (e) {
-      want = null;
-    }
+    const want = out.get(c.source);
     if (want) {
       assert.equal(got.errors, 0, `${c.id}: ${JSON.stringify(got.diagnostics)}`);
       assert.deepEqual(got.ir, want, c.id);
@@ -62,9 +90,8 @@ test("every case gives the binary's IR, or the binary's errors", async () => {
       assert.ok(got.errors > 0 && got.ir === null, `${c.id}: the binary refuses it, xtmd.wasm doesn't`);
     }
     // the file's own diagnostics, where and what
-    const said = await cli.check(c.source, { packs: c.packs });
     const key = (d) => `${d.file}:${d.line}:${d.column} ${d.code}`;
-    assert.deepEqual(got.diagnostics.filter((d) => d.file === c.source).map(key).sort(), said.filter((d) => d.file === c.source).map(key).sort(), c.id);
+    assert.deepEqual(got.diagnostics.filter((d) => d.file === c.source).map(key).sort(), said.get(c.source).map(key).sort(), c.id);
   }
   // most cases are compile errors on purpose; the rest run on the renderers
   assert.ok(built >= 50, `${built} of ${cases.length} built`);
@@ -95,12 +122,12 @@ test("a pack given as text is used, and one the document names but isn't given i
 
 test("every case's resolved IR is the binary's (xtmd compile --rir), and only when asked", async () => {
   let resolved = 0;
+  const { out } = await ofBinary("compile", "--rir");
   for (const c of cases) {
+    if (!out.has(c.source)) continue;
     const text = readFileSync(c.source, "utf8");
     const got = compiler.build(c.source, text, c.files, { rir: true });
-    const run = await cli.run(["compile", "--rir", c.source, ...c.packs.flatMap((p) => ["--pack", p])]);
-    if (run.code !== 0) continue;
-    assert.deepEqual(got.rir, JSON.parse(run.stdout), c.id);
+    assert.deepEqual(got.rir, out.get(c.source), c.id);
     // the IR beside it is the one a build without it gives
     assert.deepEqual(got.ir, compiler.build(c.source, text, c.files).ir, c.id);
     resolved++;
@@ -128,7 +155,7 @@ test("core's files come first in the resolved IR when asked, resolved, as the bi
 
 test("every case formats as xtmd fmt writes it", async () => {
   let formatted = 0;
-  for (const c of [...cases.map((c) => c.source), ...cases.flatMap((c) => c.files.map((f) => f.path))]) {
+  await each([...cases.map((c) => c.source), ...cases.flatMap((c) => c.files.map((f) => f.path))], async (c) => {
     const text = readFileSync(c, "utf8");
     const got = compiler.format(c, text);
     const run = await cli.run(["fmt", "--stdout", c]);
@@ -138,7 +165,7 @@ test("every case formats as xtmd fmt writes it", async () => {
     } else {
       assert.equal(got.text, null, `${c}: the binary can't format it, xtmd.wasm did`);
     }
-  }
+  });
   assert.ok(formatted >= 50, `${formatted} formatted`);
   const bad = compiler.format("page.xtmd", "@@@\n@press(label = \n");
   const notOurs = compiler.format("notes.md", "# Hi\n");

@@ -2,12 +2,13 @@
 // the engine built it. The same change goes to both, and what is on the page, its data and what it tells are
 // compared after each.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium } from "playwright-core";
 import { build } from "../dist/index.js";
@@ -34,6 +35,53 @@ export function irOf(file, packs = []) {
     return undefined;
   }
   return JSON.parse(readFileSync(out, "utf8")).ir;
+}
+
+/** `irOf`, while other work goes on. */
+export async function irLater(file, packs = []) {
+  const out = join(dir, `${n++}.ir.json`);
+  const args = ["compile", file, ...packs.flatMap((p) => ["--pack", p]), "--out", out];
+  const ok = await promisify(execFile)(xtmd(), args).then(() => true, () => false);
+  return ok ? JSON.parse(readFileSync(out, "utf8")).ir : undefined;
+}
+
+/** The IR of every document under the folders that compiles, by its path: one run of xtmd, which compiles core once and not a time a
+ * document. */
+async function irsOf(folders, packs) {
+  const out = join(dir, `all${n++}`);
+  const args = ["compile", ...folders.map((f) => join(repo, f)), ...packs.flatMap((p) => ["--pack", p]), "--out", out, "--format", "json"];
+  // it exits with 1 when a document has errors, as some have on purpose
+  const said = await promisify(execFile)(xtmd(), args, { maxBuffer: 1 << 28 }).catch((e) => {
+    if (e.code !== 1) throw e;
+    return e;
+  });
+  const lines = said.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  return new Map(lines.filter((l) => l.result === "written").map((l) => [l.file, JSON.parse(readFileSync(l.out, "utf8")).ir]));
+}
+
+/** Each of them through `run`, as many at once as there are processors. */
+export async function each(all, run) {
+  const left = [...all.entries()];
+  await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+    while (left.length) {
+      const [k, x] = left.shift();
+      await run(x, k);
+    }
+  }));
+}
+
+/** Every document under the folders, with its IR: one that needs none of the packs has none, one with errors is left out, and of
+ * those that are the same page the first. */
+export async function pages(folders, packs) {
+  const [withPacks, without] = await Promise.all([irsOf(folders, packs), irsOf(folders, [])]);
+  const was = new Set();
+  return folders.flatMap((d) => documents(join(repo, d))).flatMap((f) => {
+    const ir = withPacks.get(f) ?? without.get(f);
+    const same = JSON.stringify(ir);
+    if (!ir || was.has(same)) return [];
+    was.add(same);
+    return [{ id: f.slice(repo.length + 1), ir }];
+  });
 }
 
 export function source(text, packs) {
@@ -85,9 +133,9 @@ export async function start() {
         await page.goto(`http://localhost:${server.address().port}/${path}.html`);
         return page;
       };
-      const [ours, theirs] = [await tab(`${name}-run`), await tab(name)];
-      await ours.evaluate(([ir, given]) => window.side.run(ir, given), [ir, given]);
-      await theirs.evaluate(([script, given]) => window.side.take(script, given), [shell.script, given]);
+      // neither tab waits for the other, here and at every change
+      const [ours, theirs] = await Promise.all([tab(`${name}-run`), tab(name)]);
+      await Promise.all([ours.evaluate(([ir, given]) => window.side.run(ir, given), [ir, given]), theirs.evaluate(([script, given]) => window.side.take(script, given), [shell.script, given])]);
       return {
         errors,
         files: built.files,
@@ -97,7 +145,7 @@ export async function start() {
         /** Both as they are: undefined when they are the same. */
         async differ(change) {
           const look = (p) => p.evaluate((a) => (a ? window.side.act(a) : window.side.now()), change);
-          const [a, b] = [await look(ours), await look(theirs)];
+          const [a, b] = await Promise.all([look(ours), look(theirs)]);
           // a page that never changes has no data to give
           const of = Object.keys(b);
           return of.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k])) ? undefined : { change, a, b };
@@ -113,8 +161,7 @@ export async function start() {
           return d;
         },
         async close() {
-          await ours.close();
-          await theirs.close();
+          await Promise.all([ours.close(), theirs.close()]);
         },
       };
     },

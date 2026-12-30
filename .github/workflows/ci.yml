@@ -5,11 +5,13 @@
 # the TypeScript builds are the type checks. The release runs these same checks (release.yml calls this
 # workflow).
 #
-# A tree (the exact files, this workflow's own included) is tested once: a run that passes leaves a small
-# artifact named after the tree's hash (tested-<tree>, and dryrun-<tree> for the release dry run's
-# packaging), and a later run on the same tree, after a merge into staging or main, on the pull request
-# into main, or in the release, finds it and skips that work. Only a run of this repository counts, not a
-# fork's. The release dry run's registry check always runs: a registry can change while the files don't.
+# Nothing is tested twice. The tests are in parts, and tools/ci/parts.mjs names the files each depends on: a part that
+# passed with the same files leaves a small artifact named after them (passed-<part>-<hash>), and isn't run again while
+# they stay the same, so a change to the site doesn't wait for Rust. The list can't be wrong unseen: a part's job deletes
+# every other file before it starts. A pull request into main, and main, go by the whole tree only: a run that tested
+# every part leaves tested-<tree> (and dryrun-<tree> for the release dry run's packaging), and a later run on exactly
+# those files skips the work. Only a run of this repository counts, not a fork's. The release dry run's registry check
+# always runs: a registry can change while the files don't.
 name: Extended Mark
 
 on:
@@ -49,6 +51,16 @@ jobs:
       tested: ${{ steps.find.outputs.tested }}
       dryrun: ${{ steps.find.outputs.dryrun }}
       wants-dryrun: ${{ steps.find.outputs.wants-dryrun }}
+      # each part's files, by their hash, and whether it has to run
+      compiler-files: ${{ steps.find.outputs.compiler-files }}
+      rust-files: ${{ steps.find.outputs.rust-files }}
+      npm-files: ${{ steps.find.outputs.npm-files }}
+      site-files: ${{ steps.find.outputs.site-files }}
+      android-files: ${{ steps.find.outputs.android-files }}
+      rust: ${{ steps.find.outputs.rust }}
+      npm: ${{ steps.find.outputs.npm }}
+      site: ${{ steps.find.outputs.site }}
+      android: ${{ steps.find.outputs.android }}
     steps:
       - uses: actions/checkout@v7
       - id: find
@@ -71,8 +83,61 @@ jobs:
           wants=false
           if [ "${{ github.base_ref }}" = main ] || { [ "${{ github.event_name }}" = push ] && [ "${{ github.ref }}" = refs/heads/staging ]; }; then wants=true; fi
           echo "wants-dryrun=$wants" >> "$GITHUB_OUTPUT"
+          # what goes to main is tested whole, not part by part
+          whole=false
+          if [ "${{ github.base_ref }}" = main ] || [ "${{ github.ref }}" = refs/heads/main ]; then whole=true; fi
+          runs=""
+          # by itself, and not in the loop's own line: there a failure of it would go unseen, and no part would run
+          hashes=$(node tools/ci/parts.mjs hash)
+          while IFS='=' read -r part hash; do
+            echo "$part-files=$hash" >> "$GITHUB_OUTPUT"
+            [ "$part" = compiler ] && continue
+            run=true
+            if [ "$tested" = true ] || { [ "$whole" = false ] && [ "$(found "passed-$part-$hash")" = true ]; }; then run=false; else runs="$runs $part"; fi
+            echo "$part=$run" >> "$GITHUB_OUTPUT"
+          done <<< "$hashes"
+          echo "::notice title=What runs::${runs:- nothing: every part passed with these files before}"
           said() { if [ "$1" = true ]; then echo "passed in an earlier run, so it is skipped"; else echo "runs"; fi; }
           echo "Tree $tree. The tests: $(said "$tested"). The release dry run's packaging: $(said "$dryrun")." >> "$GITHUB_STEP_SUMMARY"
+
+  xtmd:
+    # what the packages' tests, Android's and the notes' build their pages with, kept while its files stay the same
+    name: xtmd
+    needs: gate
+    if: needs.gate.outputs.tested != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # what is released is linked with it; it is minutes, and changes nothing a test sees
+      CARGO_PROFILE_RELEASE_LTO: "off"
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: compiler/target/release/xtmd
+          key: xtmd-${{ needs.gate.outputs.compiler-files }}
+      - name: Only its files
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: node tools/ci/parts.mjs leave compiler
+      - name: Rust
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          workspaces: compiler
+          key: xtmd
+      - name: Build
+        if: steps.kept.outputs.cache-hit != 'true'
+        working-directory: compiler
+        run: cargo build --release -p xtmd
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checks-xtmd
+          path: compiler/target/release/xtmd
+          if-no-files-found: error
+          retention-days: 3
 
   wasm:
     name: xtmd.wasm
@@ -83,16 +148,28 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: compiler/npm/wasm/xtmd.wasm
+          key: xtmd-wasm-zig-${{ env.ZIGLANG }}-${{ needs.gate.outputs.compiler-files }}
+      - name: Only its files
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: node tools/ci/parts.mjs leave compiler
       - name: Rust, for wasm32-wasip1
+        if: steps.kept.outputs.cache-hit != 'true'
         run: rustup toolchain install stable --profile minimal --target wasm32-wasip1 && rustup default stable
       - uses: Swatinem/rust-cache@v2
+        if: steps.kept.outputs.cache-hit != 'true'
         with:
           workspaces: compiler
           key: wasm
-      - name: zig
-        run: pip install "ziglang==$ZIGLANG"
       - name: Build
-        run: XTMD_ZIG="python3 -m ziglang" compiler/wasm/build.sh
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip install "ziglang==$ZIGLANG"
+          mkdir -p compiler/npm/wasm
+          XTMD_ZIG="python3 -m ziglang" compiler/wasm/build.sh
       - uses: actions/upload-artifact@v7
         with:
           name: checks-xtmd-wasm
@@ -101,86 +178,108 @@ jobs:
           retention-days: 3
 
   rust:
-    name: Rust's tests
+    name: Rust's tests (${{ matrix.share }})
     needs: gate
-    if: needs.gate.outputs.tested != 'true'
+    if: needs.gate.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # each builds them all, and runs its share (tools/ci/rust-tests.mjs)
+        share: [1/3, 2/3, 3/3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      # the evaluator is many times slower unoptimised, and the tests spend most of their time in it
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
+      - name: Only the files they depend on
+        run: node tools/ci/parts.mjs leave rust
       - name: Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: compiler
-          key: tests
+          key: tests-1
       - name: Tests
-        working-directory: compiler
-        run: cargo test --workspace --no-fail-fast
+        run: node tools/ci/rust-tests.mjs --shard ${{ matrix.share }} --least 60
 
   npm:
-    # on four machines at once: every one builds all the packages, and tests its own part of them
-    # (tools/release/build-ts.mjs --only, --except: the last part is every package the others don't
-    # name, so none is left out), or the checks that aren't a package's
-    name: npm packages and the playground (${{ matrix.part }})
-    needs: [gate, wasm]
-    if: needs.gate.outputs.tested != 'true'
+    # on several machines at once: each builds what its packages use, and tests its own part of them
+    # (tools/release/build-ts.mjs --only, --except: one part is every package the others don't
+    # name, so none is left out)
+    name: npm packages (${{ matrix.part }})
+    needs: [gate, xtmd, wasm]
+    if: needs.gate.outputs.npm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: compiler, runtime and widgets
-            tests: --only compiler/npm,runtime,widgets
+          - part: compiler and runtime
+            tests: --only compiler/npm,runtime
+          - part: widgets and the plain web
+            tests: --only widgets,renderers/dom
           - part: engines
             tests: --only engines
-          - part: renderers, live and apps
-            tests: --except compiler/npm,runtime,widgets,engines
-          - part: notes, migrate's tools and VS Code
-            tests: ""
+          - part: frameworks and live
+            tests: --except compiler/npm,runtime,widgets,renderers/dom,engines,apps/playground
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/packages
         with:
-          node-version: 22
-          # npm's downloads, kept between runs while the lock files stay the same
-          cache: npm
-          cache-dependency-path: "**/package-lock.json"
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: compiler
-          key: release
-      - uses: actions/download-artifact@v8
-        with:
-          name: checks-xtmd-wasm
-          path: compiler/npm/wasm
-      - name: The compiler, which the packages' tests build their pages with
-        working-directory: compiler
-        run: cargo build --release -p xtmd
-      - name: A browser for the tests that draw in one
-        # every browser test reads XTMD_CHROMIUM; the runner has Chrome
-        run: echo "XTMD_CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          part: npm
       - name: Built, in order
-        run: node tools/release/build-ts.mjs
+        run: node tools/release/build-ts.mjs ${{ matrix.tests }} --needed
       - name: Tested
-        if: matrix.tests != ''
         run: node tools/release/build-ts.mjs --test-only ${{ matrix.tests }}
-      - name: The notes for agents, held to the repository
-        if: matrix.tests == ''
+
+  site:
+    name: The site
+    needs: [gate, xtmd, wasm]
+    if: needs.gate.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      tests: --only apps/playground
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/packages
+        with:
+          part: site
+      - name: Built, in order
+        run: node tools/release/build-ts.mjs $tests --needed
+      - name: Tested
+        env:
+          # the site as the step before built it: each file of its browser tests would build it again
+          XTMD_SITE_DIST: ${{ github.workspace }}/apps/playground/dist
+        run: node tools/release/build-ts.mjs --test-only $tests
+
+  repository:
+    # what may read any file: it runs each time
+    name: The repository, its tools and VS Code
+    needs: [gate, xtmd, wasm]
+    if: needs.gate.outputs.tested != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/packages
+      - name: The packages these use
+        run: node tools/release/build-ts.mjs --only renderers/dom,apps/playground --needed
+      - name: The notes for agents, the docs and the tools
         run: |
-          node --test tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
+          node --test tools/ci/test/*.test.mjs tools/release/test/build-ts.test.mjs tools/llm/test/*.test.mjs tools/score/test/*.test.mjs tools/frames/test/*.test.mjs tools/docs/test/*.test.mjs
           node tools/docs/md.mjs --check
           node tools/llm/check.mjs
       - name: The pre-commit checks, and the table of what each release removes
-        if: matrix.tests == ''
         run: |
           node --test .github/pre-commit/test/*.test.mjs
           node .github/pre-commit/check.mjs
       - name: xtmd migrate's tools - the release before's front end is its tag's, and chain.py
-        if: matrix.tests == ''
         # the 0.3.2 corpus itself is migrated by Rust's tests (compiler/xtmd/tests/migrate_032.rs)
         run: |
           tag=$(sed -n 's/^pub const TAG: &str = "\(.*\)";$/\1/p' compiler/xtmd/previous/mod.rs)
@@ -188,18 +287,62 @@ jobs:
           node tools/release/previous.mjs --check
           python3 -m unittest discover tools/migrate/test
       - name: The VS Code extension, built and tested
-        if: matrix.tests == ''
         working-directory: ide/vscode
         run: npm install --no-audit --no-fund && npm test
 
+  android-libraries:
+    # beside the compiler, not after it; kept while their files, the crates, stay the same
+    name: Android's libraries, for the JVM
+    needs: gate
+    if: needs.gate.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: |
+            runtime/kotlin/native
+            live/compose/native
+          key: android-libraries-${{ needs.gate.outputs.compiler-files }}
+      - name: Only their files
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: node tools/ci/parts.mjs leave compiler
+      - name: Rust
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          workspaces: compiler
+          key: android-libraries
+      - name: Built, with the Kotlin bindings
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          runtime/kotlin/rust/build.sh host
+          live/compose/rust/build.sh host
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checks-android-libraries
+          path: |
+            runtime/kotlin/native
+            live/compose/native
+          if-no-files-found: error
+          retention-days: 3
+
   android:
     name: Android's Kotlin
-    needs: gate
-    if: needs.gate.outputs.tested != 'true'
+    needs: [gate, xtmd, android-libraries]
+    if: needs.gate.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - name: Only the files its tests depend on
+        run: node tools/ci/parts.mjs leave android
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -207,30 +350,55 @@ jobs:
       - name: The Android SDK the project builds with
         # the runner has one, and these parts of it may be missing
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > "$RUNNER_TEMP/sdk.log" || { tail -n 20 "$RUNNER_TEMP/sdk.log"; exit 1; }
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: Swatinem/rust-cache@v2
+      - name: Robolectric's Android, kept between runs
+        id: robolectric
+        uses: actions/cache@v6
         with:
-          workspaces: compiler
-          key: android
-      - name: Gradle's downloads, and Robolectric's Android, kept between runs
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('renderers/compose/gradle/libs.versions.toml') }}
+      - name: Robolectric's Android, fetched
+        # Robolectric would fetch it itself as the tests start, from Maven Central only, which turns GitHub's machines away
+        # at times: so from Google's copy of it first. One of another version is still Robolectric's to fetch
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        env:
+          version: 16-robolectric-13921718-i7
+          sha512: 0576318b89abb0a1c9a760a61bb68ccd2d509b33164b8265d6b1fb587a4b7629e1e805b6c7f8fbefab94fc03c8db8100b1d4856a32728803c242d2677aa7ec76
+        run: |
+          at=org/robolectric/android-all-instrumented/$version
+          name=android-all-instrumented-$version
+          mkdir -p ~/.m2/repository/$at && cd ~/.m2/repository/$at
+          for from in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+            curl -fsSL --retry 3 -O "$from/$at/$name.jar" -O "$from/$at/$name.jar.sha512" -O "$from/$at/$name.pom" -O "$from/$at/$name.pom.sha512" && echo "$sha512  $name.jar" | sha512sum -c && exit 0
+            rm -f "$name".*
+          done
+          echo "::warning::Robolectric's Android couldn't be fetched ahead: Robolectric tries it itself"
+      - name: Gradle's downloads, kept between runs
         uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ~/.m2/repository/org/robolectric
           key: android-${{ hashFiles('**/*.gradle.kts', 'renderers/compose/gradle/**') }}
           restore-keys: |
             android-
             gradle-
+      - name: What Gradle built, kept too
+        # but no test's result (renderers/compose/build.gradle.kts)
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-built-${{ needs.gate.outputs.android-files }}
+          restore-keys: android-built-
+      - uses: actions/download-artifact@v8
+        with:
+          name: checks-xtmd
+          path: compiler/target/release
       - name: The compiler, which the tests build their pages with
-        working-directory: compiler
-        run: cargo build --release -p xtmd
-      - name: The libraries for the JVM, and the Kotlin bindings
-        run: |
-          runtime/kotlin/rust/build.sh host
-          live/compose/rust/build.sh host
+        run: chmod +x compiler/target/release/xtmd
+      - uses: actions/download-artifact@v8
+        with:
+          name: checks-android-libraries
+          path: .
       - name: Built
         # Gradle fetches its plugins from Google, Maven Central and the Gradle Plugin Portal; when one stops
         # answering it is tried again a minute later, up to three times. Kotlin that doesn't compile isn't.
@@ -354,28 +522,67 @@ jobs:
     # the check main's ruleset requires, by this name
     name: Types, tests and conformance
     if: always()
-    needs: [gate, rust, npm, android, release]
+    needs: [gate, xtmd, wasm, rust, npm, site, repository, android-libraries, android, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      TREE: ${{ needs.gate.outputs.tree }}
+      TESTED: ${{ needs.gate.outputs.tested }}
     steps:
       - name: Every check passed
         run: |
-          echo "tree ${{ needs.gate.outputs.tree }} (tested before: ${{ needs.gate.outputs.tested }}); Rust's tests: ${{ needs.rust.result }}; npm and the playground: ${{ needs.npm.result }}; Android's Kotlin: ${{ needs.android.result }}; release dry run: ${{ needs.release.result }}"
           test "${{ needs.gate.result }}" = success
-          if [ "${{ needs.gate.outputs.tested }}" = true ]; then
-            echo "these files passed every test in an earlier run of this repository: tested-${{ needs.gate.outputs.tree }}"
-          else
-            test "${{ needs.rust.result }}" = success
-            test "${{ needs.npm.result }}" = success
-            test "${{ needs.android.result }}" = success
-          fi
+          ok=true
+          # a part that has to run has to pass; one that doesn't passed with the same files before
+          part() {
+            echo "$1: $3 (had to run: $2)"
+            case "$2" in
+              true) [ "$3" = success ] || ok=false ;;
+              false) [ "$3" = skipped ] || ok=false ;;
+              *) ok=false ;; # the gate didn't say
+            esac
+          }
+          part "Rust's tests" "${{ needs.gate.outputs.rust }}" "${{ needs.rust.result }}"
+          part "npm packages" "${{ needs.gate.outputs.npm }}" "${{ needs.npm.result }}"
+          part "the site" "${{ needs.gate.outputs.site }}" "${{ needs.site.result }}"
+          part "Android's Kotlin" "${{ needs.gate.outputs.android }}" "${{ needs.android.result }}"
+          part "the repository" "$([ "$TESTED" = true ] && echo false || echo true)" "${{ needs.repository.result }}"
           # the dry run is skipped on pull requests into staging, and runs before main
-          test "${{ needs.release.result }}" = success || test "${{ needs.release.result }}" = skipped
-          echo "${{ needs.gate.outputs.tree }}" > "$RUNNER_TEMP/tree.txt"
-      # this tree passed: a later run on the same files (after a merge, in the release) needn't test it again
+          echo "release dry run: ${{ needs.release.result }}"
+          test "${{ needs.release.result }}" = success || test "${{ needs.release.result }}" = skipped || ok=false
+          test "$ok" = true
+      - name: What passed, for the runs after this one
+        if: always()
+        run: mkdir -p "$RUNNER_TEMP/passed" && echo "$TREE" > "$RUNNER_TEMP/passed/tree.txt"
+      # a part that passed counts though another failed: only the failed one runs again
       - uses: actions/upload-artifact@v7
-        if: needs.gate.outputs.tested != 'true'
+        if: always() && needs.rust.result == 'success'
+        with:
+          name: passed-rust-${{ needs.gate.outputs.rust-files }}
+          path: ${{ runner.temp }}/passed
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always() && needs.npm.result == 'success'
+        with:
+          name: passed-npm-${{ needs.gate.outputs.npm-files }}
+          path: ${{ runner.temp }}/passed
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always() && needs.site.result == 'success'
+        with:
+          name: passed-site-${{ needs.gate.outputs.site-files }}
+          path: ${{ runner.temp }}/passed
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always() && needs.android.result == 'success'
+        with:
+          name: passed-android-${{ needs.gate.outputs.android-files }}
+          path: ${{ runner.temp }}/passed
+          retention-days: 30
+      # and a run that tested every part has tested the tree: main, and the release, needn't test it again
+      - uses: actions/upload-artifact@v7
+        if: success() && needs.rust.result == 'success' && needs.npm.result == 'success' && needs.site.result == 'success' && needs.android.result == 'success'
         with:
           name: tested-${{ needs.gate.outputs.tree }}
-          path: ${{ runner.temp }}/tree.txt
+          path: ${{ runner.temp }}/passed
           retention-days: 30
