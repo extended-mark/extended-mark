@@ -604,7 +604,7 @@ mod tests {
     fn a_call_open_at_the_cursor_names_its_widget_and_what_it_has() {
         assert_eq!(open_call("@press(label = \"Go\", "), Some(("press".into(), vec!["label".into()])));
         assert_eq!(open_call("x = f(1, "), None);
-        assert_eq!(open_call("@row(gap = space.M) {\n    @press("), Some(("press".into(), vec![])));
+        assert_eq!(open_call("@frame(direction = direction.ACROSS) {\n    @press("), Some(("press".into(), vec![])));
         assert_eq!(trailing_name("tone = color.IN"), Some(("color", "IN")));
     }
 

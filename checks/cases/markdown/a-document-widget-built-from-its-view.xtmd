@@ -1,6 +1,6 @@
 widget pair() {
     view {
-        @column {
+        @frame(gap = space.NONE) {
             @label(value = "first");
             @label(value = "second");
         }

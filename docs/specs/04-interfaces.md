@@ -241,7 +241,7 @@ record pair<A, B> {
 // a list widget that shows any labelled data
 widget picker<T: labelled>(items: list<T>, mut chosen: number = 0) {
     view {
-        @column(gap = space.XS) {
+        @frame {
             for (k, it in items) {
                 @press(label = it.label, kind = press_kind.OPTION, selected = chosen == k, click = fn() { chosen = k; });
             }
@@ -291,7 +291,7 @@ widget bar_chart(title: text, items: list<bar>[1...]) implements chart {
     event picked(index: number);
 
     view {
-        @column(gap = space.XS) {
+        @frame {
             @label(value = title, weight = weight.BOLD);
             for (k, b in items) {
                 @press(label = b.label, kind = press_kind.PLAIN, click = fn() { invoke picked(k); }) {
@@ -315,7 +315,7 @@ widget dashboard() {
     slot charts: list<any chart>[1...];
 
     view {
-        @grid(cols = cols.EQUAL(2), gap = space.L) {
+        @frame(columns = 2, gap = space.L) {
             for (c in charts) {
                 @c;
             }
@@ -334,11 +334,9 @@ widget compare<T: chart>() {
     slot charts: list<T>[2...];
 
     view {
-        @row(gap = space.L) {
+        @frame(direction = direction.ACROSS, each = size.S) {
             for (c in charts) {
-                @grow {
-                    @c;
-                }
+                @c;
             }
         }
     }

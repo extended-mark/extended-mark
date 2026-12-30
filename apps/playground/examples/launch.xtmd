@@ -1,5 +1,3 @@
-import blocks;
-
 record job {
     name: text;
     who: text;
@@ -26,25 +24,23 @@ fn ready(): bool {
 @@@
 # Ready to launch?
 
-@parts {
-    @bar(label = "\{done_count()} of \{$state.jobs.len()} done", value = done_count(), max = $state.jobs.len(), tone = ready() ? color.OK : color.ACCENT);
+@bar(label = "\{done_count()} of \{$state.jobs.len()} done", value = done_count(), max = $state.jobs.len(), tone = ready() ? color.OK : color.ACCENT);
 
-    @items {
-        @mut for (item in $state.jobs) {
-            @if (mut j: job = item) {
-                @frame(direction = direction.ACROSS, align = align_to.CENTER, room = room.FIRST) {
-                    @press(label = j.name, kind = press_kind.CHECK, selected = j.done, click = fn() { j.done = !j.done; });
-                    @label(value = j.who, tone = color.MUTED);
-                }
+@items {
+    @mut for (item in $state.jobs) {
+        @if (mut j: job = item) {
+            @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
+                @press(label = j.name, kind = press_kind.CHECK, selected = j.done, click = fn() { j.done = !j.done; });
+                @label(value = j.who, tone = color.MUTED);
             }
         }
     }
+}
 
-    @if ($state.live) {
-        @card(tone = color.OK) {
-            **It is out.** Watch the errors for an hour.
-        }
-    } else {
-        @press(label = "Launch", tone = color.ACCENT, disabled = !ready(), click = fn() { $state.live = true; });
+@if ($state.live) {
+    @card(tone = color.OK) {
+        **It is out.** Watch the errors for an hour.
     }
+} else {
+    @press(label = "Launch", tone = color.ACCENT, disabled = !ready(), click = fn() { $state.live = true; });
 }

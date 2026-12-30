@@ -139,6 +139,20 @@ class WidgetContext internal constructor(val drawing: Drawing, node: Node) {
         key(n.id) { DrawNode(n) }
     }
 
+    /** A page's own blocks: a flow, where two groups in a row are two parts of the page and stand a page's room apart. */
+    @Composable
+    fun Parts(nodes: List<Node>, modifier: Modifier = Modifier) {
+        Column(modifier, verticalArrangement = FLOW) {
+            nodes.forEachIndexed { k, n ->
+                key(n.id) {
+                    if (k > 0 && part(nodes[k - 1]) && part(n)) Box(PART_GAP) { DrawNode(n) } else Block(n, k > 0)
+                }
+            }
+        }
+    }
+
+    private fun part(n: Node): Boolean = n.widget == "core/frame" || n.widget == "core/card"
+
     /** Blocks as a flow: each after the one before, with the page's space between them (12 dp, as
      * @extended-mark/dom's 0.75em), and more before a heading of level 1 to 3 that isn't first (20 dp). */
     @Composable
@@ -159,7 +173,10 @@ class WidgetContext internal constructor(val drawing: Drawing, node: Node) {
 internal val TRACE = System.getenv("XTMD_ANDROID_TRACE") != null
 
 /** The space between blocks, and the more before a heading of level 1 to 3. */
-private val FLOW = Arrangement.spacedBy(12.dp)
+private val FLOW_GAP = 12.dp
+private val FLOW = Arrangement.spacedBy(FLOW_GAP)
+/** The more before a group that follows a group: `space.XL` in all, a page's room between its parts. */
+private val PART_GAP = Modifier.padding(top = 32.dp - FLOW_GAP)
 private val HEADING_GAP = Modifier.padding(top = 8.dp)
 
 /** The site a widget's root is drawn at: its path, in the semantics tree, for the checks. */
@@ -173,7 +190,7 @@ fun Modifier.site(ctx: WidgetContext, part: String): Modifier = this.semantics {
 @Composable
 fun DrawNodes(drawing: Drawing, nodes: List<Node>, modifier: Modifier = Modifier) {
     val ctx = remember(drawing) { WidgetContext(drawing, Node("", "#page", emptyMap(), emptyList(), emptyList(), emptyList(), emptyList(), null, false)) }
-    CompositionLocalProvider(LocalDrawing provides drawing) { ctx.Flow(nodes, modifier) }
+    CompositionLocalProvider(LocalDrawing provides drawing) { ctx.Parts(nodes, modifier) }
 }
 
 /** One drawn widget: its composable from the registry, or a notice when it failed or nobody supplies it. */

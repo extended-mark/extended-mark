@@ -3,8 +3,8 @@
 // core gives it, so a page works the same whichever library draws it.
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Box, Button, Checkbox, FormControlLabel, Radio, Slider as MuiSlider, Switch, TextField, ToggleButton, Typography, type SxProps, type Theme } from "@mui/material";
-import { endsOf, exact, flag, kase, nodes, snap, str } from "@extended-mark/widgets";
+import { Box, Button, Checkbox, FormControlLabel, LinearProgress, Radio, Slider as MuiSlider, Switch, TextField, ToggleButton, Typography, type SxProps, type Theme } from "@mui/material";
+import { endsOf, exact, flag, kase, nodes, num, snap, str } from "@extended-mark/widgets";
 import type { ReactWidgetProps } from "@extended-mark/react";
 import { tokenOf } from "./read.js";
 
@@ -134,6 +134,25 @@ export function Field({ node, event, write }: ReactWidgetProps) {
         event("submit");
       }}
       onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
+export function Meter({ node }: ReactWidgetProps) {
+  const most = num(node.inputs.max) ?? 100;
+  const value = Math.min(Math.max(num(node.inputs.value) ?? 0, 0), most);
+  const tone = tokenOf(node.inputs.tone);
+  return (
+    <LinearProgress
+      data-part="meter"
+      variant="determinate"
+      role="meter"
+      aria-label={str(node.inputs.label)}
+      aria-valuemin={0}
+      aria-valuemax={most}
+      aria-valuenow={value}
+      value={most > 0 ? (value / most) * 100 : 0}
+      sx={{ height: 8, minWidth: 0, borderRadius: 4, "& .MuiLinearProgress-bar": { borderRadius: 4, ...(tone ? { backgroundColor: tone } : {}) } }}
     />
   );
 }

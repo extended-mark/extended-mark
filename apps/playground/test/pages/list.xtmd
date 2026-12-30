@@ -22,7 +22,6 @@ widget task_row(mut t: task) {
             click = fn() { t.done = !t.done; },
         );
     }
-
     markdown {
         @if (t.done) {
             - [x] \{t.title}
@@ -44,49 +43,49 @@ fn add_draft() {
 widget board() {
     view {
         let done: int = $state.tasks.filter(fn(x) { return x.done; }).len();
-        @column(
-            gap = space.S,
-            pad = space.M,
-            stroke = color.LINE,
-            radius = radius.CARD,
-        ) {
-            @label(
-                value = "\{done} of \{$state.tasks.len()} done",
-                size = text_size.SMALL,
-                tone = color.MUTED,
-            );
-            mut for (t in $state.tasks) {
-                if (mut x: task = t) {
-                    @row(gap = space.S, align = align.CENTER, wrap = false) {
-                        @grow {
+        @card(pad = space.M) {
+            @frame(gap = space.S) {
+                @label(
+                    value = "\{done} of \{$state.tasks.len()} done",
+                    size = text_size.SMALL,
+                    tone = color.MUTED,
+                );
+                mut for (t in $state.tasks) {
+                    if (mut x: task = t) {
+                        @frame(
+                            direction = direction.ACROSS,
+                            room = room.TO(1),
+                            narrow = narrow.KEEP,
+                            align = align.CENTER,
+                            gap = space.S,
+                        ) {
                             @task_row(t = x);
+                            @press(
+                                label = "Drop",
+                                kind = press_kind.PLAIN,
+                                click = fn() { $state.tasks.remove(x); },
+                            );
                         }
-                        @press(
-                            label = "Drop",
-                            kind = press_kind.PLAIN,
-                            click = fn() { $state.tasks.remove(x); },
-                        );
                     }
                 }
-            }
-            @row(gap = space.S, align = align.END, wrap = false) {
-                @grow {
+                @frame(
+                    direction = direction.ACROSS,
+                    room = room.TO(1),
+                    narrow = narrow.KEEP,
+                    align = align.END,
+                    gap = space.S,
+                ) {
                     @field(
                         value = $state.draft,
                         label = "New task",
                         placeholder = "What needs doing?",
                         submit = add_draft,
                     );
+                    @press(label = "Add", disabled = $state.draft.trim() == "", click = add_draft);
                 }
-                @press(
-                    label = "Add",
-                    disabled = $state.draft.trim() == "",
-                    click = add_draft,
-                );
             }
         }
     }
-
     markdown {
         @for (t in $state.tasks) {
             @if (t.done) {

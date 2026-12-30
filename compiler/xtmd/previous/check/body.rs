@@ -68,13 +68,15 @@ pub struct Cx {
     pub fn_id: Option<usize>,
     /// The plain `for` loops around: their depth, variable, and the list they walk.
     pub walking: Vec<(usize, String, Option<String>)>,
-    /// In an exposed fn, which the app calls and reads nothing back from.
+    /// In an exposed fn, which the host calls and reads nothing back from.
     pub exposed: bool,
+    /// In the block of a rich_text slot, where a rich_text placed is part of the sentence.
+    pub sentence: bool,
 }
 
 impl Cx {
     pub fn new(file: usize) -> Cx {
-        Cx { file, scopes: vec![Vec::new()], bounds: Vec::new(), generics: Vec::new(), ret: None, widget: None, state: None, state_rules: false, ret_ir: None, trying: false, facts: Vec::new(), action: false, fn_depth: 0, fn_id: None, walking: Vec::new(), exposed: false }
+        Cx { file, scopes: vec![Vec::new()], bounds: Vec::new(), generics: Vec::new(), ret: None, widget: None, state: None, state_rules: false, ret_ir: None, trying: false, facts: Vec::new(), action: false, fn_depth: 0, fn_id: None, walking: Vec::new(), exposed: false, sentence: false }
     }
 
     pub fn push(&mut self) {
@@ -104,6 +106,20 @@ pub struct Pending {
     pub file: usize,
     pub span: Span,
     pub ty: String,
+    /// What each hole of a rich_text holds.
+    pub holes: Vec<Hole>,
+    /// What the literal is given for, when that is a sentence.
+    pub sentence_for: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hole {
+    /// Shown as words.
+    Words,
+    /// A widget among the words.
+    View,
+    /// A rich_text, whose own calls go there.
+    Rich,
 }
 
 pub const LITERAL_MARK: &str = "@literal";
@@ -113,14 +129,14 @@ fn call(name: &str, args: Vec<ir::Expr>, ty: Option<ir::Type>) -> ir::Expr {
 }
 
 fn op(name: ir::OpName, args: Vec<ir::Expr>, ty: ir::Type) -> ir::Expr {
-    ir::Expr::Op(Box::new(ir::ExprOp { name, args, ty: Some(ty) }))
+    ir::Expr::Op(Box::new(ir::ExprOp { name, args, ty: Some(ty), whole: Default::default() }))
 }
 
 impl Checker {
     pub(crate) fn declare_local(&mut self, cx: &mut Cx, name: &ast::Ident, ty: Ty, mutable: bool, kind: LocalKind) {
         if cx.local(&name.name).is_some() || self.visible_value(cx, &name.name) {
             self.error(cx.file, codes::SHADOWING, name.span, format!("`{}` is already a visible name: a declaration can't reuse it", name.name));
-        } else if self.is_view_type(&ty) {
+        } else if self.is_view_type(&ty) && self.vars.resolve(&ty) != Ty::Rich {
             self.check_view_name(cx.file, &name.name, name.span);
         }
         cx.scopes.last_mut().unwrap().push(Local { name: name.name.clone(), ty, mutable, kind, known: None, own_origin: false });
@@ -177,7 +193,7 @@ impl Checker {
         }
         let full = self.fns[from].full.clone();
         let id = self.pending.len();
-        self.pending.push(Pending { file: cx.file, span, ty: self.defs[*d].name.clone() });
+        self.pending.push(Pending { file: cx.file, span, ty: self.defs[*d].name.clone(), holes: Vec::new(), sentence_for: None });
         let mark = format!("{}#{}", LITERAL_MARK, id);
         Some((call(&mark, vec![call(&full, vec![x], Some(self.ir_ty(&Ty::opt(target.clone()))))], None), target))
     }
@@ -360,7 +376,9 @@ impl Checker {
                 return (ir::Expr::Get(ir::Get::Cell(n.name.clone())), t.clone());
             }
             if let Some((_, t)) = w.slots.iter().find(|s| s.0 == n.name) {
-                return (ir::Expr::Get(ir::Get::Slot(n.name.clone())), t.clone());
+                let (t, rec) = (t.clone(), crate::previous::check::SlotRec { file: cx.file, at: n.span, whole: n.span, widget: w.def, slot: n.name.clone(), kind: crate::previous::check::SlotUse::Read });
+                self.slot_finds.push(rec);
+                return (ir::Expr::Get(ir::Get::Slot(n.name.clone())), t);
             }
             if let Some(f) = w.fns.get(&n.name).copied() {
                 return self.fn_value(f);
@@ -375,10 +393,14 @@ impl Checker {
         }
         match self.lookup_value(cx.file, &n.name) {
             Some(ValueSym::Let(l)) => {
+                self.note_ref(cx.file, n.span, n.span, crate::previous::check::RefTarget::Let(l));
                 self.warn_deprecated(cx.file, self.lets[l].file, self.lets[l].span, n.span);
                 (ir::Expr::Get(ir::Get::Let(self.lets[l].full.clone())), self.lets[l].ty.clone())
             }
-            Some(ValueSym::Fn(f)) => self.fn_value(f),
+            Some(ValueSym::Fn(f)) => {
+                self.note_ref(cx.file, n.span, n.span, crate::previous::check::RefTarget::Fn(f));
+                self.fn_value(f)
+            }
             Some(ValueSym::Channel(_)) => {
                 self.error(cx.file, codes::UNKNOWN_NAME, n.span, format!("`{}` is an extern channel: read one of its values, `{}.name`", n.name, n.name));
                 (ir::Expr::Num("0".into()), Ty::Err)
@@ -410,6 +432,9 @@ impl Checker {
             Ty::Opt(inner) => (**inner).clone(),
             other => other.clone(),
         };
+        if target == Ty::Rich {
+            return Some(target);
+        }
         let Ty::Def(d, _) = &target else { return None };
         if !matches!(self.defs[*d].kind, DefKind::Record { .. } | DefKind::ExternType) {
             return None;
@@ -424,6 +449,7 @@ impl Checker {
     fn text(&mut self, cx: &mut Cx, t: &ast::TextLit, expect: Option<&Ty>, span: Span) -> (ir::Expr, Ty) {
         let mut pieces = Vec::new();
         let mut holes = Vec::new();
+        let mut kinds = Vec::new();
         let mut piece = String::new();
         let mut opt_hole = None;
         let mut first_hole: Option<&ast::Expr> = None;
@@ -451,6 +477,7 @@ impl Checker {
                     };
                     // a text holds no view; a literal of a type that places its holes may
                     self.check_hole(cx, &ht, h.span, as_template.is_some());
+                    kinds.push(self.hole_kind(&ht));
                     let as_is = ht == Ty::Text || (as_template.is_some() && self.is_view_type(&ht));
                     // a view in a text is reported once: the hole holds nothing
                     let x = if as_template.is_none() && self.is_view_type(&ht) { ir::Expr::Text(String::new()) } else { x };
@@ -461,10 +488,18 @@ impl Checker {
         pieces.push(piece);
         // a literal where a type that fits literal<template> is wanted reaches its `from` as a template, at compile time
         if let Some(target) = as_template {
-            let name = self.defs[match &target { Ty::Def(d, _) => *d, _ => unreachable!() }].full.clone();
+            let name = match &target {
+                Ty::Def(d, _) => self.defs[*d].full.clone(),
+                _ => "core/rich_text".to_string(),
+            };
+            // a literal that is only a rich_text is that rich_text
+            if kinds == [Hole::Rich] && pieces.iter().all(|p| p.is_empty()) && opened.is_empty() {
+                return (holes.remove(0), target);
+            }
             let x = ir::Expr::Template(Box::new(ir::ExprTemplate { pieces, holes, ty: ir::Type::named(&name) }));
             let id = self.pending.len();
-            self.pending.push(Pending { file: cx.file, span, ty: format!("literal:{}", name.rsplit('/').next().unwrap_or(&name)) });
+            let sentence_for = self.sentence_for.clone();
+            self.pending.push(Pending { file: cx.file, span, ty: format!("literal:{}", name.rsplit('/').next().unwrap_or(&name)), holes: kinds, sentence_for });
             let x = ir::Expr::Call(Box::new(ir::Call { name: format!("{}#{}", crate::previous::check::view::PROSE_MARK, id), args: vec![x], ty: None }));
             if opened.is_empty() {
                 return (x, target);
@@ -1263,12 +1298,62 @@ impl Checker {
     /// An argument to a `mut` parameter: the place it writes.
     fn place_arg(&mut self, cx: &mut Cx, e: &ast::Expr) -> ir::Expr {
         match self.place(cx, e) {
-            Some((p, _)) => ir::Expr::Place(p),
+            Some((p, _)) => {
+                self.check_fields_mut(cx, e);
+                ir::Expr::Place(p)
+            }
             None => {
                 self.error(cx.file, codes::NOT_MUT, e.span, "a `mut` parameter is given something it can write: a `mut` variable, a field of one, or a `mut for` variable");
                 let (x, _) = self.expr(cx, e, None);
                 x
             }
+        }
+    }
+
+    /// A place that is written: each record's field on the way to it is `mut`, as what holds it is (page 1,
+    /// constant by default).
+    pub(crate) fn check_fields_mut(&mut self, cx: &mut Cx, e: &ast::Expr) {
+        let before = self.diags.len();
+        let found = self.fixed_field(cx, e);
+        self.diags.truncate(before);
+        if let Some((name, of)) = found {
+            self.error(cx.file, codes::NOT_MUT, name.span, format!("`{0}` isn't `mut` in {1}, so it can't be written: declare it `mut {0}` there, or make a new value with `with {{ {0} = … }}`", name.name, of));
+        }
+    }
+
+    /// The first field on the way to a place that isn't `mut`, and what it is a field of.
+    fn fixed_field(&mut self, cx: &mut Cx, e: &ast::Expr) -> Option<(ast::Ident, String)> {
+        match &e.kind {
+            E::Paren(inner) => self.fixed_field(cx, inner),
+            E::Index { target, .. } => self.fixed_field(cx, target),
+            E::Field { target, name } => {
+                // `$state`'s fields are variables without saying `mut`
+                if let E::State = target.kind {
+                    return None;
+                }
+                if let Some(x) = self.fixed_field(cx, target) {
+                    return Some(x);
+                }
+                let (_, t) = self.place(cx, target)?;
+                let t = self.vars.resolve(&t);
+                let (is_mut, of) = match &t {
+                    Ty::Def(d, _) => match &self.defs[*d].kind {
+                        DefKind::Record { fields } => (fields.iter().find(|f| f.name == name.name)?.mutable, format!("`{}`", self.defs[*d].name)),
+                        _ => return None,
+                    },
+                    // an inline record's `mut` is in the type its variable is declared with
+                    Ty::Inline(_) => {
+                        let ir = self.place_ir(cx, target).and_then(|t| self.unalias(&t))?;
+                        (ir.fields.iter().find(|f| f.name == name.name)?.mutable, "its record".to_string())
+                    }
+                    // an interface can't ask for a `mut` field (page 4)
+                    Ty::Param(p) => (false, format!("`{}`", p)),
+                    Ty::Any(d, _) => (false, format!("`{}`", self.defs[*d].name)),
+                    _ => return None,
+                };
+                (!is_mut).then(|| (name.clone(), of))
+            }
+            _ => None,
         }
     }
 
@@ -1394,7 +1479,7 @@ impl Checker {
                         Some(x)
                     }
                     (Some(e), None) if cx.exposed => {
-                        self.error(file, codes::RETURN, e.span, "an exposed fn returns nothing: the app calls it and reads nothing back, so `return;` ends it");
+                        self.error(file, codes::RETURN, e.span, "an exposed fn returns nothing: the host calls it and reads nothing back, so `return;` ends it");
                         Some(self.expr(cx, e, None).0)
                     }
                     (Some(e), None) => {
@@ -1505,6 +1590,7 @@ impl Checker {
                     return Vec::new();
                 };
                 let (x, _) = self.expr(cx, value, Some(&t));
+                self.check_fields_mut(cx, place);
                 self.check_write(cx, place);
                 // every write needs the same proof: `level = (level + 1).clamp(0, 10);`
                 if let Some(w) = self.place_ir(cx, place) {
@@ -1528,7 +1614,10 @@ impl Checker {
                 let t = self.resolve(file, ty, &cx.generics.clone());
                 let opt = if *mutable {
                     match self.place(cx, value) {
-                        Some((p, _)) => ir::Expr::Place(p),
+                        Some((p, _)) => {
+                            self.check_fields_mut(cx, value);
+                            ir::Expr::Place(p)
+                        }
                         None => {
                             self.error(file, codes::NOT_MUT, value.span, "`if (mut …)` opens an opt it can write: a `mut` variable, a field of one, or a `mut for` variable");
                             self.expr(cx, value, None).0
@@ -1544,7 +1633,8 @@ impl Checker {
                     let own = self.root_of(cx, value).is_own();
                     crate::previous::check::effects::set_own_origin(cx, &name.name, own);
                 }
-                ir::Cond::Open(ir::CondOpen { mutable: *mutable, name: name.name.clone(), ty: self.ir_ty(&t), opt })
+                // its type keeps its contract: it opens only when the value fits (page 2)
+                ir::Cond::Open(ir::CondOpen { mutable: *mutable, name: name.name.clone(), ty: declared, opt })
             }
         }
     }
@@ -1555,6 +1645,7 @@ impl Checker {
         if mutable {
             return match self.place(cx, over) {
                 Some((p, t)) => {
+                    self.check_fields_mut(cx, over);
                     let item = match self.vars.resolve(&t) {
                         Ty::List(x) => *x,
                         _ => Ty::Err,

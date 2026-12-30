@@ -33,8 +33,8 @@ fn hex(value: text): bool {
 }
 
 token color: color_value { SURFACE, INK, MUTED, LINE, ACCENT, INFO, OK, WARN, BAD, C1, C2, C3, C4, C5, C6, SHADOW }
-token space: number 0... { XS, S, M, L, XL }
-token size: number 0... { XS, S, M, L }
+token space: number 0... { NONE, XS, S, M, L, XL }
+token size: number 0... { XS, S, M, L, CHOICE, TILE, CARD }
 token radius: number 0... { CARD, PILL }
 token font: font_value { BODY, HEADING, MONO }
 token shadow: shadow_value { RAISED }
@@ -63,6 +63,7 @@ tokens core {
     color.C6 = color_value { light = "#475569", dark = "#cbd5e1" };
     color.SHADOW = color_value { light = "#0000001f", dark = "#0000001f" };
 
+    space.NONE = 0;
     space.XS = 2;
     space.S = 4;
     space.M = 8;
@@ -73,6 +74,9 @@ tokens core {
     size.S = 160;
     size.M = 320;
     size.L = 480;
+    size.CHOICE = 64;
+    size.TILE = 128;
+    size.CARD = 200;
 
     radius.CARD = 8;
     radius.PILL = 999;

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -317,6 +319,22 @@ fun XtmdField(p: Props, ctx: WidgetContext) {
             keyboardActions = KeyboardActions(onDone = { ctx.event("submit") }),
         )
     }
+}
+
+// ---- meter
+
+/** How much of something there is, as a bar. */
+@Composable
+fun XtmdMeter(p: Props, ctx: WidgetContext) {
+    val most = p["max"].num() ?: 100.0
+    val part = if (most > 0) ((p["value"].num() ?: 0.0) / most).coerceIn(0.0, 1.0).toFloat() else 0f
+    val label = p.text("label")
+    LinearProgressIndicator(
+        progress = { part },
+        modifier = Modifier.site(ctx, "meter").fillMaxWidth().height(8.dp).semantics { contentDescription = label },
+        color = color(p["tone"]) ?: MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
 }
 
 // ---- slider

@@ -1,0 +1,4 @@
+@@@
+@meter(value = 30, label = "Storage used");
+
+@meter(value = 85, label = "Battery", tone = color.OK);

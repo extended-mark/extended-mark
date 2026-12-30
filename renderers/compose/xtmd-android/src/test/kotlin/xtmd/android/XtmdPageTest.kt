@@ -98,8 +98,8 @@ open class XtmdPageTest {
         val tree = JSONObject(page.native.observeJson(null)).getJSONObject("tree")
         val widgets = tree.keys().asSequence().map { tree.getJSONObject(it).getString("widget") }.toSet()
         for (w in listOf("core/heading", "core/paragraph", "core/bullets", "core/item", "core/quote", "core/code", "core/math", "core/table", "core/divider",
-            "core/field", "core/slider", "core/press", "core/icon", "core/overlay", "core/grid", "core/cell", "core/canvas", "core/layer", "core/circle",
-            "core/path", "core/handle", "core/place", "core/shade", "core/plane", "core/spot", "core/label", "core/flex")) {
+            "core/field", "core/slider", "core/press", "core/icon", "core/overlay", "core/frame", "core/card", "core/canvas", "core/layer", "core/circle",
+            "core/path", "core/handle", "core/place", "core/shade", "core/plane", "core/spot", "core/label")) {
             assertTrue("the tour has a $w", w in widgets)
         }
         // everything in the tree is drawn: a closed overlay's body too, hidden

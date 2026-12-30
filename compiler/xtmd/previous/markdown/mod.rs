@@ -28,6 +28,13 @@ pub enum Inline {
     Break,
 }
 
+impl Inline {
+    /// Words with no mark.
+    pub fn words(value: String) -> Inline {
+        Inline::Text { value, bold: false, italic: false, strike: false, link: None }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Align {
     Start,
@@ -141,9 +148,6 @@ pub fn block_json(b: &Block) -> Json {
 
 /// Text with every character Markdown or Extended Mark's prose would read written with a backslash.
 fn escape(s: &str, line_start: bool) -> String {
-    if UNESCAPED.with(|u| u.get()) {
-        return s.to_string();
-    }
     let mut out = String::new();
     let chars: Vec<char> = s.chars().collect();
     let mut at_start = line_start;
@@ -182,34 +186,79 @@ fn code_span(c: &str) -> String {
     format!("{}{}{}{}{}", fence, pad, c, pad, fence)
 }
 
-/// A sentence's runs, each with its marks.
+/// A mark around text, outermost first.
+#[derive(Clone, Copy, PartialEq)]
+enum Mark {
+    Link,
+    Strike,
+    Bold,
+    Italic,
+}
+
+/// Whether two runs of text have the mark, the same one.
+fn shares(m: Mark, a: &Inline, b: &Inline) -> bool {
+    match (a, b) {
+        (Inline::Text { bold: ab, italic: ai, strike: ax, link: al, .. }, Inline::Text { bold: bb, italic: bi, strike: bx, link: bl, .. }) => match m {
+            Mark::Link => al.is_some() && al == bl,
+            Mark::Strike => *ax && *bx,
+            Mark::Bold => *ab && *bb,
+            Mark::Italic => *ai && *bi,
+        },
+        _ => false,
+    }
+}
+
+/// A sentence's runs, each mark written once around all the runs that share it.
 pub fn write_inline(runs: &[Inline]) -> String {
+    write_runs(runs, &[Mark::Link, Mark::Strike, Mark::Bold, Mark::Italic], true)
+}
+
+fn write_runs(runs: &[Inline], marks: &[Mark], line_start: bool) -> String {
     let mut out = String::new();
-    for r in runs {
-        let first = out.is_empty();
-        match r {
-            Inline::Text { value, bold, italic, strike, link } => {
-                let mut t = escape(value, first);
-                if *italic {
-                    t = format!("*{}*", t);
-                }
-                if *bold {
-                    t = format!("**{}**", t);
-                }
-                if *strike {
-                    t = format!("~~{}~~", t);
-                }
-                if let Some(l) = link {
-                    t = format!("[{}](<{}>)", t, l.replace('<', "%3C").replace('>', "%3E"));
-                }
-                out.push_str(&t);
+    let mut k = 0;
+    while k < runs.len() {
+        let first = line_start && out.is_empty();
+        // the mark that goes around the most runs from here; a link goes around any other
+        let mut around: Option<(Mark, usize)> = None;
+        for &m in marks {
+            let n = runs[k..].iter().take_while(|r| shares(m, &runs[k], r)).count();
+            if n > 0 && around.map_or(true, |(w, most)| w != Mark::Link && n > most) {
+                around = Some((m, n));
             }
+        }
+        if let Some((m, n)) = around {
+            let rest: Vec<Mark> = marks.iter().copied().filter(|x| *x != m).collect();
+            let inner = write_runs(&runs[k..k + n], &rest, first);
+            k += n;
+            if let (Mark::Link, Inline::Text { link: Some(l), .. }) = (m, &runs[k - n]) {
+                out.push_str(&format!("[{}](<{}>)", inner, l.replace('<', "%3C").replace('>', "%3E")));
+                continue;
+            }
+            let mark = match m {
+                Mark::Strike => "~~",
+                Mark::Bold => "**",
+                _ => "*",
+            };
+            // a mark with a space just inside it doesn't read as one, so the space goes outside
+            let space = [' ', '\n', '\t'];
+            let start = inner.len() - inner.trim_start_matches(space).len();
+            let end = inner.trim_end_matches(space).len();
+            if end <= start {
+                out.push_str(&inner);
+            } else {
+                out.push_str(&format!("{}{}{}{}{}", &inner[..start], mark, &inner[start..end], mark, &inner[end..]));
+            }
+            continue;
+        }
+        match &runs[k] {
+            Inline::Text { value, .. } => out.push_str(&escape(value, first)),
             Inline::Code(c) => out.push_str(&code_span(c)),
             Inline::Math(m) => out.push_str(&format!("${}$", m)),
             Inline::Image { src, alt } => out.push_str(&format!("![{}](<{}>)", escape(alt, false), src)),
             Inline::Note(n) => out.push_str(&format!("[^{}]", n)),
             Inline::Break => out.push_str("\\\n"),
         }
+        k += 1;
     }
     out
 }
@@ -217,7 +266,7 @@ pub fn write_inline(runs: &[Inline]) -> String {
 /// Each line of `text` behind a prefix: `first` on the first line, `rest` on the others. Lines
 /// are split at `\n` only, the empty one after a final `\n` dropped, and it always ends with a
 /// line break, as @extended-mark/runtime writes it: the live page's Markdown is the same text on every
-/// target.
+/// renderer.
 fn indent(text: &str, first: &str, rest: &str) -> String {
     let mut lines: Vec<&str> = text.split('\n').collect();
     if lines.last() == Some(&"") {
@@ -298,21 +347,6 @@ fn write_block(b: &Block) -> String {
 
 fn write_blocks_inner(blocks: &[Block]) -> String {
     blocks.iter().map(write_block).collect::<Vec<_>>().join("\n")
-}
-
-thread_local! {
-    /// Set only by [`write_unescaped`].
-    static UNESCAPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// The page as Markdown text with its values written as they are, so Markdown's own characters in
-/// them change the page. Wrong on purpose: the test targets' `unescaped-markdown` defect, which a
-/// check has to catch.
-pub fn write_unescaped(blocks: &[Block]) -> String {
-    UNESCAPED.with(|u| u.set(true));
-    let out = write(blocks);
-    UNESCAPED.with(|u| u.set(false));
-    out
 }
 
 /// The page as Markdown text: its blocks, then its footnotes at the end.

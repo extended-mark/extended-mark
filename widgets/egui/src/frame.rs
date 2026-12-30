@@ -35,6 +35,9 @@ pub struct Frame {
     pub to: Option<usize>,
     pub shares: Vec<f32>,
     pub columns: Option<usize>,
+    /// How wide a child is worth being beside others, and the widest the frame gets.
+    pub each: Option<f32>,
+    pub width: Option<f32>,
     pub gap: f32,
 }
 
@@ -54,6 +57,13 @@ pub struct Across {
 }
 
 impl Frame {
+    /// The room on one line at which each child has what it needs, at its share of it.
+    fn beside(&self, kids: &[Child]) -> f32 {
+        let share = |k: usize| self.shares.get(k).copied().unwrap_or(1.0);
+        let all: f32 = (0..kids.len()).map(share).sum();
+        kids.iter().enumerate().map(|(k, c)| c.least.max(self.each.unwrap_or(0.0)) * all / share(k)).fold(0.0, f32::max) + self.gap * kids.len().saturating_sub(1) as f32
+    }
+
     /// Each child's line, place on it and width, in a frame with `room` between its edges.
     pub fn widths(&self, room: f32, kids: &[Child]) -> Vec<Across> {
         let n = kids.len();
@@ -75,12 +85,19 @@ impl Frame {
                 })
                 .collect();
         }
-        if !self.shares.is_empty() {
+        if !self.shares.is_empty() && self.narrow != Narrow::Stack {
             let c = self.shares.len();
             let all: f32 = self.shares.iter().sum();
             let free = (room - self.gap * (c - 1) as f32).max(0.0);
             let widths: Vec<f32> = self.shares.iter().map(|s| free * s / all).collect();
             return (0..n).map(|k| Across { line: k / c, x: widths[..k % c].iter().sum::<f32>() + self.gap * (k % c) as f32, width: widths[k % c] }).collect();
+        }
+        if let (Some(each), Narrow::Wrap) = (self.each, self.narrow) {
+            // equally wide, as many on a line as there is room for
+            let least = kids.iter().map(|k| k.least).fold(each, f32::max).min(room);
+            let c = (((room + self.gap + 0.01) / (least + self.gap)).floor() as usize).clamp(1, n.max(1));
+            let w = (room - self.gap * (c - 1) as f32) / c as f32;
+            return (0..n).map(|k| Across { line: k / c, x: (k % c) as f32 * (w + self.gap), width: w }).collect();
         }
         match self.narrow {
             Narrow::Keep => self.line(0, room, &self.kept(room, kids), 0),
@@ -97,16 +114,24 @@ impl Frame {
                     .collect()
             }
             Narrow::Stack => {
-                let most = kids.iter().map(|k| k.least).fold(0.0, f32::max);
-                let gaps = self.gap * n.saturating_sub(1) as f32;
-                if most * n as f32 + gaps <= room {
-                    let w = (room - gaps) / n.max(1) as f32;
-                    return (0..n).map(|k| Across { line: 0, x: k as f32 * (w + self.gap), width: w }).collect();
+                if self.beside(kids) <= room + 0.01 {
+                    let share = |k: usize| self.shares.get(k).copied().unwrap_or(1.0);
+                    let all: f32 = (0..n).map(share).sum();
+                    let free = room - self.gap * n.saturating_sub(1) as f32;
+                    let mut x = 0.0;
+                    return (0..n)
+                        .map(|k| {
+                            let at = Across { line: 0, x, width: free * share(k) / all };
+                            x += at.width + self.gap;
+                            at
+                        })
+                        .collect();
                 }
                 (0..n).map(|line| Across { line, x: 0.0, width: room }).collect()
             }
             Narrow::Wrap => {
-                let widths: Vec<f32> = kids.iter().map(|k| k.likes.max(k.least).min(room)).collect();
+                // the one that gets the room left over starts from the least it is of use at
+                let widths: Vec<f32> = kids.iter().enumerate().map(|(k, c)| if self.to == Some(k + 1) { c.least } else { c.likes.max(c.least) }.min(room)).collect();
                 let mut out = Vec::new();
                 let (mut from, mut line) = (0, 0);
                 while from < n {

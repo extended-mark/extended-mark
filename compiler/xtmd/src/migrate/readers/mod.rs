@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use crate::check::{compile_rir, Checker, Source};
 
 /// The release whose front end this xtmd carries: a tree written for it is the only one moved by a step.
-pub const PREVIOUS: &str = "0.3.2";
+pub const PREVIOUS: &str = "0.4.0";
 
 /// What a release read of a tree: its resolved IR, every file in it, and each document's Markdown, by
 /// its path, as that release writes it.

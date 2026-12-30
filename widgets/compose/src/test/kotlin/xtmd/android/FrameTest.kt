@@ -55,6 +55,7 @@ class FrameTest {
                 to = if (f.has("to")) f.getInt("to") else null,
                 shares = f.optJSONArray("shares")?.floats() ?: emptyList(),
                 columns = if (f.has("columns")) f.getInt("columns") else null,
+                each = if (f.has("each")) f.getDouble("each").toFloat() else null,
                 gap = f.getDouble("gap").toFloat(),
             )
             val kids = c.getJSONArray("children").each { Child(it.getDouble("least").toFloat(), it.getDouble("likes").toFloat()) }

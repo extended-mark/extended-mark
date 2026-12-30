@@ -1,7 +1,5 @@
 // examples/pages/shop.xtmd with the blocks: the same basket and rules, and no spacing said.
 
-import blocks;
-
 //@about One item in the basket.
 record item_info {
     name: text[1...];

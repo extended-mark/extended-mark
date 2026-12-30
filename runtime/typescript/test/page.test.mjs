@@ -300,7 +300,7 @@ test("an extern's require has to hold, and one a pack says is a piece of Markdow
   writeFileSync(join(dir, "ext.xtmdpack"), `package ext;
 
 pack ext@1 {
-    uses core@2;
+    uses core@3;
     provides said, bars;
 }
 
@@ -355,7 +355,7 @@ widget chart() {
 
 test("a widget of another kind at a key keeps its own variables", () => {
   const p = page(
-    '$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = "one \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = "two \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = "swap", click = fn() { $state.which = !$state.which; });\n        @stack {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n',
+    '$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = "one \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = "two \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = "swap", click = fn() { $state.which = !$state.which; });\n        @frame {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n',
   );
   const at = "s0/s1/s1[0]/s3/s0";
   p.event(at, "click");
@@ -371,7 +371,7 @@ test("a widget of another kind at a key keeps its own variables", () => {
 
 test("a widget in a list slot writes its Markdown with its inputs", () => {
   const p = page(
-    'widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = "\\{label}: \\{votes}", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @stack {\n            @tally(label = "a");\n            @tally(label = "b");\n        }\n    }\n}\n@@@\n@pile;\n',
+    'widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = "\\{label}: \\{votes}", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @frame {\n            @tally(label = "a");\n            @tally(label = "b");\n        }\n    }\n}\n@@@\n@pile;\n',
   );
   // as the compiler writes it, with the values it has now
   assert.equal(p.markdown(), "a has 0\n\nb has 0\n");

@@ -55,9 +55,10 @@ export function copyOf(tag, root = repo) {
   const version = shown_(tag, "compiler/Cargo.toml").match(/^version = "([^"]+)"/m)[1];
   const out = new Map();
   const modules = !listed_(tag, "compiler/syntax/src").length;
-  // 0.3: a crate a part; from 0.4: the xtmd crate's modules, but for what only its own command does
+  // 0.3: a crate a part; from 0.4: the xtmd crate's modules, but for what only its own command does: migrating to it is
+  // done by then, and its own previous front end isn't copied
   const parts = modules
-    ? [...new Set(listed_(tag, "compiler/xtmd/src").map((p) => p.slice("compiler/xtmd/src/".length).split("/")[0].replace(/\.rs$/, "")))].filter((m) => !["lib", "main", "cli", "lsp", "live"].includes(m))
+    ? [...new Set(listed_(tag, "compiler/xtmd/src").map((p) => p.slice("compiler/xtmd/src/".length).split("/")[0].replace(/\.rs$/, "")))].filter((m) => !["lib", "main", "cli", "lsp", "live", "migrate"].includes(m))
     : PARTS;
   for (const part of parts) {
     const src = modules ? `compiler/xtmd/src/${part}` : `compiler/${part}/src`;

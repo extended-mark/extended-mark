@@ -155,10 +155,10 @@ $state {
 
 widget board() {
     view {
-        @column(gap = space.S) {
+        @frame {
             mut for (t in $state.tasks) {
                 if (mut x: task = t) {
-                    @row(gap = space.S) {
+                    @frame(direction = direction.ACROSS) {
                         @field(value = x.title, label = "Task");
                         @press(label = "Drop \\{x.title}", click = fn() { $state.tasks.remove(x); });
                     }
@@ -209,7 +209,7 @@ test("rows keep their elements by key: typing in a row keeps focus and caret whe
 });
 
 test("the theme: core's tokens are custom properties on the root, and colours follow page.theme", async () => {
-  const page = await open(browser, '\nwidget sample() {\n    view {\n        @row(gap = space.M) {\n            @label(value = "Toned", tone = color.OK);\n        }\n    }\n}\n@@@\n# Themes\n\n@sample;\n', { page: { theme: "LIGHT" } });
+  const page = await open(browser, '\nwidget sample() {\n    view {\n        @frame(direction = direction.ACROSS) {\n            @label(value = "Toned", tone = color.OK);\n        }\n    }\n}\n@@@\n# Themes\n\n@sample;\n', { page: { theme: "LIGHT" } });
   const root = page.locator("#app");
   const look = () => root.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color, theme: el.dataset.xtmdTheme, ok: getComputedStyle(el.querySelector(".xtmd-label")).color, space: getComputedStyle(el).getPropertyValue("--xtmd-space-m") }));
   assert.deepEqual(await look(), { bg: "rgb(255, 255, 255)", ink: "rgb(26, 28, 31)", theme: "light", ok: "rgb(21, 128, 61)", space: "8px" });
@@ -238,7 +238,7 @@ const DOC = `$state {
 
 widget counter() {
     view {
-        @row(gap = space.S) {
+        @frame(direction = direction.ACROSS) {
             @label(value = "Count");
             @label(value = "is \\{$state.count}");
         }
@@ -329,7 +329,7 @@ test("unmount takes the page away and leaves the element as it was", async () =>
 
 test("unmount takes each widget away once, however deep it is", async () => {
   const label = (k) => `@label(value = "${k}");`;
-  const page = await open(browser, `widget w() {\n    view {\n        @column {\n            ${label(1)}\n            @row {\n                ${label(2)}\n                @column {\n                    ${label(3)}\n                }\n            }\n        }\n    }\n    markdown {\n        x\n    }\n}\n@@@\n@w;\n\n${label(4)}\n`, { count: true });
+  const page = await open(browser, `widget w() {\n    view {\n        @frame {\n            ${label(1)}\n            @frame(direction = direction.ACROSS) {\n                ${label(2)}\n                @frame {\n                    ${label(3)}\n                }\n            }\n        }\n    }\n    markdown {\n        x\n    }\n}\n@@@\n@w;\n\n${label(4)}\n`, { count: true });
   await xtmd(page, "unmount");
   assert.deepEqual(Object.values(await page.evaluate(() => window.gone)), [1, 1, 1, 1]);
   await page.close();

@@ -11,14 +11,12 @@ import CloseIcon from "@mui/icons-material/Close";
 import TouchAppOutlinedIcon from "@mui/icons-material/TouchAppOutlined";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
-import { ask, type PackFile } from "../compiler.js";
-import blocks from "../../../../examples/blocks/blocks.xtmdpack";
+import { ask } from "../compiler.js";
 import { Sheet } from "./boxes.js";
 import { File, Terminal, type Shown } from "./code.js";
 import { useSeen } from "./motion.js";
 import { EASE } from "./theme.js";
 
-const PACKS: PackFile[] = [{ path: "blocks/blocks.xtmdpack", text: blocks }];
 
 /** An answer as it was recorded. Nothing of who was asked, where, or with what instructions is in it. */
 interface Recorded {
@@ -123,7 +121,7 @@ function Answer({ k, onGo, onClose }: { k: number; onGo: (k: number) => void; on
   useEffect(() => {
     if (text === undefined) return;
     let here = true;
-    void ask({ path: "page.xtmd", text, packs: PACKS }).then((r) => {
+    void ask({ path: "page.xtmd", text, packs: [] }).then((r) => {
       if (here) setMade("built" in r && r.built ? { of: text, ir: r.built.ir as unknown as Ir | undefined } : { of: text, failed: "The compiler couldn’t be loaded." });
     });
     return () => void (here = false);

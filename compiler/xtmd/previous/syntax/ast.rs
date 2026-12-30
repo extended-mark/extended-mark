@@ -24,15 +24,19 @@ pub enum Leading {
 pub struct Node<T> {
     pub leading: Vec<Leading>,
     pub item: T,
-    /// A comment on the item's last line, and comments lined up under it.
+    /// The comment that ends the item's last line, after its `;` or `,`. One after a closing
+    /// bracket is that bracket's list's or block's.
     pub trailing: Vec<Comment>,
     /// The item starts a line of its own (in a list written over several lines).
     pub newline: bool,
+    /// Free comments inside the item, where no node, list or block of its own ends: each stays
+    /// where it is written, before the expression after it (`price + // before tax`, then `tax`).
+    pub free: Vec<Comment>,
 }
 
 impl<T> Node<T> {
     pub fn new(item: T) -> Node<T> {
-        Node { leading: Vec::new(), item, trailing: Vec::new(), newline: false }
+        Node { leading: Vec::new(), item, trailing: Vec::new(), newline: false, free: Vec::new() }
     }
 
     /// The doc comments above the item: `//@about`, `//@param`, `//@deprecated`.
@@ -54,12 +58,14 @@ pub struct Group<T> {
     pub open: Vec<Comment>,
     /// Comments before the closing bracket.
     pub dangling: Vec<Leading>,
+    /// A comment after the closing bracket, on its line.
+    pub close: Vec<Comment>,
     pub span: Span,
 }
 
 impl<T> Group<T> {
     pub fn empty(span: Span) -> Group<T> {
-        Group { items: Vec::new(), multiline: false, open: Vec::new(), dangling: Vec::new(), span }
+        Group { items: Vec::new(), multiline: false, open: Vec::new(), dangling: Vec::new(), close: Vec::new(), span }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &T> {
@@ -81,6 +87,8 @@ pub struct Body<T> {
     pub items: Vec<Node<T>>,
     pub open: Vec<Comment>,
     pub dangling: Vec<Leading>,
+    /// A comment after the closing brace, on its line.
+    pub close: Vec<Comment>,
     pub span: Span,
 }
 
@@ -330,6 +338,24 @@ pub enum WidgetMember {
     Fn(FnDecl),
     View(Block),
     Markdown(MarkdownBlock),
+    /// An extern's `tokens color.LINE, …;`: the tokens its look comes from.
+    Tokens(Vec<TokenRef>),
+    /// An extern's `uses core.gfx;`: what drawing it needs.
+    Uses(Vec<UsesRef>),
+}
+
+/// A token's case, or the whole token: `color.LINE`, `color`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TokenRef {
+    pub token: Ident,
+    pub case: Option<Ident>,
+}
+
+/// A level of a pack: `core.gfx`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct UsesRef {
+    pub pack: Ident,
+    pub level: Ident,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -346,6 +372,8 @@ pub struct EventDecl {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Require {
+    /// `warn "…" {`: a rule that is only told, and refuses nothing.
+    pub warn: bool,
     pub message: TextLit,
     pub body: Block,
 }
@@ -363,6 +391,8 @@ pub struct Var {
 pub struct MarkdownBlock {
     /// `markdown { }`: the widget writes nothing.
     pub empty: bool,
+    /// `markdown #quote;`: a built-in piece of Markdown, in place of a block.
+    pub piece: Option<Ident>,
     pub prose: Prose,
     pub span: Span,
 }
@@ -377,6 +407,7 @@ pub struct ExternBlock {
 pub enum ExternMember {
     Field(Field),
     Fn(FnSig),
+    Tokens(Vec<TokenRef>),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -563,6 +594,8 @@ pub struct Block {
     pub one_line: bool,
     pub open: Vec<Comment>,
     pub dangling: Vec<Leading>,
+    /// A comment after the closing brace, on its line.
+    pub close: Vec<Comment>,
     pub span: Span,
 }
 

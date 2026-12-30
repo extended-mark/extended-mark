@@ -4,7 +4,7 @@ widget w() {
     mut tries: number = 0;
 
     view {
-        @column {
+        @frame {
             tries = tries + 1;
         }
     }

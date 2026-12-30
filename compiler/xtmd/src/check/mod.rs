@@ -115,6 +115,7 @@ pub mod codes {
     pub const LIST_ON_ONE_LINE: &str = "frames.list-on-one-line";
     pub const SHARES: &str = "frames.shares";
     pub const ROOM_TO: &str = "frames.room-to-a-child";
+    pub const EACH: &str = "frames.each";
     pub const COLUMNS_ALONE: &str = "frames.columns-alone";
     pub const HTML_COMMENT: &str = "prose.html-comment";
     pub const SURFACE: &str = "pack.surface";

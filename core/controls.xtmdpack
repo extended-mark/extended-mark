@@ -61,6 +61,16 @@ extern widget press(
     }
 }
 
+//@about How much of something there is, as a bar.
+extern widget meter(value: number 0..., label: text, max: number 0... = 100, tone: opt<color> = opt.NONE) {
+    tokens color.ACCENT, color.LINE, radius.PILL;
+    least 3;
+
+    markdown {
+        \{label}: \{value} of \{max}
+    }
+}
+
 //@about Text typed by the reader.
 extern widget field(
     mut value: text,

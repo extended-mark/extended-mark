@@ -1,5 +1,3 @@
-import blocks;
-
 record plan {
     name: text;
     price: number;
@@ -25,23 +23,21 @@ fn monthly(p: plan): number {
 
 Every plan starts with 14 days for free.
 
-@parts {
-    @press(label = "Pay by the year, and a fifth less", kind = press_kind.SWITCH, selected = $state.yearly, click = fn() { $state.yearly = !$state.yearly; });
+@press(label = "Pay by the year, and a fifth less", kind = press_kind.SWITCH, selected = $state.yearly, click = fn() { $state.yearly = !$state.yearly; });
 
-    @cards {
-        @for (p in $state.plans) {
-            @card {
-                @label(value = p.name, weight = weight.BOLD);
-                @label(value = "\{monthly(p).fmt(2)} € a month", size = text_size.LARGE);
-                @label(value = p.about, tone = color.MUTED);
-                @press(label = $state.chosen == p.name ? "\{p.name} is yours" : "Take \{p.name}", tone = $state.chosen == p.name ? color.OK : color.ACCENT, click = fn() { $state.chosen = p.name; });
-            }
+@cards {
+    @for (p in $state.plans) {
+        @card {
+            @label(value = p.name, weight = weight.BOLD);
+            @label(value = "\{monthly(p).fmt(2)} € a month", size = text_size.LARGE);
+            @label(value = p.about, tone = color.MUTED);
+            @press(label = $state.chosen == p.name ? "\{p.name} is yours" : "Take \{p.name}", tone = $state.chosen == p.name ? color.OK : color.ACCENT, click = fn() { $state.chosen = p.name; });
         }
     }
+}
 
-    @if ($state.chosen != "") {
-        @card(tone = color.OK) {
-            **\{$state.chosen} it is.** Nothing is charged for 14 days.
-        }
+@if ($state.chosen != "") {
+    @card(tone = color.OK) {
+        **\{$state.chosen} it is.** Nothing is charged for 14 days.
     }
 }

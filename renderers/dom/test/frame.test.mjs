@@ -24,7 +24,7 @@ const PAGE = `$state {
 
 widget tile(label: text, value: text) {
     view {
-        @flex(gap = space.S, pad = space.L, stroke = color.LINE) {
+        @card {
             @label(value = label);
             @label(value = value, size = text_size.LARGE);
         }

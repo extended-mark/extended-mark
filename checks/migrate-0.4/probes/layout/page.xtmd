@@ -1,0 +1,89 @@
+widget panel(names: list<text>, room: opt<space> = opt.NONE) {
+    slot body: view;
+    event picked();
+
+    view {
+        // its head
+        @row(gap = space.M, justify = justify.BETWEEN, align = align.CENTER) {
+            @label(value = "Names", weight = weight.BOLD);
+            @press(label = "Pick", click = fn() { invoke picked(); });
+        }
+        @row(gap = space.S, wrap = false) {
+            @grow {
+                @label(value = "A long one that wraps where it has to");
+            }
+            @icon(name = glyph.CHECK);
+        }
+        @row(gap = room) {
+            for (n in names) {
+                @min_size(width = size.S) {
+                    @column(stroke = color.LINE, radius = radius.CARD, pad = space.M) {
+                        @label(value = n);
+                    }
+                }
+            }
+        }
+        @grid(cols = cols.EQUAL(2), gap = space.S) {
+            @label(value = "a");
+            @label(value = "b");
+        }
+        @grid(cols = cols.TRACKS([track.FR(2), track.FR(1)]), gap = space.M) {
+            @body;
+            @label(value = "beside");
+        }
+        @row(gap = space.L) {
+            @grow(by = 2) {
+                @body;
+            }
+            @grow(by = 1) {
+                @label(value = "a third");
+            }
+        }
+        @column(fill = color.LINE, gap = space.S, click = fn() { invoke picked(); }) {
+            @label(value = "one");
+            @label(value = "two");
+        }
+        @row(justify = justify.CENTER) {
+            @label(value = "in the middle");
+        }
+        @max_size(width = size.M) {
+            @label(value = "narrow");
+        }
+    }
+
+    markdown {
+        \{body}
+    }
+}
+
+let kept: view = @column {
+    @label(value = "k");
+};
+
+@@@
+
+# A page
+
+@panel(names = ["x", "y"]) {
+    @frame(title = "Box") {
+        @slot body {
+            Words in it.
+        }
+        @slot actions {
+            @press(label = "Go");
+        }
+    }
+
+    @pane(title = "Part", note = "of it") {
+        @slot body {
+            More words.
+        }
+    }
+}
+
+@stack {
+    @label(value = "under");
+    @label(value = "over");
+}
+
+@meter(value = 3, label = "Done", max = 5);

@@ -449,6 +449,28 @@ pub fn snap(x: Num, e: &Ends) -> Num {
     v
 }
 
+/// How much of something there is, as a bar.
+pub fn meter(ui: &mut Ui, p: &Props<'_>, ctx: &mut Ctx<'_>) {
+    let most = p.num("max").unwrap_or(100.0).max(0.0);
+    let value = p.num("value").unwrap_or(0.0).clamp(0.0, most);
+    let label = p.text("label");
+    let tone = ctx.color(p.get("tone")).unwrap_or_else(|| ctx.core_color("ACCENT"));
+    let line = ctx.core_color("LINE");
+    ctx.root(ui, UiBuilder::new().layout(Layout::top_down(Align::Min)).accessibility_role(egui::accesskit::Role::Meter).accessibility_label(label), |ui, _| {
+        a11y::edit(ui, ui.unique_id(), |n| {
+            n.set_min_numeric_value(0.0);
+            n.set_max_numeric_value(most);
+            n.set_numeric_value(value);
+        });
+        let room = kit::room(ui);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(if room.is_finite() { room } else { 160.0 }, 8.0), Sense::hover());
+        ui.painter().rect_filled(rect, 4.0, line);
+        if most > 0.0 && value > 0.0 {
+            ui.painter().rect_filled(Rect::from_min_size(rect.min, egui::vec2(rect.width() * (value / most) as f32, rect.height())), 4.0, tone);
+        }
+    });
+}
+
 /// A number picked by dragging, or with the arrow keys by its step, Home and End to its ends.
 #[derive(Default)]
 pub struct Slider;

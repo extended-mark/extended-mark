@@ -30,7 +30,7 @@ Extended Mark has one compiler, and everything a page means is in the IR it writ
 ### The rules
 
 1. **Two file types.** .xtmdpack holds definitions only and can't draw. .xtmd is a document: definitions, then a line that holds only `@@@`, then Markdown that Extended Mark renders. Nothing above the line draws, and below it an `xtmd` code fence is ordinary code.
-2. **@ starts a view.** `@name(…)` builds a widget. A fn that returns a view is called with @ too, and `@name` stands for a view held in a value. A view written as a statement inside a view is drawn there. Empty parentheses can be left out: `@column { … }`.
+2. **@ starts a view.** `@name(…)` builds a widget. A fn that returns a view is called with @ too, and `@name` stands for a view held in a value. A view written as a statement inside a view is drawn there. Empty parentheses can be left out: `@frame { … }`.
 3. **The look comes from tokens.** A token type is an enum, and each of its named cases stands for a value written only in a `tokens` block. Everywhere else a token is used by name: `tone = color.OK`, `gap = space.M`. A token type that fits `literal<T>` also accepts a plain value, through a case that carries one: core's `stroke`, for drawing on a canvas, where the named strokes are the convention. The page's colours, spacing and sizes take tokens only. Extended Mark has no attributes, so a `#` at the start of a line is always a Markdown heading.
 4. **Constant by default, mut to change.** Locals, a widget's own variables, inputs, parameters and record fields. A document's shared variables are the fields of its `$state` block, which are variables without saying `mut` (rule 17). Everything is passed by reference: a plain parameter or input is read-only, and `mut` on it lets the fn or widget write through it to the caller's value. The caller's variable may have a narrower contract than the input, and every value written back is checked against it. To assign `a.b`, both `a` and `b` have to be mut.
 5. **Types follow names, and definitions write them.** `name: type`. Names are small, with `_` between words (`text_size`, `remove_where`), and capitals mean two things that never meet: an enum case after its type and a dot (`stage.DONE`, or a token such as `color.OK`, since a token type is an enum), and a type parameter on its own (`list<T>`, `opt<T>`). So a small name in front of capitals is always a type, and a bare capital is always a type parameter. Every `let` and `mut`, field, input and parameter writes its type. A fn with no return type returns nothing. A lambda written where a fn type is expected may leave its types out and takes them from there.
@@ -72,7 +72,7 @@ Two sets of names exist, and the place a name is written decides which set it is
 - **`page.width`** and **`date.from(entry)`**: a small name after the dot is a field or a fn. The name in front of it is a value when a value of that name is visible, as `page` is, and a type otherwise, as `date` is: `from` is a fn declared on the type, without `self` (page 2). When the value has no such field or fn, the compiler's message names the type too.
 - **`$state.low`**: `$state` is a keyword that stands for a value, the document's state, so `low` is one of its fields. It is never a type, so `$state { … }` can't start a record literal.
 - **`align: align = align.STRETCH`**: an input named `align`, of the type `align`, starting as the case `STRETCH` of the type `align`. Each `align` has one reading.
-- **After `@`**: the name is looked up first among the values that can follow `@` (a slot, a view held in a value, a fn that returns a view), and as a widget second. Other values are skipped, so an input called `label` never hides the widget `label`. A slot, a fn that returns a view and a value that holds a view can't take the name of a visible widget, so the order never matters.
+- **After `@`**: the name is looked up first among the values that can follow `@` (a slot, a view held in a value, a fn that returns a view), and as a widget second. Other values are skipped, so an input called `label` never hides the widget `label`. A slot, a fn that returns a view and a value that holds a view can't take the name of a widget the file declares or imports, so between those the order never matters. core's names give way, as they do to anything a file names: in a widget with a slot `label`, `@label` is the slot.
 - **No shadowing.** A `let`, `mut`, parameter, input, slot, loop variable or fn can't take a name that is visible in the value set where it is declared. A file's own top-level names are visible in the whole file, before their declaration too, so the order of declarations never changes what is allowed. Fields and fns of a type are reached through a dot, so they are not in the way.
 - **Clashing imports.** Two imports that bring the same name into one set are a compile error on the second import. Rename one where it is imported: `import charts.card as chart_card;`.
 
@@ -106,9 +106,9 @@ let services: list<service> = [
 
 widget board() {
     view {
-        @column(gap = space.M) {
+        @frame {
             for (s in services) {
-                @row(justify = justify.BETWEEN) {
+                @frame(direction = direction.ACROSS, room = room.BETWEEN) {
                     @label(value = s.name);
                     @icon(name = s.up ? glyph.CHECK : glyph.CROSS, tone = s.up ? color.OK : color.BAD);
                 }
@@ -136,7 +136,7 @@ Three fixes shipped.
 
 It has been retried \{$state.tries} times.
 
-@card(title = "Deploys", tone = color.INFO) {
+@panel(title = "Deploys", tone = color.INFO) {
     We shipped **42** times, up from 37.
 }
 
@@ -169,7 +169,7 @@ Extended Mark reads six things in prose and leaves the rest to Markdown.
 
 | What | Written | The rule |
 |---|---|---|
-| A call | `@card(title = "Deploys") {` | `@name`, then its arguments in parentheses if it has any (they may run over several lines), then ` {` when a block follows or `;` when none does. |
+| A call | `@panel(title = "Deploys") {` | `@name`, then its arguments in parentheses if it has any (they may run over several lines), then ` {` when a block follows or `;` when none does. |
 | A control line | `@if ($state.tries > 2) {` | `@if`, `@for`, `@mut for` and `@match`, with `} else {`, `} else if (…) {` and `case … {` lines inside. |
 | A named slot | `@slot actions {` | Only directly inside a call's block, for a widget with several slots. |
 | A hole | `\{$state.tries}` | Anywhere in a line, except in a code span or a fenced or indented code block. |

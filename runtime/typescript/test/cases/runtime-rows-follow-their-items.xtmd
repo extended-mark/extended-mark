@@ -8,6 +8,7 @@ $state {
 
 widget row(t: task) {
     mut votes: int = 0;
+
     view {
         @press(label = "\{t.title}: \{votes}", click = fn() { votes = votes + 1; });
     }
@@ -27,7 +28,7 @@ widget board() {
     }
     markdown {
         @for (t in $state.tasks) {
-        - \{t.title}
+            - \{t.title}
         }
     }
 }

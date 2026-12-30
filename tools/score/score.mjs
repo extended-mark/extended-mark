@@ -1,7 +1,7 @@
 // How well an agent writes Extended Mark: each request of requests.json is given to a fresh agent, and what it
 // wrote is compiled, read, used and measured. README.md says how to run it.
 //
-//   node tools/score/score.mjs prepare <folder> [--blocks] [--held]   a folder for each request, with what an author has
+//   node tools/score/score.mjs prepare <folder> [--guide] [--held]   a folder for each request, with what an author has
 //   node tools/score/score.mjs report <folder> <name>                 results/<name>.json, and the numbers in words
 //   node tools/score/score.mjs pair <run> <other run> <folder>        the same request twice in one picture, for a judge
 
@@ -26,10 +26,10 @@ The request:
 ${ask}
 
 - The command is ./xtmd in this folder (\`./xtmd --help\`). ${guide
-    ? "Read GUIDE.md first: it is about the language and the blocks pack, which is set up here. docs/ has the whole language, for what the guide leaves out."
+    ? "Read GUIDE.md first: it is about the language and core's blocks. docs/ has the whole language, for what the guide leaves out."
     : "README.md and docs/ are what there is to read about the language."}
 - Check it with \`./xtmd check page.xtmd\` and correct it until it has no errors, or until you have checked it 12 times.
-- The page has to look tidy on a phone and on a desktop. Use what xtmd comes with${guide ? " and the blocks pack: no other packs" : ": no packs"}, no HTML.
+- The page has to look tidy on a phone and on a desktop. Use what xtmd comes with: no packs, no HTML.
 - Use nothing outside this folder: no other files on this machine, no web, no other agents.
 - When you are done, answer with one line: done, or what you couldn't do.
 `;
@@ -48,9 +48,6 @@ export function prepare(into, { xtmd, version, guide = false, which = "requests"
     writeFileSync(join(dir, "request.md"), brief(ask, guide));
     if (guide) {
       copyFileSync(join(blocks, "GUIDE.md"), join(dir, "GUIDE.md"));
-      mkdirSync(join(dir, "blocks"));
-      copyFileSync(join(blocks, "blocks.xtmdpack"), join(dir, "blocks", "blocks.xtmdpack"));
-      writeFileSync(join(dir, "xtmd.toml"), 'packs = ["blocks"]\n');
     }
     writeFileSync(join(dir, "xtmd"), `#!/bin/sh
 # keeps the page as it is now, then runs xtmd
@@ -181,8 +178,8 @@ async function report(folder, name) {
   const dom = await import(join(repo, "renderers/dom/test/browser.mjs"));
   const { broken } = await import(join(repo, "renderers/dom/test/layout.mjs"));
   const asked = which === "held" ? held : requests;
-  // the pack as the agents had it: it may have changed since
-  const packs = (id) => (guide ? [join(root, "asked", id, "blocks")] : []);
+  // runs from before 0.4.1 had the blocks as a pack of their own
+  const packs = (id) => [join(root, "asked", id, "blocks")].filter(existsSync);
   // what each agent read and wrote, in tokens, when whoever ran them has put it there
   const tokens = existsSync(join(root, "tokens.json")) ? JSON.parse(readFileSync(join(root, "tokens.json"), "utf8")) : {};
   const browser = await dom.launch();
@@ -261,11 +258,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (command === "prepare" && folder) {
     const xtmd = resolve(process.env.XTMD ?? join(repo, "compiler/target/release/xtmd"));
     const version = execFileSync(xtmd, ["--version"], { encoding: "utf8" }).match(/\d+\.\d+\.\d+/)[0];
-    console.log(prepare(folder, { xtmd, version, guide: flags.includes("--blocks"), which: flags.includes("--held") ? "held" : "requests" }));
+    console.log(prepare(folder, { xtmd, version, guide: flags.includes("--guide"), which: flags.includes("--held") ? "held" : "requests" }));
   } else if (command === "report" && folder && name) await report(folder, name);
   else if (command === "pair" && folder && name && into) await pair(folder, name, into);
   else {
-    console.error("usage: node tools/score/score.mjs prepare <folder> [--blocks] [--held] | report <folder> <name> | pair <run> <other run> <folder>");
+    console.error("usage: node tools/score/score.mjs prepare <folder> [--guide] [--held] | report <folder> <name> | pair <run> <other run> <folder>");
     process.exitCode = 2;
   }
 }

@@ -1,0 +1,83 @@
+package core;
+
+//@about core@2, 0.4.0's, to core@3. A page is laid out with frames and cards, and core has blocks that space themselves. What core@2 laid out with is moved by `xtmd migrate` before this, a layout with what its children are wrapped in: what is left here is code that names it some other way.
+migration core@2 to core@3 {
+    widget row {
+        drop(why = "a frame goes across: @frame(direction = direction.ACROSS)");
+    }
+
+    widget column {
+        drop(why = "a frame goes down: @frame");
+    }
+
+    widget flex {
+        drop(why = "a frame lays out: @frame, with `direction`");
+    }
+
+    widget grid {
+        drop(why = "a frame has columns: @frame(columns = 2)");
+    }
+
+    widget cell {
+        drop(why = "a frame's columns are filled in order, a child each");
+    }
+
+    widget stack {
+        drop(why = "a frame's children never stand on one another");
+    }
+
+    widget sizing {
+        drop(why = "a frame works out how wide its children are, and `each` says how wide one is worth being");
+    }
+
+    widget grow {
+        drop(why = "a frame says where the room left over goes: room = room.TO(1), or shares = [2, 1]");
+    }
+
+    widget shrink {
+        drop(why = "a frame never presses a child below what it is of use at");
+    }
+
+    widget basis {
+        drop(why = "a frame says how wide a child is worth being: each = size.TILE");
+    }
+
+    widget min_size {
+        drop(why = "a frame says how wide a child is worth being: each = size.TILE");
+    }
+
+    widget max_size {
+        drop(why = "a frame has a widest: @frame(width = size.L)");
+    }
+
+    widget aspect {
+        drop(why = "a child is as high as what it holds");
+    }
+
+    widget pane {
+        drop(why = "a section has a title and a note: @section(title = \"Title\")");
+    }
+
+    widget frame {
+        drop(input = title, why = "a frame lays out, and a section in a card has a title");
+        drop(input = height, why = "a frame is as high as what it holds");
+        move(from = body, to = children, why = "a frame's children are its block");
+        drop(slot = actions, why = "a section_with_buttons has room for them");
+    }
+
+    enum axis {
+        drop(why = "a frame goes one way or the other: direction.DOWN, direction.ACROSS");
+    }
+
+    enum justify {
+        drop(why = "a frame says where the room left over goes: room = room.BETWEEN");
+    }
+
+    enum cols {
+        drop(why = "a frame has as many columns as a number says: columns = 2");
+    }
+
+    enum track {
+        drop(why = "a frame shares its width out in numbers: shares = [2, 1]");
+    }
+}

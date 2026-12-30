@@ -1,0 +1,14 @@
+$state {
+    seat: text = "A2";
+}
+@@@
+@frame(direction = direction.ACROSS, align = align.CENTER, room = room.BETWEEN) {
+    @label(value = "Total", weight = weight.BOLD);
+    @label(value = "64 €", size = text_size.LARGE);
+}
+
+@frame(columns = 4) {
+    @for (s in ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"]) {
+        @press(label = s, kind = press_kind.OPTION, selected = $state.seat == s, click = fn() { $state.seat = s; });
+    }
+}

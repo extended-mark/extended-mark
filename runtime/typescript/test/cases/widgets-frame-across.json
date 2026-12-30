@@ -1,0 +1,52 @@
+{
+  "id": "widgets.frame-across",
+  "about": "claims are checked: children side by side, with a gap and room around them",
+  "source": "widgets-frame-across.xtmd",
+  "expect": {
+    "diagnostics": [],
+    "markdown": {
+      "blocks": [
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "one"
+              }
+            }
+          ]
+        },
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "two"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "do": {
+        "page": {
+          "width": "WIDE"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0": {
+            "widget": "core/frame"
+          },
+          "s0/s1": {
+            "widget": "core/label"
+          },
+          "s0/s2": {
+            "widget": "core/label"
+          }
+        }
+      }
+    }
+  ]
+}

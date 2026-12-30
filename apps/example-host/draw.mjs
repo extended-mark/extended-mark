@@ -43,7 +43,7 @@ export const widgets = {
     const { range, step } = n.writes?.value ?? {};
     return { tag: "input", attrs: { type: "range", "aria-label": text(n.inputs.label), min: text(range?.low) || "0", max: text(range?.high) || "1", step: text(step) || "any", value: text(n.inputs.value), "data-write": "value" } };
   },
-  "core/flex": (n) => ({ tag: "div", holds: "children", attrs: { class: name(n.inputs.axis) === "X" ? "row" : "column" } }),
+  "core/frame": (n) => ({ tag: "div", holds: "children", attrs: { class: name(n.inputs.direction) === "ACROSS" ? "row" : "column" } }),
 };
 
 /** A node as an element: the widget's own, or a notice in the place of one that failed. */

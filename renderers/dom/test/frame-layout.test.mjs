@@ -14,6 +14,7 @@ const all = JSON.parse(readFileSync(file, "utf8"));
 const css = readFileSync(join(repo, "widgets/web/src/style.css"), "utf8");
 
 const GAPS = { 8: "M", 16: "L" };
+const EACH = { 64: "CHOICE", 128: "TILE", 160: "S" };
 const kase = (e, name, values = {}) => ({ case: { enum: `core/${e}`, name, values } });
 
 /** A child as wide as it likes to be, unless it is pressed, and of use from its least width on. */
@@ -36,6 +37,7 @@ function drawnCase(c, k) {
     room: f.to ? kase("room", "TO", { child: { num: `${f.to}` } }) : kase("room", f.between ? "BETWEEN" : "AFTER"),
     columns: f.columns ? { some: { num: `${f.columns}` } } : { none: {} },
     shares: { list: (f.shares ?? []).map((s) => ({ num: `${s}` })) },
+    each: f.each ? { some: { token: `core/size.${EACH[f.each]}` } } : { none: {} },
     gap: { some: { token: `core/space.${GAPS[f.gap]}` } },
     pad: { none: {} },
     children: { nodes: kids },
@@ -46,12 +48,12 @@ function drawnCase(c, k) {
 async function measured() {
   const nodes = all.cases.map(drawnCase);
   const registry = { ...widgets, ...Object.fromEntries(Object.keys(LEAST).filter((n) => n.startsWith("test/")).map((n) => [n, box])) };
-  const dr = { registry, tokens: new Tokens({ ir: { declarations: [{ declare: { token: { name: "core/space", type: { name: "core/number" }, values: { M: { num: "8" }, L: { num: "16" } } } } }] }, given: () => ({}), token: () => undefined }), uid: "x", node: () => undefined, event() {}, write() {}, call() {}, layout() {}, fail(f) { throw f; } };
+  const dr = { registry, tokens: new Tokens({ ir: { declarations: [{ declare: { token: { name: "core/space", type: { name: "core/number" }, values: { M: { num: "8" }, L: { num: "16" } } } } }, { declare: { token: { name: "core/size", type: { name: "core/number" }, values: { CHOICE: { num: "64" }, TILE: { num: "128" }, S: { num: "160" } } } } }] }, given: () => ({}), token: (v) => ({ num: Object.keys(EACH).find((n) => v.token === `core/size.${EACH[n]}`) }) }), uid: "x", node: () => undefined, event() {}, write() {}, call() {}, layout() {}, fail(f) { throw f; } };
   const body = nodes.map((d, k) => `<div class="case" style="width:${all.cases[k].room}px">${children(dr, [d]).map((v) => toHtml(v)).join("")}</div>`).join("");
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
-    await page.setContent(`<style>${css}\n.case { margin: 0 0 20px }</style><div class="xtmd-root" style="max-width:none">${body}</div>`);
+    await page.setContent(`<style>${css}\n.case { margin: 0 0 20px }\n.xtmd-root { ${Object.entries(EACH).map(([px, name]) => `--xtmd-size-${name.toLowerCase()}: ${px}px;`).join(" ")} }</style><div class="xtmd-root" style="max-width:none">${body}</div>`);
     return await page.evaluate(() =>
       [...document.querySelectorAll(".case > .xtmd-frame")].map((f) => {
         const at = f.getBoundingClientRect();

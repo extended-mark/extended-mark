@@ -53,7 +53,7 @@ pub fn file(f: &Value) -> Result<Printed, Vec<String>> {
     let entry = if f["kind"] == "document" { Entry::Document } else { Entry::Xtmd };
     match format(&w.out, entry) {
         Ok(text) => Ok(Printed { path, text }),
-        Err(diags) => Err(diags.iter().map(|d| format!("{}: what was written back doesn't read, {} at {}: {}\n{}", path, d.code, d.span.start, d.message, numbered(&w.out))).collect()),
+        Err(diags) => Err(diags.iter().filter(|d| d.is_error()).map(|d| format!("{}: what was written back doesn't read, {} at {}: {}\n{}", path, d.code, d.span.start, d.message, numbered(&w.out))).collect()),
     }
 }
 
@@ -1414,7 +1414,8 @@ impl<'a> Writer<'a> {
             }
             "range" => {
                 let bound = |w: &mut Self, b: &Value| {
-                    let simple = b.get("num").is_some() || b.get("duration").is_some() || b.get("get").is_some();
+                    // a name is a bound as it is; `$state.n` isn't one, and stands in brackets
+                    let simple = b.get("num").is_some() || b.get("duration").is_some() || b.get("get").is_some_and(|g| g.get("state").is_none());
                     // a minus in front of a number that is a bound is that number's sign
                     let negative = b["op"]["op"] == "-" && b["op"]["args"].as_array().map_or(false, |a| a.len() == 1 && a[0].get("num").is_some());
                     if negative {

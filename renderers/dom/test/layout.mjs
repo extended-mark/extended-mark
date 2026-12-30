@@ -17,7 +17,7 @@ export function broken(page) {
       while (box !== root && box !== null && !["auto", "scroll"].includes(getComputedStyle(box).overflowX)) box = box.parentElement;
       if (box !== root && box !== null) continue;
       if (b.left < paper.left - 1 || b.right > paper.right + 1) out.push(`${name(el)} sticks out of the page`);
-      if (el.matches(".xtmd-flex, .xtmd-sizing")) {
+      if (el.matches(".xtmd-flex, .xtmd-sizing, .xtmd-frame") && getComputedStyle(el).overflowX !== "auto") {
         const kids = [...el.children].map((k) => [k, k.getBoundingClientRect()]).filter(([, r]) => r.width > 0 && r.height > 0);
         for (const [k, r] of kids) if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) out.push(`${name(k)} sticks out of ${name(el)}`);
         kids.forEach(([k, r], i) => {

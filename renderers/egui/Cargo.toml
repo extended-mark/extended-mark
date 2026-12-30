@@ -28,10 +28,10 @@ check = ["dep:egui_kittest"]
 app = ["dep:eframe"]
 
 [dependencies]
-xtmd-runtime = { path = "../../runtime/rust", version = "0.4.0" }
-xtmd-egui-widgets = { path = "../../widgets/egui", version = "0.4.0" }
-xtmd-planes = { path = "../../runtime/planes", version = "0.4.0" }
-xtmd = { path = "../../compiler/xtmd", version = "0.4.0", default-features = false }
+xtmd-runtime = { path = "../../runtime/rust", version = "0.4.1" }
+xtmd-egui-widgets = { path = "../../widgets/egui", version = "0.4.1" }
+xtmd-planes = { path = "../../runtime/planes", version = "0.4.1" }
+xtmd = { path = "../../compiler/xtmd", version = "0.4.1", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 egui = "0.37"

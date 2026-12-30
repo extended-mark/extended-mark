@@ -1,0 +1,37 @@
+{
+  "id": "widgets.meter",
+  "about": "claims are checked: how much of something there is, by its name in Markdown",
+  "source": "widgets-meter.xtmd",
+  "expect": {
+    "diagnostics": [],
+    "markdown": {
+      "blocks": [
+        {
+          "paragraph": [
+            {
+              "text": {
+                "value": "Done: 30 of 120"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "do": {
+        "page": {
+          "width": "WIDE"
+        }
+      },
+      "expect": {
+        "tree": {
+          "s0/s0": {
+            "widget": "core/meter"
+          }
+        }
+      }
+    }
+  ]
+}

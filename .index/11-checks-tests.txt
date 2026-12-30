@@ -10,7 +10,7 @@ checks/frames/layout.json     where a frame puts its children, on every platform
 checks/core/                  core's own tests, in Extended Mark
 checks/pages/                 pages both runtimes are held to: outside (values from outside), parts
 checks/packs/badge/           a pack whose externs each platform supplies
-checks/migrate-0.3/           every 0.3.2 file of tag v0.3.2 and the probes, what 0.3.2 made of each
+checks/migrate-0.4/           every 0.4.0 file of tag v0.4.0 and the probes, what 0.4.0 made of each
                               (units.json, by make.py) and what migrate makes of each (expected.tsv)
 
 Who runs what
@@ -21,11 +21,10 @@ Who runs what
     syntax_fmt.rs, syntax_keywords.rs, syntax_spec_examples.rs (docs/specs)
     migrate_ir_history.rs, cli_migrate_040.rs, cli_pack_migration.rs
     migrate_packs.rs    a pack's migration on the resolved IR: values, conditions, fns, imports, slots
-    migrate_core.rs     core@1's surface is 0.3.2's core; core@2's migration accounts for every change
+    migrate_core.rs     core@2's surface is 0.4.0's core; core@3's migration accounts for every change
     migrate_pipeline.rs a made-up release before's tree through the pipeline and xtmd migrate
-    migrate_032.rs      checks/migrate-0.3 migrated; migrate_previous.rs 0.3.2's front end read it
-    migrate_032_format.rs  0.3.2's files in rir 2's shape: what 0.4.0 gives the same text, comments too
-    migrate_032_language.rs  the step's language part, a row of plan #2443 a test
+    migrate_040.rs      checks/migrate-0.4 migrated; migrate_previous.rs 0.4.0's front end read it
+    migrate_040_layout.rs  each old layout widget, and the frame it becomes
     decompile.rs        every file to its resolved IR, printed back, to the same resolved IR, IR, Markdown;
                         every page from its IR, printed back, to the same IR
     formats_schemas.rs  schemas, examples, generated types

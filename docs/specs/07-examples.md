@@ -1,10 +1,10 @@
 # Examples
 
-Page 7 of 9. The card, stats, checklist and tabs widgets, a diagram of tables on a plane, two drawings on a canvas, and a whole document, written in Extended Mark. Every block on this page, and every other code block in this doc, has been read by the reference parser described on page 9.
+Page 7 of 9. The panel, stats, checklist and tabs widgets, a diagram of tables on a plane, two drawings on a canvas, and a whole document, written in Extended Mark. Every block on this page, and every other code block in this doc, has been read by the reference parser described on page 9.
 
 ### Widgets and a document
 
-#### card
+#### panel
 
 A titled box around anything. One slot of type `view`, so in a document its block is prose.
 
@@ -13,11 +13,11 @@ package kit;
 
 //@about A titled box around anything.
 //@param tone the colour of its edge and title
-widget card(title: text[1...], tone: opt<color> = opt.NONE) {
+widget panel(title: text[1...], tone: opt<color> = opt.NONE) {
     slot body: view;
 
     view {
-        @column(gap = space.S, pad = space.M, stroke = tone.or(color.LINE), radius = radius.CARD) {
+        @card(tone = tone) {
             @label(value = title, weight = weight.BOLD, tone = tone);
             @body;
         }
@@ -65,9 +65,9 @@ fn moved(s: stat): color {
 //@param items the tiles, in order
 widget stats(items: list<stat>[1...]) {
     fn tile(s: stat): view {
-        return @column(gap = space.XS, pad = space.M, stroke = color.LINE, radius = radius.CARD) {
+        return @card(pad = space.M) {
             @label(value = s.label, size = text_size.SMALL, tone = color.MUTED, clip = true);
-            @row(gap = space.S, align = align.BASELINE) {
+            @frame(direction = direction.ACROSS, align = align.BASELINE) {
                 @label(value = s.value, size = text_size.LARGE, weight = weight.BOLD, wrap = false);
                 if (let c: text = s.change) {
                     @label(value = c, size = text_size.SMALL, tone = moved(s));
@@ -80,9 +80,8 @@ widget stats(items: list<stat>[1...]) {
     }
 
     view {
-        // at most two tiles a row on a phone, four elsewhere: a whole number 1..4 either way
-        let across: int 1..4 = page.width == width.NARROW ? items.len().clamp(1, 2) : items.len().clamp(1, 4);
-        @grid(cols = cols.EQUAL(across), gap = space.S) {
+        // as many tiles on a line as fit, all as wide and as high as one another
+        @frame(direction = direction.ACROSS, each = size.TILE, align = align.STRETCH) {
             for (s in items) {
                 @tile(s);
             }
@@ -134,15 +133,13 @@ widget checklist(items: list<task>[1...]) {
     }
 
     view {
-        @column(gap = space.S) {
-            @row(gap = space.M, align = align.CENTER) {
-                @grow {
-                    @meter(value = ticked.len(), max = items.len(), label = "done", tone = color.OK);
-                }
+        @frame {
+            @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER) {
+                @meter(value = ticked.len(), max = items.len(), label = "done", tone = color.OK);
                 @label(value = "\{ticked.len()} of \{items.len()} done", size = text_size.SMALL, tone = color.MUTED);
             }
-            @grid(cols = cols.TRACKS([track.AUTO, track.FR(1)]), gap = space.XS) {
-                for (k, t in items) {
+            for (k, t in items) {
+                @frame(direction = direction.ACROSS, room = room.TO(2), align = align.CENTER) {
                     @label(value = "\{k + 1}", size = text_size.SMALL, tone = color.MUTED);
                     @press(label = t.title, kind = press_kind.CHECK, selected = ticked.has(k), click = fn() { flip(k); });
                 }
@@ -191,8 +188,8 @@ widget tabs() {
     mut open: number = 0;
 
     view {
-        @column(gap = space.M) {
-            @row(gap = space.XS, edge = edge.BOTTOM, stroke = color.LINE) {
+        @frame {
+            @frame(direction = direction.ACROSS) {
                 for (k, t in panels) {
                     @press(label = t.title, kind = press_kind.TAB, selected = open == k, click = fn() { open = k; });
                 }
@@ -290,7 +287,7 @@ fn line_of(tables: list<table_info>, l: link): opt<link_line> {
 
 widget table_box(t: table_info) {
     view {
-        @column(pad = space.S, stroke = color.LINE, radius = radius.CARD) {
+        @card(pad = space.S) {
             @label(value = t.name, weight = weight.BOLD);
             for (f in t.fields) {
                 @label(value = f, size = text_size.SMALL, tone = color.MUTED);
@@ -368,7 +365,7 @@ widget bars(items: list<bar>[1...]) {
     mut on: number = -1;
 
     view {
-        @column(gap = space.S) {
+        @frame {
             @canvas(label = "Values by item", x = 0..(items.len()), y = 0..(tallest(items))) {
                 @layer {
                     for (k, b in items) {
@@ -458,9 +455,9 @@ It is \{$state.celsius}°C right now.
 
 @slider(value = $state.celsius, label = "temperature");
 
-@grid(cols = cols.EQUAL(2), gap = space.L) {
+@frame(direction = direction.ACROSS, each = size.CARD) {
 
-    @card(title = "Deploys", tone = color.INFO) {
+    @panel(title = "Deploys", tone = color.INFO) {
         We shipped **42** times, up from 37.
     }
 

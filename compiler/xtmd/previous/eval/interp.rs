@@ -2,12 +2,12 @@
 //!
 //! The compiler uses it to work out constants (a literal's `from`, a `require` on constants,
 //! a constant `let`); the native runtime will use it when a page runs. What lives outside a
-//! fn (a widget's cells and inputs, `$state`, the app's channels) is reached through [`Host`].
+//! fn (a widget's cells and inputs, `$state`, the host's channels) is reached through [`Host`].
 
 use crate::previous::eval::natives;
 use crate::previous::eval::num::{Num, NumError};
 use crate::previous::eval::value::*;
-use crate::previous::ir::ir::{self, Cond, Expr, OpName, Stmt};
+use crate::previous::formats::ir::{self, Cond, Expr, Node, OpName, Stmt};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -81,22 +81,26 @@ pub enum Outer {
     Slot(Rc<str>),
 }
 
-/// Everything outside a fn: a widget instance, the document, the app, the target.
+/// Everything outside a fn: a widget instance, the document, the host, the renderer.
 ///
 /// A host is called back from inside the machine and may call the machine again (a runtime reads
 /// a `mut` input by working out its caller's place), so its methods take `&self`: one with
 /// state of its own keeps it in a `RefCell`, borrowed only while it isn't calling back.
 pub trait Host {
     fn read(&self, m: &mut Machine, what: &Outer, owner: Option<u64>) -> R<Value>;
+    /// A part of an outer value, at a place in it: `m.value_at(place)`, unless the host minds what is read.
+    fn read_at(&self, m: &mut Machine, place: &Place) -> R<Value> {
+        m.value_at(place)
+    }
     fn write(&self, m: &mut Machine, what: &Outer, owner: Option<u64>, value: Value) -> R<()>;
-    /// An extern fn of a pack or of the app. `None` when nobody supplies it.
+    /// An extern fn of a pack or of the host. `None` when nobody supplies it.
     fn call_extern(&self, _m: &mut Machine, _name: &str, _args: &[Value]) -> R<Option<Option<Value>>> {
         Ok(None)
     }
     fn invoke(&self, _m: &mut Machine, event: &str, _args: Vec<Value>, _owner: Option<u64>) -> R<()> {
         Err(Failure::new(FailKind::NotConstant, format!("`invoke {}` runs only when the page runs", event)))
     }
-    /// The value a token case stands for, from the target's tokens.
+    /// The value a token case stands for, from the platform's tokens.
     fn token_value(&self, m: &mut Machine, case: &Case) -> R<Value> {
         m.default_token_value(case)
     }
@@ -117,6 +121,27 @@ impl Host for Constants {
 
     fn write(&self, _m: &mut Machine, what: &Outer, _owner: Option<u64>, _value: Value) -> R<()> {
         Err(Failure::new(FailKind::NotConstant, format!("{:?} can't change while a constant is worked out", what)))
+    }
+}
+
+/// Constants, for what has to be one: an extern fn's default isn't, as whoever supplies the fn may replace
+/// it. A record's rules may ask one, as core's maths does: they are checked again where the page makes it.
+pub struct Fixed;
+
+impl Host for Fixed {
+    fn read(&self, m: &mut Machine, what: &Outer, owner: Option<u64>) -> R<Value> {
+        Constants.read(m, what, owner)
+    }
+
+    fn write(&self, m: &mut Machine, what: &Outer, owner: Option<u64>, value: Value) -> R<()> {
+        Constants.write(m, what, owner, value)
+    }
+
+    fn call_extern(&self, m: &mut Machine, name: &str, _args: &[Value]) -> R<Option<Option<Value>>> {
+        match m.in_rules {
+            0 => Err(Failure::new(FailKind::NotConstant, format!("`{}` is an extern fn, which its supplier may replace", name))),
+            _ => Ok(None),
+        }
     }
 }
 
@@ -163,6 +188,8 @@ pub enum Step {
 struct Frame {
     vars: Vec<(Rc<str>, Binding)>,
     owner: Option<u64>,
+    /// A `mut` local's type, by its place in `vars`, for the writes of the fns it is given to.
+    types: Vec<(usize, ir::Type)>,
 }
 
 enum Flow {
@@ -193,7 +220,7 @@ impl Program {
             ir::Decl::Extern(ir::Extern::Fn(f)) => {
                 self.externs.insert(f.name.clone(), Rc::new(f.clone()));
             }
-            // a channel's fns are the app's: `doc/scores.saved`
+            // a channel's fns are the host's: `doc/scores.saved`
             ir::Decl::Extern(ir::Extern::Channel(c)) => {
                 for f in &c.fns {
                     let name = format!("{}.{}", c.name, f.name);
@@ -231,17 +258,25 @@ impl Program {
 pub struct Machine<'p> {
     pub prog: &'p Program,
     pub steps: u64,
+    /// How many of a view's expressions were worked out, for a test that counts them.
+    pub worked: u64,
     pub depth: u32,
     pub next_id: u64,
     frames: Vec<Frame>,
     host: Rc<dyn Host + 'p>,
     /// The message of the last rule a `try` turned into `none`, for a literal's error.
     pub last_rule: Option<String>,
+    /// The messages of the `warn` rules found false since someone last took them.
+    pub warned: Vec<String>,
+    /// Whether core's `md_inline` is run in Rust: as the compiler reads a page's sentences.
+    pub md_native: bool,
+    /// How many records' rules are being run around here.
+    pub in_rules: u32,
 }
 
 impl<'p> Machine<'p> {
     pub fn new(prog: &'p Program, host: Box<dyn Host + 'p>) -> Machine<'p> {
-        Machine { prog, steps: 0, depth: 0, next_id: 0, frames: vec![Frame { vars: Vec::new(), owner: None }], host: Rc::from(host), last_rule: None }
+        Machine { prog, steps: 0, worked: 0, depth: 0, next_id: 0, frames: vec![Frame { vars: Vec::new(), owner: None, types: Vec::new() }], host: Rc::from(host), last_rule: None, warned: Vec::new(), md_native: false, in_rules: 0 }
     }
 
     /// Starts counting steps again, for one redraw, one event or one constant.
@@ -290,7 +325,7 @@ impl<'p> Machine<'p> {
     /// runtime or the Markdown writer reads a node's values.
     pub fn eval_in(&mut self, locals: &[(Rc<str>, Value)], owner: Option<u64>, e: &Expr) -> R<Value> {
         let vars = locals.iter().map(|(n, v)| (n.clone(), Binding::Value(v.clone()))).collect();
-        self.frames.push(Frame { vars, owner });
+        self.frames.push(Frame { vars, owner, types: Vec::new() });
         let out = self.eval(e);
         self.frames.pop();
         out
@@ -300,7 +335,8 @@ impl<'p> Machine<'p> {
     // (a `mut for` row's item, an `if (mut …)`), each run as the fn statements run
 
     fn with_frame<T>(&mut self, bindings: &[(Rc<str>, Binding)], owner: Option<u64>, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
-        self.frames.push(Frame { vars: bindings.to_vec(), owner });
+        self.worked += 1;
+        self.frames.push(Frame { vars: bindings.to_vec(), owner, types: Vec::new() });
         let out = f(self);
         self.frames.pop();
         out
@@ -311,12 +347,175 @@ impl<'p> Machine<'p> {
         self.with_frame(bindings, owner, |m| m.eval(e))
     }
 
+    /// The case of a view's `match` a value takes, and what its pattern opens.
+    pub fn pick_case(&mut self, mt: &ir::NodeMatch, v: &Value) -> R<Option<(usize, Vec<(Rc<str>, Binding)>)>> {
+        for (k, c) in mt.cases.iter().enumerate() {
+            let hit = self.with_frame(&[], None, |m| Ok(if m.patterns(&c.when, v)? { Some(m.frame().vars.clone()) } else { None }))?;
+            if let Some(binds) = hit {
+                return Ok(Some((k, binds)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The calls some nodes make, through their loops and branches, each a view of its own: what a
+    /// list slot is when it is read. `key` is who the widget around them is: each call is who it is
+    /// there.
+    pub fn calls(&mut self, nodes: &[Node], bindings: &[(Rc<str>, Binding)], owner: Option<u64>, key: &str) -> R<Vec<Value>> {
+        self.with_frame(bindings, owner, |m| {
+            let mut out = Vec::new();
+            m.calls_into(nodes, key, &mut out)?;
+            Ok(out)
+        })
+    }
+
+    fn calls_into(&mut self, nodes: &[Node], key: &str, out: &mut Vec<Value>) -> R<()> {
+        let at = |site: &str| if key.is_empty() { site.to_string() } else { format!("{}/{}", key, site) };
+        let depth = self.frame().vars.len();
+        for n in nodes {
+            let here = self.frame().vars.len();
+            match n {
+                Node::Extern(_) | Node::Use(_) => {
+                    let (name, given, slots, events, site) = match n {
+                        Node::Extern(x) => (&x.name, &x.props, &x.slots, &x.events, &x.site),
+                        Node::Use(u) => (&u.name, &u.args, &u.slots, &u.events, &u.site),
+                        _ => unreachable!(),
+                    };
+                    let mut args = std::collections::BTreeMap::new();
+                    for (k, e) in given {
+                        args.insert(k.clone(), self.eval(e)?);
+                    }
+                    let captured = self.frame().vars.clone();
+                    out.push(Value::View(Rc::new(ViewValue { widget: Rc::from(name.as_str()), args, slots: slots.clone(), events: events.clone(), exprs: given.clone(), captured, owner: self.owner(), at: Some(Rc::from(at(site))) })));
+                }
+                Node::For(f) => {
+                    let (vars, owner) = (self.frame().vars.clone(), self.owner());
+                    for row in self.loop_rows(&vars, owner, &f.over, &f.name, f.position.as_deref(), f.mutable)? {
+                        self.frames.last_mut().unwrap().vars.extend(row.bindings);
+                        self.calls_into(&f.body, &at(&format!("{}[{}]", f.site, row.key)), out)?;
+                        self.frames.last_mut().unwrap().vars.truncate(here);
+                    }
+                }
+                Node::If(i) => {
+                    let mut done = false;
+                    for b in &i.branches {
+                        let pass = match &b.when {
+                            ir::Cond::Cond(e) => self.eval(e)?.as_bool().unwrap_or(false),
+                            ir::Cond::Open(o) => self.open(o)?,
+                        };
+                        if pass {
+                            self.calls_into(&b.then, key, out)?;
+                            done = true;
+                        }
+                        self.frames.last_mut().unwrap().vars.truncate(here);
+                        if done {
+                            break;
+                        }
+                    }
+                    if !done {
+                        self.calls_into(&i.else_, key, out)?;
+                    }
+                }
+                Node::Match(mt) => {
+                    let v = self.eval(&mt.value)?;
+                    let mut done = false;
+                    for c in &mt.cases {
+                        if self.patterns(&c.when, &v)? {
+                            self.calls_into(&c.then, key, out)?;
+                            done = true;
+                        }
+                        self.frames.last_mut().unwrap().vars.truncate(here);
+                        if done {
+                            break;
+                        }
+                    }
+                    if !done {
+                        self.calls_into(&mt.else_, key, out)?;
+                    }
+                }
+                // a `let` is seen by the nodes after it
+                Node::Declare(d) => {
+                    let v = self.eval(&d.let_.value)?;
+                    self.bind(&d.let_.name, Binding::Value(v));
+                }
+                Node::Place(p) => {
+                    let v = self.eval(&p.view)?;
+                    self.calls_of(&v, &at(&p.site), out)?;
+                }
+            }
+        }
+        self.frames.last_mut().unwrap().vars.truncate(depth);
+        Ok(())
+    }
+
+    fn calls_of(&mut self, v: &Value, key: &str, out: &mut Vec<Value>) -> R<()> {
+        match v {
+            Value::Opt(Some(x)) => self.calls_of(x, key, out)?,
+            Value::List(l) => {
+                for (k, i) in l.items.iter().enumerate() {
+                    self.calls_of(&i.value, &format!("{}[{}]", key, k), out)?;
+                }
+            }
+            Value::View(x) if x.at.is_some() => out.push(v.clone()),
+            Value::View(x) => out.push(Value::View(Rc::new(ViewValue {
+                widget: x.widget.clone(),
+                args: x.args.clone(),
+                slots: x.slots.clone(),
+                events: x.events.clone(),
+                exprs: x.exprs.clone(),
+                captured: x.captured.clone(),
+                owner: x.owner,
+                at: Some(Rc::from(key)),
+            }))),
+            Value::Content(c) => match &c.of {
+                ContentOf::Nodes { nodes, captured, owner, at } => {
+                    let key = at.as_ref().map_or(key, |a| &a.1);
+                    out.extend(self.calls(nodes, captured, *owner, key)?)
+                }
+                ContentOf::Parts(parts) => {
+                    for (k, p) in parts.iter().enumerate() {
+                        self.calls_of(p, &format!("{}/j{}", key, k), out)?;
+                    }
+                }
+                ContentOf::Drawn(_) => {}
+            },
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// A slot read as a value: a list slot is its calls, a widget's the one call it holds, and any
+    /// other what it was filled with. `at` is the path and the key of the caller it was filled by.
+    pub fn slot_value(&mut self, ty: &ir::Type, nodes: &std::sync::Arc<Vec<Node>>, bindings: &[(Rc<str>, Binding)], owner: Option<u64>, at: (Rc<str>, Rc<str>)) -> R<Value> {
+        // a filled `opt` slot is what it holds, as a plain value where an opt is wanted is
+        let ty = if ty.name == "core/opt" { ty.args.first().unwrap_or(ty) } else { ty };
+        match ty.name.as_str() {
+            "core/list" => {
+                let calls = self.calls(nodes, bindings, owner, &at.1)?;
+                self.make_list(calls)
+            }
+            "core/view" | "core/rich_text" => Ok(Value::Content(Rc::new(Content { of: ContentOf::Nodes { nodes: nodes.clone(), captured: bindings.to_vec(), owner, at: Some(at) }, blocks: false }))),
+            _ => {
+                let mut calls = self.calls(nodes, bindings, owner, &at.1)?;
+                if calls.is_empty() {
+                    return Ok(Value::none());
+                }
+                Ok(calls.remove(0))
+            }
+        }
+    }
+
     /// Writes `value` where an IR place says, its locals and positions read with these bindings.
     pub fn set_place(&mut self, bindings: &[(Rc<str>, Binding)], owner: Option<u64>, place: &ir::Place, value: Value) -> R<()> {
         self.with_frame(bindings, owner, |m| {
             let p = m.place(place)?;
             m.write_place(&p, value)
         })
+    }
+
+    /// The variable a place is in.
+    pub fn root_of(&mut self, bindings: &[(Rc<str>, Binding)], owner: Option<u64>, place: &ir::Place) -> R<PlaceRoot> {
+        self.with_frame(bindings, owner, |m| m.place(place).map(|p| p.root))
     }
 
     /// Opens an opt as `if (let …)` and `if (mut …)` do: the binding of its name, or `None` when
@@ -406,6 +605,13 @@ impl<'p> Machine<'p> {
     }
 
     pub fn read_place(&mut self, p: &Place) -> R<Value> {
+        match &p.root {
+            PlaceRoot::Outer(..) if !p.path.is_empty() => self.with_host(|h, m| h.read_at(m, p)),
+            _ => self.value_at(p),
+        }
+    }
+
+    pub fn value_at(&mut self, p: &Place) -> R<Value> {
         let mut v = self.read_root(&p.root)?;
         for s in &p.path {
             v = match (s, &v) {
@@ -432,24 +638,52 @@ impl<'p> Machine<'p> {
         }
         let mut whole = self.read_root(&p.root)?;
         write_path(&mut whole, &p.path, value)?;
+        self.check_along(&whole, &p.path)?;
         self.write_root(&p.root, whole)
+    }
+
+    /// The records a write went through, from the inside out: the field written keeps its contract, and
+    /// each record its rules (page 2, every change is checked).
+    fn check_along(&mut self, v: &Value, path: &[Step]) -> R<()> {
+        let Some((s, rest)) = path.split_first() else { return Ok(()) };
+        let inside = match (s, v) {
+            (Step::Field(n), Value::Record(r)) => r.get(n),
+            (Step::Inside, Value::Opt(Some(x))) => Some(&**x),
+            (Step::Index(k), Value::List(l)) => l.items.get(*k as usize).map(|i| &i.value),
+            (Step::Item(id), Value::List(l)) | (Step::ItemOpt(id), Value::List(l)) => l.items.iter().find(|i| i.id == *id).map(|i| &i.value),
+            _ => None,
+        };
+        let Some(inside) = inside else { return Ok(()) };
+        self.check_along(inside, rest)?;
+        let (Step::Field(n), Value::Record(r)) = (s, v) else { return Ok(()) };
+        let Some(decl) = self.prog.records.get(&*r.ty).cloned() else { return Ok(()) };
+        let Some(f) = decl.fields.iter().find(|f| *f.name == **n) else { return Ok(()) };
+        if !self.fits(inside, &f.ty)? {
+            return Err(Failure::new(FailKind::Rule, format!("{}'s {} is outside its contract", short(&r.ty), f.name)));
+        }
+        self.check_requires(&decl, v)
     }
 
     fn write_root(&mut self, root: &PlaceRoot, value: Value) -> R<()> {
         match root {
             PlaceRoot::Local { frame, name } => {
-                let target = {
-                    let vars = &mut self.frames.get_mut(*frame).ok_or_else(|| Failure::ir("a reference outlived its fn"))?.vars;
-                    let slot = vars.iter_mut().rev().find(|(n, _)| n == name).ok_or_else(|| Failure::ir(format!("no local `{}`", name)))?;
-                    match &slot.1 {
-                        Binding::Value(_) => {
-                            slot.1 = Binding::Value(value);
-                            return Ok(());
+                let f = self.frames.get(*frame).ok_or_else(|| Failure::ir("a reference outlived its fn"))?;
+                let k = f.vars.iter().rposition(|(n, _)| n == name).ok_or_else(|| Failure::ir(format!("no local `{}`", name)))?;
+                if let Binding::Ref(target) = &f.vars[k].1 {
+                    let target = target.clone();
+                    return self.write_place(&target, value);
+                }
+                // a fn given the variable writes it through a `mut` parameter, whose contract may be wider
+                if *frame + 1 < self.frames.len() {
+                    let ty = f.types.iter().rev().find(|(at, _)| *at == k).map(|(_, t)| t.clone());
+                    if let Some(ty) = ty {
+                        if !self.fits(&value, &ty)? {
+                            return Err(Failure::new(FailKind::Rule, format!("{} is outside its contract", name)));
                         }
-                        Binding::Ref(p) => p.clone(),
                     }
-                };
-                self.write_place(&target, value)
+                }
+                self.frames[*frame].vars[k].1 = Binding::Value(value);
+                Ok(())
             }
             PlaceRoot::Outer(o, owner) => {
                 let (o, owner) = (o.clone(), *owner);
@@ -503,11 +737,21 @@ impl<'p> Machine<'p> {
         self.step()?;
         match s {
             Stmt::Declare(d) => {
-                let (name, value) = match d {
-                    ir::StmtDeclare::Let(l) | ir::StmtDeclare::Mut(l) => (&l.name, &l.value),
+                let (l, mutable) = match d {
+                    ir::StmtDeclare::Let(l) => (l, false),
+                    ir::StmtDeclare::Mut(l) => (l, true),
                 };
-                let v = self.eval(value)?;
-                self.bind(name, Binding::Value(v));
+                let v = self.eval(&l.value)?;
+                if mutable {
+                    let f = self.frames.last_mut().unwrap();
+                    let at = f.vars.len();
+                    // the locals of blocks that ended are gone
+                    while f.types.last().map_or(false, |(k, _)| *k >= at) {
+                        f.types.pop();
+                    }
+                    f.types.push((at, l.ty.clone()));
+                }
+                self.bind(&l.name, Binding::Value(v));
             }
             Stmt::Set(set) => {
                 let v = self.eval(&set.value)?;
@@ -605,12 +849,15 @@ impl<'p> Machine<'p> {
                     (p, self.read_place(&target)?)
                 }
             };
+            // with a contract it is a proof as well: it opens only when the value fits
             match now {
+                Value::Opt(Some(v)) if !self.fits(&v, &o.ty)? => Ok(false),
                 Value::Opt(Some(_)) => {
                     self.bind(&o.name, Binding::Ref(inside));
                     Ok(true)
                 }
                 Value::Opt(None) => Ok(false),
+                v if !matches!(v, Value::Opt(_)) && !self.fits(&v, &o.ty)? => Ok(false),
                 // a plain value where an opt is wanted is always there
                 _ => {
                     let mut p = inside;
@@ -620,17 +867,17 @@ impl<'p> Machine<'p> {
                 }
             }
         } else {
-            match self.eval(&o.opt)? {
-                Value::Opt(Some(v)) => {
-                    self.bind(&o.name, Binding::Value((*v).clone()));
-                    Ok(true)
-                }
-                Value::Opt(None) => Ok(false),
-                v => {
-                    self.bind(&o.name, Binding::Value(v));
-                    Ok(true)
-                }
+            let v = match self.eval(&o.opt)? {
+                Value::Opt(Some(v)) => (*v).clone(),
+                Value::Opt(None) => return Ok(false),
+                v => v,
+            };
+            // with a contract it is a proof as well: it opens only when the value fits
+            if !self.fits(&v, &o.ty)? {
+                return Ok(false);
             }
+            self.bind(&o.name, Binding::Value(v));
+            Ok(true)
         }
     }
 
@@ -820,7 +1067,11 @@ impl<'p> Machine<'p> {
                 let field = self.case_fields(&t.ty, &t.name).into_iter().next().unwrap_or_else(|| "value".into());
                 Value::Case(Rc::new(Case { ty: Rc::from(t.ty.as_str()), name: Rc::from(t.name.as_str()), values: vec![(Rc::from(field.as_str()), v)] }))
             }
-            Expr::Rich(r) => self.rich(r)?,
+            Expr::Rich(r) => {
+                let captured = self.frame().vars.clone();
+                Value::Content(Rc::new(Content { of: ContentOf::Nodes { nodes: r.nodes.clone(), captured, owner: self.owner(), at: None }, blocks: r.blocks }))
+            }
+            Expr::Sentence(x) => Value::Bool(!matches!(self.eval(x)?, Value::Content(c) if c.blocks)),
             Expr::Template(t) => self.template(t)?,
             Expr::View(v) => {
                 let mut args = std::collections::BTreeMap::new();
@@ -828,10 +1079,9 @@ impl<'p> Machine<'p> {
                     args.insert(k.clone(), self.eval(x)?);
                 }
                 let captured = self.frame().vars.clone();
-                Value::View(Rc::new(ViewValue { widget: Rc::from(v.widget.as_str()), args, slots: v.slots.clone(), events: v.events.clone(), exprs: v.args.clone(), captured, owner: self.owner() }))
+                Value::View(Rc::new(ViewValue { widget: Rc::from(v.widget.as_str()), args, slots: v.slots.clone(), events: v.events.clone(), exprs: v.args.clone(), captured, owner: self.owner(), at: None }))
             }
             Expr::Get(g) => self.get(g)?,
-            Expr::Bind(id) => return Err(Failure::new(FailKind::NotConstant, format!("binding {} is worked out when the page runs", id))),
             Expr::Field(f) => {
                 let v = self.eval(&f.value)?;
                 self.field(&v, &f.name)?
@@ -962,6 +1212,12 @@ impl<'p> Machine<'p> {
     /// Calls a fn by its full name: a native, an extern, one written in Extended Mark, or an interface's.
     pub fn call(&mut self, name: &str, args: Vec<Binding>) -> R<Option<Value>> {
         self.step()?;
+        if self.md_native && name == "core/md_inline" {
+            if let [value, links] = args.as_slice() {
+                let (value, links) = (self.value_of(value)?, self.value_of(links)?);
+                return crate::previous::eval::md::inline(self, &value, &links).map(Some);
+            }
+        }
         if let Some(f) = self.prog.fns.get(name).cloned() {
             return self.run_fn(&f.params, &f.body, args, None);
         }
@@ -1026,7 +1282,7 @@ impl<'p> Machine<'p> {
             vars.push((Rc::from(p.name.as_str()), if p.mutable { a } else { Binding::Value(self.value_of(&a)?) }));
         }
         self.depth += 1;
-        self.frames.push(Frame { vars, owner });
+        self.frames.push(Frame { vars, owner, types: Vec::new() });
         let flow = self.block(body);
         self.frames.pop();
         self.depth -= 1;
@@ -1162,8 +1418,57 @@ impl<'p> Machine<'p> {
                 }
                 true
             }
+            // the same calls, made in the same place with the same values around them
+            (Value::Content(x), Value::Content(y)) => Rc::ptr_eq(x, y) || self.same_content(x, y)?,
+            (Value::View(x), Value::View(y)) => Rc::ptr_eq(x, y) || self.same_view(x, y)?,
             _ => false,
         })
+    }
+
+    fn same_content(&mut self, x: &Content, y: &Content) -> R<bool> {
+        if x.blocks != y.blocks {
+            return Ok(false);
+        }
+        match (&x.of, &y.of) {
+            (ContentOf::Nodes { nodes, captured, owner, at }, ContentOf::Nodes { nodes: n, captured: c, owner: o, at: p }) => Ok(std::sync::Arc::ptr_eq(nodes, n) && owner == o && at == p && self.same_captured(captured, c)?),
+            (ContentOf::Parts(a), ContentOf::Parts(b)) if a.len() == b.len() => {
+                for (p, q) in a.iter().zip(b) {
+                    if !self.equal(p, q)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn same_view(&mut self, x: &ViewValue, y: &ViewValue) -> R<bool> {
+        if x.widget != y.widget || x.owner != y.owner || x.args.len() != y.args.len() || x.events != y.events || x.slots != y.slots {
+            return Ok(false);
+        }
+        for ((k, p), (l, q)) in x.args.iter().zip(&y.args) {
+            if k != l || !self.equal(p, q)? {
+                return Ok(false);
+            }
+        }
+        self.same_captured(&x.captured, &y.captured)
+    }
+
+    fn same_captured(&mut self, a: &[(Rc<str>, Binding)], b: &[(Rc<str>, Binding)]) -> R<bool> {
+        if a.len() != b.len() {
+            return Ok(false);
+        }
+        for ((n, x), (k, y)) in a.iter().zip(b) {
+            let same = match (x, y) {
+                (Binding::Value(p), Binding::Value(q)) => self.equal(p, q)?,
+                _ => false,
+            };
+            if n != k || !same {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// `<`: numbers and texts by value, enums in the order written, anything else by `before`.
@@ -1272,8 +1577,12 @@ impl<'p> Machine<'p> {
         for rule in &decl.requires {
             let args: Vec<Binding> = r.fields.iter().map(|(_, v)| Binding::Value(v.clone())).collect();
             let params: Vec<ir::Param> = r.fields.iter().map(|(n, _)| ir::Param { name: n.to_string(), ty: ir::Type::named("core/any"), mutable: false }).collect();
-            match self.run_fn(&params, &rule.body, args, None)? {
+            self.in_rules += 1;
+            let held = self.run_fn(&params, &rule.body, args, None);
+            self.in_rules -= 1;
+            match held? {
                 Some(Value::Bool(true)) => {}
+                _ if rule.warn => self.warned.push(rule.message.clone()),
                 _ => return Err(Failure::rule(&rule.message)),
             }
         }
@@ -1387,6 +1696,106 @@ impl<'p> Machine<'p> {
         Ok(true)
     }
 
+    /// Whether a value that comes from outside, from a host, a renderer or a snapshot, is one of a type: its
+    /// shape, and every contract in it. A record's own rule that is false is a failure. The compiler has
+    /// proved only the page's own values.
+    pub fn takes(&mut self, v: &Value, ty: &ir::Type) -> R<bool> {
+        self.takes_at(v, ty, 0)
+    }
+
+    fn takes_at(&mut self, v: &Value, ty: &ir::Type, depth: u32) -> R<bool> {
+        if depth > MAX_DEPTH {
+            return Ok(false);
+        }
+        let prog = self.prog;
+        let mut t = ty;
+        let mut contracts: Vec<&ir::Contract> = t.contract.iter().collect();
+        for _ in 0..16 {
+            let Some(next) = prog.aliases.get(&t.name) else { break };
+            t = next;
+            contracts.extend(&t.contract);
+        }
+        if !self.shaped(v, t, depth)? {
+            return Ok(false);
+        }
+        for c in contracts {
+            if !self.fits_contract(v, c)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn shaped(&mut self, v: &Value, t: &ir::Type, depth: u32) -> R<bool> {
+        let prog = self.prog;
+        match t.name.as_str() {
+            "core/number" => return Ok(matches!(v, Value::Num(_))),
+            "core/text" => return Ok(matches!(v, Value::Text(_))),
+            "core/bool" => return Ok(matches!(v, Value::Bool(_))),
+            "core/duration" => return Ok(matches!(v, Value::Duration(_))),
+            "core/range" => return Ok(matches!(v, Value::Range(_))),
+            "fn" => return Ok(matches!(v, Value::Fn(_))),
+            "core/list" => {
+                let Value::List(l) = v else { return Ok(false) };
+                if let Some(item) = t.args.first() {
+                    for i in &l.items {
+                        if !self.takes_at(&i.value, item, depth + 1)? {
+                            return Ok(false);
+                        }
+                    }
+                }
+                return Ok(true);
+            }
+            "core/opt" => {
+                return match (v, t.args.first()) {
+                    (Value::Opt(Some(x)), Some(inside)) => self.takes_at(x, inside, depth + 1),
+                    _ => Ok(matches!(v, Value::Opt(_))),
+                }
+            }
+            "record" => {
+                let Value::Record(r) = v else { return Ok(false) };
+                return self.shaped_entries(&r.fields, &t.fields, &[], &[], depth);
+            }
+            _ => {}
+        }
+        if let Some(rec) = prog.records.get(&t.name) {
+            let Value::Record(r) = v else { return Ok(false) };
+            if *r.ty != *t.name || !self.shaped_entries(&r.fields, &rec.fields, &rec.params, &t.args, depth)? {
+                return Ok(false);
+            }
+            self.check_requires(rec, v)?;
+            return Ok(true);
+        }
+        let cases = match (prog.enums.get(&t.name), prog.tokens.get(&t.name)) {
+            (Some(e), _) => Some((&e.cases, &e.params[..])),
+            (None, Some(k)) => Some((&k.cases, &[][..])),
+            _ => None,
+        };
+        if let Some((cases, params)) = cases {
+            let Value::Case(c) = v else { return Ok(false) };
+            if *c.ty != *t.name {
+                return Ok(false);
+            }
+            let Some(decl) = cases.iter().find(|x| *x.name == *c.name) else { return Ok(false) };
+            return self.shaped_entries(&c.values, &decl.fields, params, &t.args, depth);
+        }
+        // a type parameter, or a view, which comes from no one outside
+        Ok(true)
+    }
+
+    fn shaped_entries(&mut self, given: &[(Rc<str>, Value)], fields: &[ir::Field], params: &[ir::TypeParam], args: &[ir::Type], depth: u32) -> R<bool> {
+        if given.len() != fields.len() {
+            return Ok(false);
+        }
+        for f in fields {
+            let Some((_, x)) = given.iter().find(|(n, _)| **n == *f.name) else { return Ok(false) };
+            if !self.takes_at(x, &filled(&f.ty, params, args), depth + 1)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     fn fits_contract(&mut self, v: &Value, c: &ir::Contract) -> R<bool> {
         if let Some(r) = &c.range {
             if let Some(low) = &r.low {
@@ -1454,60 +1863,6 @@ impl<'p> Machine<'p> {
 
     // ---- prose values
 
-    fn rich(&mut self, r: &ir::Rich) -> R<Value> {
-        let mut segments = Vec::new();
-        for s in &r.segments {
-            let s = &s.segment;
-            let part = |name: &str, values: Vec<(&str, Value)>| {
-                Value::Case(Rc::new(Case {
-                    ty: Rc::from("core/part"),
-                    name: Rc::from(name),
-                    values: values.into_iter().map(|(k, v)| (Rc::from(k), v)).collect(),
-                }))
-            };
-            let value = match &s.value {
-                Some(v) => Some(self.eval(v)?),
-                None => None,
-            };
-            let name = format!("{:?}", s.part).to_uppercase();
-            let p = match name.as_str() {
-                "TEXT" | "CODE" => part(&name, vec![("value", value.unwrap_or_else(|| Value::text("")))]),
-                "MATH" => part("MATH", vec![("tex", value.ok_or_else(|| Failure::ir("maths with no TeX"))?)]),
-                "NOTE" => part("NOTE", vec![("mark", value.unwrap_or_else(|| Value::text("")))]),
-                "VIEW" => part("VIEW", vec![("child", value.ok_or_else(|| Failure::ir("a view segment with no view"))?)]),
-                "IMAGE" => {
-                    let src = match &s.src {
-                        Some(x) => self.eval(x)?,
-                        None => Value::text(""),
-                    };
-                    let alt = match &s.alt {
-                        Some(x) => self.eval(x)?,
-                        None => Value::text(""),
-                    };
-                    part("IMAGE", vec![("src", src), ("alt", alt)])
-                }
-                _ => part("BREAK", vec![]),
-            };
-            let m = s.marks.clone().unwrap_or(ir::Marks { bold: false, italic: false, strike: false, link: None });
-            let link = match &m.link {
-                Some(l) => Value::some(self.eval(l)?),
-                None => Value::none(),
-            };
-            let marks = Value::Record(Rc::new(Record {
-                ty: Rc::from("core/marks"),
-                fields: vec![
-                    (Rc::from("bold"), Value::Bool(m.bold)),
-                    (Rc::from("italic"), Value::Bool(m.italic)),
-                    (Rc::from("strike"), Value::Bool(m.strike)),
-                    (Rc::from("link"), link),
-                ],
-            }));
-            segments.push(Value::Record(Rc::new(Record { ty: Rc::from("core/segment"), fields: vec![(Rc::from("part"), p), (Rc::from("marks"), marks)] })));
-        }
-        let list = self.make_list(segments)?;
-        Ok(Value::Record(Rc::new(Record { ty: Rc::from("core/rich_text"), fields: vec![(Rc::from("segments"), list)] })))
-    }
-
     fn template(&mut self, t: &ir::ExprTemplate) -> R<Value> {
         if t.ty.name == "core/text" {
             let mut out = String::new();
@@ -1525,7 +1880,7 @@ impl<'p> Machine<'p> {
         let mut holes = Vec::new();
         for h in &t.holes {
             let v = self.eval(h)?;
-            let (name, field) = if matches!(v, Value::View(_)) { ("VIEW", "child") } else { ("TEXT", "value") };
+            let (name, field) = if matches!(v, Value::View(_) | Value::Content(_)) { ("VIEW", "child") } else { ("TEXT", "value") };
             let v = if name == "TEXT" { Value::text(&self.show(&v)?) } else { v };
             holes.push(Value::Case(Rc::new(Case { ty: Rc::from("core/hole"), name: Rc::from(name), values: vec![(Rc::from(field), v)] })));
         }
@@ -1539,6 +1894,14 @@ fn short(ty: &str) -> &str {
 }
 
 /// Writes `value` at `path` inside `whole`, copying only what is shared.
+/// A field's type with its declaration's type parameters as a use gives them.
+fn filled(t: &ir::Type, params: &[ir::TypeParam], args: &[ir::Type]) -> ir::Type {
+    if let Some(a) = params.iter().position(|p| p.name == t.name).and_then(|k| args.get(k)) {
+        return a.clone();
+    }
+    ir::Type { args: t.args.iter().map(|x| filled(x, params, args)).collect(), ..t.clone() }
+}
+
 fn write_path(whole: &mut Value, path: &[Step], value: Value) -> R<()> {
     let Some((first, rest)) = path.split_first() else {
         *whole = value;

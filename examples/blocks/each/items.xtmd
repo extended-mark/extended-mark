@@ -1,0 +1,21 @@
+@@@
+@items {
+    @entry(title = "Invoice 2041", note = "Due on 12 January") {
+        @badge(value = "Late", icon = glyph.ALERT, tone = color.BAD);
+    }
+    @entry(title = "Invoice 2042", note = "Paid by card") {
+        @badge(value = "Paid", icon = glyph.CHECK, tone = color.OK);
+    }
+    @entry(title = "Invoice 2043") {
+        @press(label = "Send");
+    }
+}
+
+@items(plain = true) {
+    @entry(title = "Plain, for inside a card") {
+        @label(value = "18 €");
+    }
+    @entry(title = "No edge around it") {
+        @label(value = "6 €");
+    }
+}

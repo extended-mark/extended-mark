@@ -1,0 +1,7 @@
+@@@
+@tiles {
+    @tile(label = "Visitors", value = "12,480", change = "+8%", tone = color.OK);
+    @tile(label = "Orders", value = "312", change = "-3%", tone = color.BAD);
+    @tile(label = "Average order", value = "41 €", note = "Last 30 days");
+    @tile(label = "Refunds", value = "4");
+}

@@ -1,12 +1,12 @@
-//! Levels (page 6): what a target has to do to run each call, each widget and the page.
+//! Levels (page 6): what a platform has to do to run each call, each widget and the page.
 //!
 //! Every call needs `core.draw`. A call needs `core.live` when it has variables of its own,
 //! gives a variable to a `mut` input, or sets an event to a handler that can change something,
-//! or places one that does. The canvas widgets, and a plane with a background, need `core.gfx`.
+//! or places one that does. An extern widget needs what its `uses` names.
 
 use std::collections::{HashMap, HashSet};
 
-use crate::previous::ir::ir::{self, Level, Node, Stmt};
+use crate::previous::formats::ir::{self, Level, Node, Stmt};
 
 /// A set of levels, written in page 6's order.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -33,6 +33,11 @@ impl Set {
         Set(self.0 | o.0)
     }
 
+    /// The levels beyond core.draw, as a call or a widget lists them.
+    fn beyond(self) -> Vec<Level> {
+        Set(self.0 & !1).list()
+    }
+
     fn list(self) -> Vec<Level> {
         let mut out = Vec::new();
         if self.0 & 1 != 0 {
@@ -51,7 +56,7 @@ impl Set {
 struct Levels<'m> {
     externs: HashMap<&'m str, Set>,
     templates: HashMap<&'m str, &'m ir::Template>,
-    /// Fns that return nothing: actions, an app channel's among them.
+    /// Fns that return nothing: actions, a host channel's among them.
     actions: HashSet<String>,
     handlers: HashMap<&'m str, &'m [Stmt]>,
     done: HashMap<String, Set>,
@@ -138,11 +143,11 @@ impl<'m> Levels<'m> {
                 if !e.writes.is_empty() || self.handler_live(&e.events) {
                     s = s.or(Set::LIVE);
                 }
-                if e.name == "core/plane" && e.slots.get("background").map_or(false, |b| !b.is_empty()) {
-                    s = s.or(Set::GFX);
-                }
                 for body in e.slots.values() {
                     s = s.or(self.nodes(body));
+                }
+                for x in e.props.values() {
+                    s = s.or(self.held(x));
                 }
                 s
             }
@@ -153,6 +158,9 @@ impl<'m> Levels<'m> {
                 }
                 for body in u.slots.values() {
                     s = s.or(self.nodes(body));
+                }
+                for x in u.args.values() {
+                    s = s.or(self.held(x));
                 }
                 s
             }
@@ -171,19 +179,46 @@ impl<'m> Levels<'m> {
         }
     }
 
+    /// The calls of the rich_texts an input is given.
+    fn held(&mut self, x: &ir::Expr) -> Set {
+        match x {
+            ir::Expr::Rich(r) => self.nodes(&r.nodes),
+            ir::Expr::List(xs) => xs.iter().fold(Set(0), |s, x| s.or(self.held(x))),
+            ir::Expr::Some(x) => self.held(x),
+            ir::Expr::Record(r) => r.fields.values().fold(Set(0), |s, x| s.or(self.held(x))),
+            ir::Expr::Op(o) => o.args.iter().fold(Set(0), |s, x| s.or(self.held(x))),
+            ir::Expr::Call(c) => c.args.iter().fold(Set(0), |s, x| s.or(self.held(x))),
+            _ => Set(0),
+        }
+    }
+
+    fn write_held(&mut self, x: &mut ir::Expr) {
+        crate::previous::check::passes::walk_expr(x, &mut |e| {
+            if let ir::Expr::Rich(r) = e {
+                self.write(std::sync::Arc::make_mut(&mut r.nodes).as_mut_slice());
+            }
+        });
+    }
+
     /// Writes each call's levels into it.
     fn write(&mut self, nodes: &mut [Node]) {
         for n in nodes.iter_mut() {
             let s = self.node(n);
             match n {
                 Node::Extern(e) => {
-                    e.levels = s.list();
+                    e.levels = s.beyond();
+                    for x in e.props.values_mut() {
+                        self.write_held(x);
+                    }
                     for body in e.slots.values_mut() {
                         self.write(body);
                     }
                 }
                 Node::Use(u) => {
-                    u.levels = s.list();
+                    u.levels = s.beyond();
+                    for x in u.args.values_mut() {
+                        self.write_held(x);
+                    }
                     for body in u.slots.values_mut() {
                         self.write(body);
                     }
@@ -222,14 +257,14 @@ pub fn compute(m: &mut ir::Module) {
         };
         // each node's levels, worked out against the module as it is
         let mut views: Vec<Vec<Node>> = m.templates.iter().map(|t| t.view.clone()).collect();
-        let mut marks: Vec<Vec<Node>> = m.templates.iter().map(|t| t.markdown.clone()).collect();
-        for v in views.iter_mut().chain(marks.iter_mut()) {
+        let mut marks: Vec<Option<Vec<Node>>> = m.templates.iter().map(|t| t.markdown.clone()).collect();
+        for v in views.iter_mut().chain(marks.iter_mut().flatten()) {
             lv.write(v);
         }
         (per.into_iter().zip(views.into_iter().zip(marks)).collect::<Vec<_>>(), page)
     };
     for (t, (s, (view, md))) in m.templates.iter_mut().zip(per_template) {
-        t.levels = s.list();
+        t.levels = s.beyond();
         t.view = view;
         t.markdown = md;
     }

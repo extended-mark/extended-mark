@@ -37,10 +37,27 @@ pub struct Parser<'a> {
     buf: VecDeque<Token>,
     pub(crate) prev_end: usize,
     pub diags: Vec<Diagnostic>,
-    /// Comments the tree has no place for. `xtmd fmt` refuses to drop them.
+    /// Comments the tree has no place for: those inside an expression outside any node, which
+    /// only prose's calls can hold. `xtmd fmt` refuses to drop them.
     pub orphans: Vec<Comment>,
+    /// The nodes being read, innermost last, each with the comments read inside it where no node,
+    /// list or block of its own has a place for them: its free comments.
+    frames: Vec<Frame>,
+    /// How many comments came before the token read last: those before a `{` go on its line.
+    last_comments: usize,
     pub entry: Entry,
     has_state: bool,
+    /// Whether the file is an earlier version's surface, which holds signatures only.
+    surface: bool,
+    /// Where [`Lexer::name_again`]'s word is a name.
+    pub(crate) names: Vec<Span>,
+    /// Whether a migration's statements are being read, where `slot` and `event` name what a
+    /// statement is about: `rename(slot = a, to = b)`.
+    migrating: bool,
+}
+
+struct Frame {
+    comments: Vec<Comment>,
 }
 
 #[derive(Clone)]
@@ -68,9 +85,19 @@ impl<'a> Parser<'a> {
             prev_end: 0,
             diags: Vec::new(),
             orphans: Vec::new(),
+            frames: Vec::new(),
+            last_comments: 0,
             entry,
             has_state: false,
+            surface: false,
+            names: Vec::new(),
+            migrating: false,
         }
+    }
+
+    pub(crate) fn reading_as_name(mut self, word: &'static str) -> Parser<'a> {
+        self.lx.name_again = Some(word);
+        self
     }
 
     pub(crate) fn in_pack(&self) -> bool {
@@ -80,7 +107,9 @@ impl<'a> Parser<'a> {
     // ---- tokens
 
     pub(crate) fn seek(&mut self, pos: usize, limit: usize) {
+        let name_again = self.lx.name_again;
         self.lx = Lexer::new(self.src, pos, limit);
+        self.lx.name_again = name_again;
         self.buf.clear();
         self.prev_end = pos;
     }
@@ -94,7 +123,9 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn restore(&mut self, s: Saved) {
+        let name_again = self.lx.name_again;
         self.lx = Lexer::new(self.src, s.pos, s.limit);
+        self.lx.name_again = name_again;
         self.buf = s.buf;
         self.prev_end = s.prev_end;
     }
@@ -137,13 +168,21 @@ impl<'a> Parser<'a> {
     pub(crate) fn bump(&mut self) -> R<Token> {
         self.fill(0)?;
         let t = self.buf.pop_front().unwrap();
+        self.last_comments = 0;
         for piece in &t.trivia {
             if let Trivia::Comment(c) = piece {
-                self.orphans.push(c.clone());
+                match self.frames.last_mut() {
+                    Some(f) => f.comments.push(c.clone()),
+                    None => self.orphans.push(c.clone()),
+                }
+                self.last_comments += 1;
             }
         }
         if t.kind != Tok::Eof {
             self.prev_end = t.span.end as usize;
+        }
+        if t.kind == Tok::Name && self.lx.name_again == Some(&self.src[t.span.range()]) {
+            self.names.push(t.span);
         }
         Ok(t)
     }
@@ -275,31 +314,57 @@ impl<'a> Parser<'a> {
 
     // ---- comments
 
-    /// The comments on the line that just ended, and any lined up under them.
+    /// The comment on the line that just ended. One under it is the next node's, however it lines up.
     pub(crate) fn take_trailing(&mut self) -> R<Vec<Comment>> {
         self.fill(0)?;
-        let src = self.src;
         let t = &mut self.buf[0];
-        let mut out = Vec::new();
         if let Some(Trivia::Comment(_)) = t.trivia.first() {
             if let Trivia::Comment(c) = t.trivia.remove(0) {
-                out.push(c);
-            }
-            let col = column0(src, out[0].span.start as usize);
-            let mut i = 0;
-            while i + 1 < t.trivia.len() {
-                match (&t.trivia[i], &t.trivia[i + 1]) {
-                    (Trivia::Newlines(1), Trivia::Comment(c)) if column0(src, c.span.start as usize) == col => {
-                        if let Trivia::Comment(c) = t.trivia.remove(i + 1) {
-                            out.push(c);
-                        }
-                        i += 1;
-                    }
-                    _ => break,
-                }
+                return Ok(vec![c]);
             }
         }
-        Ok(out)
+        Ok(Vec::new())
+    }
+
+    /// Starts reading a node.
+    fn enter(&mut self) -> R<()> {
+        self.frames.push(Frame { comments: Vec::new() });
+        Ok(())
+    }
+
+    /// Ends the node [`Self::enter`] began, with its free comments.
+    fn leave(&mut self) -> Vec<Comment> {
+        self.frames.pop().map(|f| f.comments).unwrap_or_default()
+    }
+
+    /// Where the comments read so far stand, so that a part read again doesn't keep them twice.
+    pub(crate) fn comments_mark(&self) -> (usize, usize) {
+        (self.orphans.len(), self.frames.last().map_or(0, |f| f.comments.len()))
+    }
+
+    pub(crate) fn comments_reset(&mut self, (orphans, top): (usize, usize)) {
+        self.orphans.truncate(orphans);
+        if let Some(f) = self.frames.last_mut() {
+            f.comments.truncate(top);
+        }
+    }
+
+    /// The comments of a bracket just read, `{`, `(` or `[`: the one after it on its line, and
+    /// those before it when it is a `{`, which joins the line before it.
+    fn opening(&mut self, brace: bool) -> R<Vec<Comment>> {
+        let mut all = Vec::new();
+        if brace && self.last_comments > 0 {
+            let n = self.last_comments;
+            let from = match self.frames.last_mut() {
+                Some(f) => &mut f.comments,
+                None => &mut self.orphans,
+            };
+            let at = from.len().saturating_sub(n);
+            all.extend(from.drain(at..));
+            self.last_comments = 0;
+        }
+        all.extend(self.take_trailing()?);
+        Ok(all)
     }
 
     /// The comments and blank lines in front of the next token.
@@ -324,7 +389,7 @@ impl<'a> Parser<'a> {
 
     /// A comma-separated list whose opening bracket was just read, up to its closing one.
     pub(crate) fn group<T>(&mut self, open: Span, close: P, mut item: impl FnMut(&mut Self) -> R<T>) -> R<Group<T>> {
-        let opened = self.take_trailing()?;
+        let opened = self.opening(close == P::RBrace)?;
         let multiline = !opened.is_empty() || self.on_new_line()?;
         let mut items = Vec::new();
         let dangling;
@@ -335,22 +400,25 @@ impl<'a> Parser<'a> {
             }
             let leading = self.take_leading()?;
             let newline = self.on_new_line()?;
+            self.enter()?;
             let value = item(self)?;
             let comma = self.eat(P::Comma)?;
             let trailing = self.take_trailing()?;
-            items.push(Node { leading, item: value, trailing, newline });
+            let free = self.leave();
+            items.push(Node { leading, item: value, trailing, newline, free });
             if !comma {
                 dangling = self.take_leading()?;
                 break;
             }
         }
         let end = self.expect(close)?;
-        Ok(Group { items, multiline, open: opened, dangling, span: open.to(end) })
+        let closed = self.take_trailing()?;
+        Ok(Group { items, multiline, open: opened, dangling, close: closed, span: open.to(end) })
     }
 
     /// The members of a declaration, after its `{`, up to and including its `}`.
     pub(crate) fn body<T>(&mut self, open: Span, mut member: impl FnMut(&mut Self) -> R<T>) -> R<Body<T>> {
-        let opened = self.take_trailing()?;
+        let opened = self.opening(true)?;
         let one_line = opened.is_empty() && !self.on_new_line()?;
         let mut items = Vec::new();
         loop {
@@ -365,16 +433,19 @@ impl<'a> Parser<'a> {
                     }
                 }
                 let end = self.bump()?.span;
-                return Ok(Body { items, open: opened, dangling, span: open.to(end) });
+                let closed = self.take_trailing()?;
+                return Ok(Body { items, open: opened, dangling, close: closed, span: open.to(end) });
             }
             if self.kind()? == Tok::Eof {
                 return Err(Diagnostic::error(codes::EXPECTED, open, "this `{` is never closed: expected `}`"));
             }
             let leading = self.take_leading()?;
             let newline = self.on_new_line()?;
+            self.enter()?;
             let value = member(self)?;
             let trailing = self.take_trailing()?;
-            items.push(Node { leading, item: value, trailing, newline });
+            let free = self.leave();
+            items.push(Node { leading, item: value, trailing, newline, free });
         }
     }
 
@@ -395,9 +466,11 @@ impl<'a> Parser<'a> {
             }
             let leading = self.take_leading()?;
             let newline = self.on_new_line()?;
+            self.enter()?;
             let item = self.item()?;
             let trailing = self.take_trailing()?;
-            let node = Node { leading, item, trailing, newline };
+            let free = self.leave();
+            let node = Node { leading, item, trailing, newline, free };
             self.check_docs(&node);
             items.push(node);
         }
@@ -413,13 +486,20 @@ impl<'a> Parser<'a> {
             ));
         }
         let leading = self.take_leading()?;
+        self.enter()?;
         self.bump()?;
         let name = self.ident("a package name")?;
         // `package kit@1;`: an earlier version's surface
         let surface = if self.at(P::At)? { Some(self.version()?) } else { None };
+        self.surface = surface.is_some();
         self.semi()?;
         let trailing = self.take_trailing()?;
-        Ok((Some(Node { leading, item: name, trailing, newline: true }), surface))
+        let free = self.leave();
+        // the items are read from where the package line ends, which is past its comment
+        if let Some(c) = trailing.last() {
+            self.prev_end = c.span.end as usize;
+        }
+        Ok((Some(Node { leading, item: name, trailing, newline: true, free }), surface))
     }
 
     fn item(&mut self) -> R<Item> {
@@ -473,9 +553,9 @@ impl<'a> Parser<'a> {
             Tok::Name if self.text_of(t.span) == "fixture" && self.kind_at(1)? == Tok::Name => Err(Diagnostic::error(
                 codes::NO_TESTS,
                 t.span,
-                "there are no fixtures in the language for now: core's tests are target checks",
+                "there are no fixtures in the language for now: core's tests are the compiler's own",
             )),
-            Tok::Name if self.text_of(t.span) == "migration" && self.starts_migration()? => {
+            Tok::Kw(Kw::Migration) => {
                 if !self.in_pack() {
                     return Err(Diagnostic::error(
                         codes::MIGRATION_LINE,
@@ -552,7 +632,7 @@ impl<'a> Parser<'a> {
         self.bump()?;
         let open = self.expect(P::LBrace)?;
         let members = self.body(open, |p| {
-            if p.at_kw(Kw::Require)? {
+            if p.at_rule()? {
                 return Ok(Member::Require(p.require()?));
             }
             if p.at_kw(Kw::Mut)? {
@@ -723,7 +803,7 @@ impl<'a> Parser<'a> {
         let implements = self.implements()?;
         let open = self.expect(P::LBrace)?;
         let members = self.body(open, |p| {
-            if p.at_kw(Kw::Require)? {
+            if p.at_rule()? {
                 return Ok(Member::Require(p.require()?));
             }
             let f = p.field(false)?;
@@ -754,14 +834,20 @@ impl<'a> Parser<'a> {
         Ok(InterfaceDecl { widget, name, generics, members })
     }
 
+    fn at_rule(&mut self) -> R<bool> {
+        Ok(self.at_kw(Kw::Require)? || self.at_kw(Kw::Warn)?)
+    }
+
+    /// `require "…" {` or `warn "…" {`
     pub(crate) fn require(&mut self) -> R<Require> {
-        self.expect_kw(Kw::Require)?;
+        let warn = self.at_kw(Kw::Warn)?;
+        self.expect_kw(if warn { Kw::Warn } else { Kw::Require })?;
         if self.kind()? != Tok::Text {
-            return Err(self.unexpected("the rule's message, as a text: `require \"…\" {`"));
+            return Err(self.unexpected(if warn { "the warning's message, as a text: `warn \"…\" {`" } else { "the rule's message, as a text: `require \"…\" {`" }));
         }
         let message = self.text_lit()?;
         let body = self.block(BlockKind::Code)?;
-        Ok(Require { message, body })
+        Ok(Require { warn, message, body })
     }
 
     fn event_decl(&mut self) -> R<EventDecl> {
@@ -862,6 +948,9 @@ impl<'a> Parser<'a> {
         let inputs = self.group(open, P::RParen, |p| p.field(false))?;
         let implements = self.implements()?;
         if external && self.eat(P::Semi)? {
+            if !self.surface {
+                self.diags.push(no_markdown(&name));
+            }
             return Ok(WidgetDecl { name, generics, inputs, implements, body: None });
         }
         let open = self.expect(P::LBrace)?;
@@ -884,7 +973,11 @@ impl<'a> Parser<'a> {
             self.diags.push(Diagnostic::error(
                 codes::WIDGET_ORDER,
                 at,
-                "a widget's body is, in order: param inputs, slots, events, require blocks, its own mut and let variables, its fns, view, and markdown",
+                if external {
+                    "an extern widget's body is, in order: slots, events, tokens and uses, require and warn blocks, and markdown"
+                } else {
+                    "a widget's body is, in order: param inputs, slots, events, require and warn blocks, its own mut and let variables, its fns, view, and markdown"
+                },
             ));
         }
         if !external && !has_view {
@@ -897,6 +990,9 @@ impl<'a> Parser<'a> {
                 format!("widget `{}` has no markdown block: in a .xtmdpack file every widget says what it is as Markdown (`markdown {{ }}` writes nothing)", name.name),
             ));
         }
+        if external && !has_markdown && !self.surface {
+            self.diags.push(no_markdown(&name));
+        }
         Ok(WidgetDecl { name, generics, inputs, implements, body: Some(body) })
     }
 
@@ -907,7 +1003,7 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(
                     codes::EXPECTED,
                     t.span,
-                    format!("an extern widget's body holds only slots, events and a markdown block, not {}", what),
+                    format!("an extern widget's body holds slots, events, `tokens`, `uses`, `require`, `warn` and its markdown, not {}", what),
                 ));
             }
             let _ = p;
@@ -930,43 +1026,79 @@ impl<'a> Parser<'a> {
                 (1, WidgetMember::Slot(SlotDecl { name, ty }))
             }
             Tok::Kw(Kw::Event) => (2, WidgetMember::Event(self.event_decl()?)),
-            Tok::Kw(Kw::Require) => {
-                allowed(self, "require")?;
-                (3, WidgetMember::Require(self.require()?))
+            Tok::Kw(Kw::Tokens) if external => {
+                (3, WidgetMember::Tokens(self.tokens_line()?))
             }
+            Tok::Kw(Kw::Uses) if external => {
+                self.bump()?;
+                let mut refs = vec![self.uses_ref()?];
+                while self.eat(P::Comma)? {
+                    refs.push(self.uses_ref()?);
+                }
+                self.semi()?;
+                (3, WidgetMember::Uses(refs))
+            }
+            Tok::Kw(Kw::Require | Kw::Warn) => (4, WidgetMember::Require(self.require()?)),
             Tok::Kw(Kw::Mut) => {
                 allowed(self, "mut")?;
                 self.bump()?;
-                (4, WidgetMember::Own(self.var_rest()?))
+                (5, WidgetMember::Own(self.var_rest()?))
             }
             Tok::Kw(Kw::Let) => {
                 allowed(self, "let")?;
                 self.bump()?;
-                (4, WidgetMember::Let(self.var_rest()?))
+                (5, WidgetMember::Let(self.var_rest()?))
             }
             Tok::Kw(Kw::Fn) => {
                 allowed(self, "fn")?;
-                (5, WidgetMember::Fn(self.fn_decl(false)?))
+                (6, WidgetMember::Fn(self.fn_decl(false)?))
             }
             Tok::Kw(Kw::View) => {
                 allowed(self, "view")?;
                 self.bump()?;
-                (6, WidgetMember::View(self.block(BlockKind::View)?))
+                (7, WidgetMember::View(self.block(BlockKind::View)?))
             }
-            Tok::Kw(Kw::Markdown) => (7, WidgetMember::Markdown(self.markdown_block()?)),
+            Tok::Kw(Kw::Markdown) => (8, WidgetMember::Markdown(self.markdown_block()?)),
             Tok::Kw(Kw::Expose) => {
                 return Err(Diagnostic::error(
                     codes::EXPOSE_IN_WIDGET,
                     t.span,
-                    "expose is written only at the top of a document: the app has no way to say which widget on the page it means",
+                    "expose is written only at the top of a document: the host has no way to say which widget on the page it means",
                 ))
             }
             _ => {
-                return Err(self.unexpected(
-                    "a widget's body: param, slot, event, require, mut, let, fn, view or markdown",
-                ))
+                return Err(self.unexpected(if external {
+                    "an extern widget's body: slot, event, tokens, uses, require, warn or markdown"
+                } else {
+                    "a widget's body: param, slot, event, require, warn, mut, let, fn, view or markdown"
+                }))
             }
         })
+    }
+
+    /// `tokens color.LINE, …;` in an extern
+    fn tokens_line(&mut self) -> R<Vec<TokenRef>> {
+        self.expect_kw(Kw::Tokens)?;
+        let mut refs = vec![self.token_ref()?];
+        while self.eat(P::Comma)? {
+            refs.push(self.token_ref()?);
+        }
+        self.semi()?;
+        Ok(refs)
+    }
+
+    /// `color.LINE`, or `color` for every case of it.
+    fn token_ref(&mut self) -> R<TokenRef> {
+        let token = self.ident("a token")?;
+        let case = if self.eat(P::Dot)? { Some(self.caps("a token's case")?) } else { None };
+        Ok(TokenRef { token, case })
+    }
+
+    fn uses_ref(&mut self) -> R<UsesRef> {
+        let pack = self.ident("a pack's name")?;
+        self.expect(P::Dot)?;
+        let level = self.ident("a level")?;
+        Ok(UsesRef { pack, level })
     }
 
     /// `name: type = value;` after `let` or `mut`.
@@ -1009,6 +1141,9 @@ impl<'a> Parser<'a> {
                         p.semi()?;
                         return Ok(ExternMember::Fn(sig));
                     }
+                    if p.at_kw(Kw::Tokens)? {
+                        return Ok(ExternMember::Tokens(p.tokens_line()?));
+                    }
                     let f = p.field(false)?;
                     p.semi()?;
                     Ok(ExternMember::Field(f))
@@ -1025,11 +1160,6 @@ impl<'a> Parser<'a> {
             return Err(self.unexpected("a version, a whole number"));
         }
         self.token_ident()
-    }
-
-    /// `migration kit@1 to …` or `migration fn …`: `migration` is a word only there.
-    fn starts_migration(&mut self) -> R<bool> {
-        Ok(self.kind_at(1)? == Tok::Kw(Kw::Fn) || (self.kind_at(1)? == Tok::Name && self.kind_at(2)? == Tok::P(P::At)))
     }
 
     /// `migration kit@1 to kit@2 { widget chart { … } … }`
@@ -1083,9 +1213,16 @@ impl<'a> Parser<'a> {
 
     /// A block's or a migration fn's statements, after its `{`.
     fn migration_body(&mut self, open: Span) -> R<Body<MigrationStmt>> {
+        let was = std::mem::replace(&mut self.migrating, true);
+        let body = self.migration_items(open);
+        self.migrating = was;
+        body
+    }
+
+    fn migration_items(&mut self, open: Span) -> R<Body<MigrationStmt>> {
         self.body(open, |p| {
             let t = p.peek()?.clone();
-            if t.kind == Tok::Name && p.text_of(t.span) == "execute" && p.kind_at(1)? == Tok::P(P::LBrace) {
+            if t.kind == Tok::Kw(Kw::Execute) {
                 p.bump()?;
                 return Ok(MigrationStmt::Execute(p.block(BlockKind::Code)?));
             }
@@ -1134,8 +1271,7 @@ impl<'a> Parser<'a> {
         let open = self.expect(P::LBrace)?;
         let lines = self.body(open, |p| {
             let t = p.peek()?.clone();
-            let word = p.text_of(t.span);
-            let line = if t.kind == Tok::Name && word == "uses" {
+            let line = if t.kind == Tok::Kw(Kw::Uses) {
                 p.bump()?;
                 let mut refs = Vec::new();
                 loop {
@@ -1147,7 +1283,7 @@ impl<'a> Parser<'a> {
                     }
                 }
                 PackLine::Uses(refs)
-            } else if t.kind == Tok::Name && word == "provides" {
+            } else if t.kind == Tok::Kw(Kw::Provides) {
                 p.bump()?;
                 let mut names = vec![p.ident("a name")?];
                 while p.eat(P::Comma)? {
@@ -1172,7 +1308,7 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(
                     codes::OLD_PACK_LINE,
                     t.span,
-                    "a pack block holds `uses`, `provides` and `implements` lines: `uses core@1, charts@2;`",
+                    "a pack block holds `uses`, `provides` and `implements` lines: `uses core@2, charts@2;`",
                 ));
             };
             p.semi()?;
@@ -1458,7 +1594,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn block_rest(&mut self, kind: BlockKind, open: Span) -> R<Block> {
-        let opened = self.take_trailing()?;
+        let opened = self.opening(true)?;
         let one_line = opened.is_empty() && !self.on_new_line()?;
         let mut stmts = Vec::new();
         loop {
@@ -1473,16 +1609,19 @@ impl<'a> Parser<'a> {
                     }
                 }
                 let end = self.bump()?.span;
-                return Ok(Block { stmts, kind, one_line, open: opened, dangling, span: open.to(end) });
+                let closed = self.take_trailing()?;
+                return Ok(Block { stmts, kind, one_line, open: opened, dangling, close: closed, span: open.to(end) });
             }
             if self.kind()? == Tok::Eof {
                 return Err(Diagnostic::error(codes::EXPECTED, open, "this block is never closed: expected `}`"));
             }
             let leading = self.take_leading()?;
             let newline = self.on_new_line()?;
+            self.enter()?;
             let stmt = self.stmt(kind)?;
             let trailing = self.take_trailing()?;
-            stmts.push(Node { leading, item: stmt, trailing, newline });
+            let free = self.leave();
+            stmts.push(Node { leading, item: stmt, trailing, newline, free });
         }
     }
 
@@ -1536,7 +1675,7 @@ impl<'a> Parser<'a> {
             Tok::Name if self.text_of(t.span) == "assert" && !matches!(self.kind_at(1)?, Tok::P(_)) => Err(Diagnostic::error(
                 codes::NO_TESTS,
                 t.span,
-                "there is no assert: the language has no tests for now, and core's tests are target checks",
+                "there is no assert: the language has no tests for now, and core's tests are the compiler's own",
             )),
             Tok::P(P::At) => {
                 let call = self.view_call(true)?;
@@ -1831,7 +1970,15 @@ impl<'a> Parser<'a> {
     }
 
     fn arg(&mut self) -> R<Arg> {
-        if self.kind()? == Tok::Name && self.kind_at(1)? == Tok::P(P::Eq) {
+        let k = self.kind()?;
+        let named = k == Tok::Name || self.migrating && matches!(k, Tok::Kw(Kw::Slot) | Tok::Kw(Kw::Event));
+        if named && self.kind_at(1)? == Tok::P(P::Eq) {
+            if self.kind()? != Tok::Name {
+                let t = self.bump()?;
+                self.bump()?;
+                let value = self.expr()?;
+                return Ok(Arg { name: Some(Ident { name: self.text_of(t.span).to_string(), span: t.span }), value });
+            }
             let name = self.ident("an input")?;
             self.bump()?;
             let value = self.expr()?;
@@ -2251,7 +2398,11 @@ fn is_place(e: &Expr) -> bool {
     }
 }
 
-pub(crate) fn column0(src: &str, offset: usize) -> usize {
-    let start = src[..offset].rfind('\n').map(|k| k + 1).unwrap_or(0);
-    src[start..offset].chars().count()
+/// An extern's Markdown is part of what it is, so every one says it.
+fn no_markdown(name: &Ident) -> Diagnostic {
+    Diagnostic::error(
+        codes::WIDGET_MARKDOWN,
+        name.span,
+        format!("extern widget `{}` doesn't say what it is as Markdown: end its body with a `markdown {{ … }}` block, with one of Markdown's own pieces (`markdown #quote;`), or with `markdown {{ }}`, which writes nothing", name.name),
+    )
 }

@@ -386,7 +386,7 @@ fn a_spot_outside_its_planes_bounds_is_a_warning_once_as_it_moves_out() {
 
 #[test]
 fn a_widget_in_a_list_slot_writes_its_markdown_with_its_inputs() {
-    let mut p = page("widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{label}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @stack {\n            @tally(label = \"a\");\n            @tally(label = \"b\");\n        }\n    }\n}\n@@@\n@pile;\n");
+    let mut p = page("widget tally(label: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{label}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n    markdown {\n        \\{label} has \\{votes}\n    }\n}\n\nwidget pile() {\n    view {\n        @frame {\n            @tally(label = \"a\");\n            @tally(label = \"b\");\n        }\n    }\n}\n@@@\n@pile;\n");
     // as the compiler writes it, with the values it has now
     assert_eq!(p.markdown().unwrap(), "a has 0\n\nb has 0\n");
     let press = p.observe_tree().into_iter().find(|(_, m)| m.props.get("label") == Some(&text("a: 0"))).unwrap().0;
@@ -399,7 +399,7 @@ fn a_widget_in_a_list_slot_writes_its_markdown_with_its_inputs() {
 
 #[test]
 fn a_widget_of_another_kind_at_a_key_keeps_its_own_variables() {
-    let mut p = page("$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = \"one \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = \"two \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = \"swap\", click = fn() { $state.which = !$state.which; });\n        @stack {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n");
+    let mut p = page("$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = \"one \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = \"two \\{n}\", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = \"swap\", click = fn() { $state.which = !$state.which; });\n        @frame {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n");
     let at = "s0/s1/s1[0]/s3/s0";
     click(&mut p, at);
     assert_eq!(p.observe_tree()[at].props["label"], text("one 1"));

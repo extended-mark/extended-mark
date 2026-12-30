@@ -52,8 +52,6 @@ async function answer(url, model, messages) {
 async function run(url, model, into, held) {
   const { Compiler } = await import(pathToFileURL(join(repo, "compiler/npm/wasm/dist/index.js")));
   const compiler = await Compiler.load(pathToFileURL(join(repo, "compiler/npm/wasm/xtmd.wasm")));
-  const pack = join(repo, "examples/blocks/blocks.xtmdpack");
-  const packs = [{ path: "blocks/blocks.xtmdpack", text: readFileSync(pack, "utf8") }];
   const system = `${readFileSync(join(repo, "examples/blocks/GUIDE.md"), "utf8")}\n\n${RULES}`;
   const which = held ? "held" : "requests";
   const queue = JSON.parse(readFileSync(join(here, `${which}.json`), "utf8"));
@@ -67,12 +65,11 @@ async function run(url, model, into, held) {
         const messages = [{ role: "system", content: system }, { role: "user", content: q.ask }];
         const dir = join(root, "asked", q.id);
         const tries = join(root, "tries", q.id);
-        for (const d of [join(dir, "blocks"), tries]) mkdirSync(d, { recursive: true });
-        copyFileSync(pack, join(dir, "blocks", "blocks.xtmdpack"));
+        for (const d of [dir, tries]) mkdirSync(d, { recursive: true });
         const counts = [];
         for (let k = 0; k < 3; k++) {
           const a = await answer(url, model, messages);
-          const errors = compiler.build("page.xtmd", a.text, packs).diagnostics.filter((d) => d.severity === "error");
+          const errors = compiler.build("page.xtmd", a.text).diagnostics.filter((d) => d.severity === "error");
           if (k === 0) writeFileSync(join(root, "streamed", `${q.id}.json`), JSON.stringify({ ask: q.ask, pieces: a.pieces }));
           writeFileSync(join(tries, `00${k}.xtmd`), a.text);
           writeFileSync(join(dir, "page.xtmd"), a.text);

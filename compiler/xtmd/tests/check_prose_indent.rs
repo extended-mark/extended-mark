@@ -32,7 +32,7 @@ widget tally(names: list<text>) {
 @@@
 # Indented
 
-@column(gap = space.S) {
+@frame {
 It passed in **4 minutes**.
 
 ```sh

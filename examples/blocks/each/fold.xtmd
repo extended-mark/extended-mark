@@ -1,0 +1,9 @@
+@@@
+@items {
+    @fold(title = "Can I cancel at any time?") {
+        Yes. You keep what you paid for until the end of the month.
+    }
+    @fold(title = "Is there a trial?") {
+        Two weeks, without a card.
+    }
+}

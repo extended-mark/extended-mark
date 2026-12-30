@@ -9,9 +9,8 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ReplayIcon from "@mui/icons-material/Replay";
 import { XtmdDoc, type Ir } from "@extended-mark/react";
 import { Material, material } from "@extended-mark/mui";
-import { ask, type PackFile } from "../compiler.js";
+import { ask } from "../compiler.js";
 import { whole } from "../stream.js";
-import blocks from "../../../../examples/blocks/blocks.xtmdpack";
 import answer from "../../pages/answer.xtmd";
 import { File } from "./code.js";
 import { Paused, still, useSeen } from "./motion.js";
@@ -20,7 +19,6 @@ import { EASE } from "./theme.js";
 const ASK = "Why do my photos come out blurry indoors?";
 /** The answer in words, as a model writes it. */
 const PIECES = answer.match(/\s*\S+/g)!;
-const PACKS: PackFile[] = [{ path: "blocks/blocks.xtmdpack", text: blocks }];
 /** Between two words, in milliseconds: a little slower than somebody reads. */
 const PACE = 45;
 const LAST = PIECES.length;
@@ -35,7 +33,7 @@ async function draw(made: (pages: (Ir | undefined)[]) => boolean) {
     const part = k === LAST - 1 ? text : whole(text);
     let page = pages[k];
     if (part && part !== before) {
-      const a = await ask({ path: "page.xtmd", text: part, packs: PACKS });
+      const a = await ask({ path: "page.xtmd", text: part, packs: [] });
       if ("built" in a && a.built?.ir) page = a.built.ir as unknown as Ir;
       before = part;
     }

@@ -38,7 +38,7 @@ const MAX_REPORT_BYTES = 16 * 1024;
 const SERVICE = "xtmd-playground";
 
 /** The packs a page may import, by the name it imports them by. */
-export const PACKS = { blocks: join(repo, "examples/blocks"), graphs: join(repo, "examples/graphs") };
+export const PACKS = { graphs: join(repo, "examples/graphs") };
 
 /** The pages, each a file in dist/ (build.mjs), as everything they load is. */
 const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/demos": "demos.html", "/docs": "docs/index.html", "/docs/": "docs/index.html" };

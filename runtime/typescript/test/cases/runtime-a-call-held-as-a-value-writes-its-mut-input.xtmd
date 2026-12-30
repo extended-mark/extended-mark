@@ -4,6 +4,21 @@ $state {
     names: list<text> = ["Ana", "Ben"];
 }
 
+//@about Its children, each in a group of its own.
+widget pile() {
+    slot children: list<view>;
+
+    view {
+        @frame {
+            for (c in children) {
+                @frame {
+                    @c;
+                }
+            }
+        }
+    }
+}
+
 widget named(mut value: text) {
     view {
         @field(value = value, label = "Named");
@@ -20,7 +35,7 @@ widget kept(mut value: text) {
     view {
         let held: view = @field(value = value, label = "Held");
         @held;
-        @stack {
+        @pile {
             @field(value = own, label = "Own");
         }
     }
@@ -30,13 +45,13 @@ widget kept(mut value: text) {
     }
 }
 @@@
-@stack {
+@pile {
     @field(value = $state.name, label = "Name");
     @slider(value = $state.level, label = "Level");
     @named(value = $state.name);
 }
 
-@stack {
+@pile {
     @mut for (n in $state.names) {
         @if (mut one: text = n) {
             @field(value = one, label = "One of them");

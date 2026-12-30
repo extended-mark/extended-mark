@@ -40,7 +40,7 @@ test("the sum: first time, in the end, all right, the middle number of tries, an
 
 test("the brief sends to the guide only when there is one", () => {
   assert.doesNotMatch(brief("x"), /GUIDE\.md|blocks/);
-  assert.match(brief("x", true), /Read GUIDE\.md first[\s\S]*the blocks pack/);
+  assert.match(brief("x", true), /Read GUIDE\.md first[\s\S]*core's blocks/);
 });
 
 test("room and sizes set by hand are counted, and what a block is given is not", () => {

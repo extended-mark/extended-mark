@@ -1,4 +1,4 @@
-// The blocks pack (examples/blocks) in a real browser: its pages set no spacing, and at every width from a
+// core's blocks in a real browser: the pages of examples/blocks set no spacing, and at every width from a
 // small phone to a desk nothing in them overlaps, sticks out, is squeezed or is cut off.
 
 import { after, before, test } from "node:test";
@@ -10,8 +10,9 @@ import { ir, launch, num, open, repo, xtmd, xtmdBinary } from "./browser.mjs";
 import { broken } from "./layout.mjs";
 
 const pack = join(repo, "examples/blocks");
-const pages = readdirSync(join(pack, "pages")).filter((f) => f.endsWith(".xtmd"));
-const source = (name) => readFileSync(join(pack, "pages", name), "utf8");
+// whole pages, and a page for each block of core's
+const pages = ["pages", "each"].flatMap((d) => readdirSync(join(pack, d)).filter((f) => f.endsWith(".xtmd")).map((f) => `${d}/${f}`));
+const source = (name) => readFileSync(join(pack, name.includes("/") ? name : `pages/${name}`), "utf8");
 const SPACING = /\b(gap|pad)\s*=|\b(space|size)\.[A-Z]+|page\.width|@(row|column|grid|cell|stack|flex|sizing|grow|shrink|basis|min_size|max_size|aspect)\b/g;
 const WIDTHS = [320, 360, 480, 600, 768, 1024, 1280];
 
@@ -25,7 +26,7 @@ after(async () => {
 
 /** A page of blocks in a window `width` wide, on paper as a host gives it. */
 async function at(width, text) {
-  const page = await open(browser, ir(text, { packs: [pack] }), { context: { viewport: { width, height: 800 } } });
+  const page = await open(browser, ir(text), { context: { viewport: { width, height: 800 } } });
   await page.addStyleTag({ content: "body { width: auto !important; max-width: 1040px; margin: 0 auto !important; box-sizing: border-box; }" });
   return page;
 }
@@ -36,9 +37,8 @@ const boxes = (page, selector) => page.locator(selector).evaluateAll((all) => al
   return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
 }));
 
-test("the pack compiles, and it and its pages are in the canonical layout", () => {
+test("the pages are in the canonical layout", () => {
   const bin = xtmdBinary();
-  execFileSync(bin, ["check", join(pack, "blocks.xtmdpack")], { stdio: "pipe" });
   execFileSync(bin, ["fmt", "--check", pack], { stdio: "pipe" });
 });
 
@@ -57,10 +57,10 @@ for (const file of ["GUIDE.md", "PROMPT.md"]) test(`every page in ${file} compil
 });
 
 test("cards are equally wide and high on a line, and one under another on a phone", async () => {
-  const text = `import blocks;\n\n@@@\n@cards {\n    @for (n in ["One", "Two words that go on for a while, so that this one is higher than the others are", "Three"]) {\n        @card {\n            @label(value = n);\n        }\n    }\n}\n`;
+  const text = `@@@\n@cards {\n    @for (n in ["One", "Two words that go on for a while, so that this one is higher than the others are", "Three"]) {\n        @card {\n            @label(value = n);\n        }\n    }\n}\n`;
   for (const [width, lines] of [[1280, 1], [320, 3]]) {
     const page = await at(width, text);
-    const b = await boxes(page, ".xtmd-sizing > *");
+    const b = await boxes(page, ".xtmd-card");
     assert.deepEqual([b.length, new Set(b.map((c) => c.y)).size, new Set(b.map((c) => c.w)).size], [3, lines, 1], JSON.stringify(b));
     if (lines === 1) assert.equal(new Set(b.map((c) => c.h)).size, 1, JSON.stringify(b));
     await page.close();
@@ -68,11 +68,11 @@ test("cards are equally wide and high on a line, and one under another on a phon
 });
 
 test("a bar shows its name and its amount, and takes any number", async () => {
-  const text = `import blocks;\n\nfn n(x: number): number {\n    return x;\n}\n@@@\n@bar(label = "Half", value = n(2), max = n(4), shown = "2 of 4");\n@bar(label = "Over", value = n(9), max = n(4));\n@bar(label = "Of nothing", value = n(0), max = n(0));\n@bar(label = "Under", value = n(-3));\n`;
+  const text = `fn n(x: number): number {\n    return x;\n}\n@@@\n@bar(label = "Half", value = n(2), max = n(4), shown = "2 of 4");\n@bar(label = "Over", value = n(9), max = n(4));\n@bar(label = "Of nothing", value = n(0), max = n(0));\n@bar(label = "Under", value = n(-3));\n`;
   const page = await at(360, text);
   assert.deepEqual(page.errors, []);
   assert.ok(await page.getByText("Half", { exact: true }).isVisible() && await page.getByText("2 of 4", { exact: true }).isVisible());
-  const drawn = await page.locator(".xtmd-root [role=group]").evaluateAll((all) => all.map((el) => Math.round(100 * (el.firstElementChild?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width)));
+  const drawn = await page.locator(".xtmd-meter").evaluateAll((all) => all.map((el) => Math.round(100 * (el.firstElementChild?.getBoundingClientRect().width ?? 0) / el.getBoundingClientRect().width)));
   assert.deepEqual(drawn, [50, 100, 0, 0]);
   assert.match(await xtmd(page, "markdown"), /- Half: 2 of 4\n[\s\S]*- Over: 9 of 4/);
   assert.deepEqual(await broken(page), []);
@@ -80,7 +80,7 @@ test("a bar shows its name and its amount, and takes any number", async () => {
 });
 
 test("a badge keeps its word beside its symbol, on one line", async () => {
-  const page = await at(320, `import blocks;\n\n@@@\n@badge(value = "Paid", icon = glyph.CHECK, tone = color.OK);\n@badge(value = "Draft");\n`);
+  const page = await at(320, `@@@\n@badge(value = "Paid", icon = glyph.CHECK, tone = color.OK);\n@badge(value = "Draft");\n`);
   const [icon] = await boxes(page, ".xtmd-icon");
   const words = await boxes(page, ".xtmd-label");
   assert.equal(words.length, 2);
@@ -90,7 +90,7 @@ test("a badge keeps its word beside its symbol, on one line", async () => {
 });
 
 test("what is typed in a row of items, in a frame and in cards is kept", async () => {
-  const page = await at(360, `import blocks;\n\n$state {\n    a: text = "Mia";\n    b: text = "";\n    c: text = "";\n}\n@@@\n@items {\n    @field(value = $state.a, label = "Row");\n}\n\n@frame {\n    @field(value = $state.b, label = "Frame");\n}\n\n@cards {\n    @field(value = $state.c, label = "Cards");\n}\n`);
+  const page = await at(360, `$state {\n    a: text = "Mia";\n    b: text = "";\n    c: text = "";\n}\n@@@\n@items {\n    @field(value = $state.a, label = "Row");\n}\n\n@frame {\n    @field(value = $state.b, label = "Frame");\n}\n\n@cards {\n    @field(value = $state.c, label = "Cards");\n}\n`);
   assert.equal(await page.getByLabel("Row").first().inputValue(), "Mia");
   for (const [label, name] of [["Row", "a"], ["Frame", "b"], ["Cards", "c"]]) {
     await page.getByLabel(label).first().fill(`in ${label}`);
@@ -102,15 +102,15 @@ test("what is typed in a row of items, in a frame and in cards is kept", async (
 test("rows have an edge around them and a line between them, no edge when they are plain, and nothing when there are none", async () => {
   const rows = (given, n) => `@items${given} {\n    @for (i in 0..${n}) {\n        @if (i > 0) {\n            @entry(title = "Row \\{i}", note = "Note");\n        }\n    }\n}\n`;
   for (const [given, n, edges, lines] of [["", 3, 1, 2], ["(plain = true)", 3, 0, 2], ["", 0, 0, 0]]) {
-    const page = await at(600, `import blocks;\n\n@@@\n${rows(given, n)}`);
-    const drawn = await page.locator(".xtmd-root .xtmd-flex").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).borderTopWidth) > 0).length);
+    const page = await at(600, `@@@\n${rows(given, n)}`);
+    const drawn = await page.locator(".xtmd-root .xtmd-card").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).borderTopWidth) > 0).length);
     assert.deepEqual([drawn, await page.locator(".xtmd-root hr, .xtmd-root .xtmd-divider").count()], [edges, lines], `${given} ${n}`);
     await page.close();
   }
 });
 
 test("choices are equally wide on a line, and go on the next one where they don't fit", async () => {
-  const text = (labels) => `import blocks;\n\n@@@\n@choices {\n${labels.map((l) => `    @press(label = "${l}", kind = press_kind.OPTION);\n`).join("")}}\n`;
+  const text = (labels) => `@@@\n@choices {\n${labels.map((l) => `    @press(label = "${l}", kind = press_kind.OPTION);\n`).join("")}}\n`;
   for (const [width, labels, lines] of [[1280, ["Mars", "Jupiter", "Venus"], 1], [320, ["A1", "A2", "A3", "A4"], 1], [320, ["One", "Two", "Three", "Four", "Five", "Six"], 2]]) {
     const page = await at(width, text(labels));
     const b = await boxes(page, ".xtmd-press");
@@ -123,8 +123,8 @@ test("choices are equally wide on a line, and go on the next one where they don'
 });
 
 test("a frame with columns is a grid: as many on every line, and lined up from line to line, on a phone too", async () => {
-  const seats = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "A long one"];
-  const text = `import blocks;\n\n$state {\n    picked: text = "";\n}\n@@@\n@frame(columns = 4) {\n    @for (s in ${JSON.stringify(seats)}) {\n        @press(label = s, kind = press_kind.OPTION, selected = $state.picked == s, click = fn() { $state.picked = s; });\n    }\n}\n`;
+  const seats = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"];
+  const text = `$state {\n    picked: text = "";\n}\n@@@\n@frame(columns = 4) {\n    @for (s in ${JSON.stringify(seats)}) {\n        @press(label = s, kind = press_kind.OPTION, selected = $state.picked == s, click = fn() { $state.picked = s; });\n    }\n}\n`;
   for (const width of [320, 1280]) {
     const page = await at(width, text);
     const b = await boxes(page, ".xtmd-press");
@@ -138,7 +138,7 @@ test("a frame with columns is a grid: as many on every line, and lined up from l
 });
 
 test("a fold opens and closes what is under it, and its Markdown has it either way", async () => {
-  const page = await at(360, `import blocks;\n\n@@@\n@items {\n    @fold(title = "Is there a trial?") {\n        Yes, for two weeks.\n    }\n}\n`);
+  const page = await at(360, `@@@\n@items {\n    @fold(title = "Is there a trial?") {\n        Yes, for two weeks.\n    }\n}\n`);
   const answer = page.getByText("Yes, for two weeks.");
   const press = page.getByRole("button", { name: "Is there a trial?" });
   assert.equal(await answer.count(), 0);
@@ -152,8 +152,8 @@ test("a fold opens and closes what is under it, and its Markdown has it either w
 });
 
 test("what stands in a bar goes on its line, and every bar is as long as the others", async () => {
-  const page = await at(360, `import blocks;\n\n@@@\n@bar(label = "Docs", value = 10, shown = "10%") {\n    @badge(value = "At risk", tone = color.BAD);\n}\n@bar(label = "App", value = 45, shown = "45%");\n`);
-  const b = await boxes(page, ".xtmd-root [role=group]");
+  const page = await at(360, `@@@\n@bar(label = "Docs", value = 10, shown = "10%") {\n    @badge(value = "At risk", tone = color.BAD);\n}\n@bar(label = "App", value = 45, shown = "45%");\n`);
+  const b = await boxes(page, ".xtmd-meter");
   assert.deepEqual([b.length, new Set(b.map((x) => x.w)).size], [2, 1], JSON.stringify(b));
   const badge = await page.getByText("At risk").boundingBox();
   assert.ok(badge.y < b[0].y, JSON.stringify({ badge, b }));
@@ -167,6 +167,15 @@ test("the check sees text squeezed into a column, and leaves short text alone", 
   await page.addStyleTag({ content: ".xtmd-label { width: 20px; overflow-wrap: anywhere; }" });
   assert.ok((await broken(page)).some((x) => /squeezed/.test(x)));
   await page.close();
+});
+
+test("every block of core's has a page of its own", () => {
+  const core = readFileSync(join(repo, "core/pack.xtmdpack"), "utf8");
+  const blocks = [...readFileSync(join(repo, "core/widgets.xtmdpack"), "utf8").matchAll(/^widget (\w+)\(/gm)].map((m) => m[1]).filter((n) => new RegExp(`\\b${n}\\b`).test(core));
+  // a tile stands in tiles, and an entry in items
+  const own = blocks.filter((n) => n !== "tile" && n !== "entry");
+  assert.ok(own.length >= 13, own.join(" "));
+  assert.deepEqual(own.filter((n) => !pages.includes(`each/${n}.xtmd`)), []);
 });
 
 test("no page says anything about spacing, sizes or the width it is read at", () => {
@@ -190,9 +199,7 @@ for (const name of pages) {
 
 test("long words, long titles and many buttons fold too", async () => {
   const word = "Donaudampfschifffahrtsgesellschaftskapitän";
-  const text = `import blocks;
-
-@@@
+  const text = `@@@
 # ${word}
 
 @tiles {
@@ -227,13 +234,16 @@ test("long words, long titles and many buttons fold too", async () => {
 });
 
 test("the check for what is broken sees a page that is", async () => {
-  const page = await at(320, `@row(wrap = false) {\n    @label(value = "A line that may not wrap and doesn't fit", wrap = false);\n    @label(value = "Another beside it that may not either", wrap = false);\n}\n`);
+  const page = await at(320, `@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {\n    @label(value = "One");\n    @label(value = "Two");\n}\n`);
+  assert.deepEqual(await broken(page), []);
+  // no page that compiles is broken, so its elements are made wider than it was checked for
+  await page.addStyleTag({ content: ".xtmd-label { white-space: nowrap; flex: none; min-width: 300px; }" });
   assert.notDeepEqual(await broken(page), []);
   await page.close();
 });
 
 test("tiles are equally wide on a line: four on a desk, two on a phone", async () => {
-  const tiles = ".xtmd-sizing";
+  const tiles = ".xtmd-card";
   let page = await at(1280, source("stats.xtmd"));
   let b = await boxes(page, tiles);
   assert.equal(new Set(b.map((t) => t.y)).size, 1);
@@ -257,7 +267,7 @@ const SPLIT = `@split {
 `;
 
 test("a split's side part goes on top on a phone when it is said to come first", async () => {
-  const page = await at(360, `import blocks;\n\n@@@\n${SPLIT.replace("@split", "@split(side_first = true)")}`);
+  const page = await at(360, `@@@\n${SPLIT.replace("@split", "@split(side_first = true)")}`);
   const [m, s] = await Promise.all(["Main", "Side"].map((t) => page.getByText(t, { exact: true }).boundingBox()));
   assert.ok(s.y < m.y, JSON.stringify({ m, s }));
   await page.close();
@@ -265,7 +275,7 @@ test("a split's side part goes on top on a phone when it is said to come first",
 
 test("a split folds by the room it has, not by the page: under one another in a narrow column of a wide page", async () => {
   const sides = async (width, text, nth) => {
-    const page = await at(width, `import blocks;\n\n@@@\n${text}`);
+    const page = await at(width, `@@@\n${text}`);
     const [m, s] = await Promise.all(["Main", "Side"].map((t) => page.getByText(t, { exact: true }).nth(nth).boundingBox()));
     await page.close();
     return m.y === s.y ? "beside" : "under";
@@ -278,16 +288,16 @@ test("a split folds by the room it has, not by the page: under one another in a 
 
 test("a frame's gap is worked out when it is left out, and is what is said when it is set, for that frame alone", async () => {
   const frame = (gap) => `@frame(direction = direction.ACROSS${gap}) {\n    @label(value = "A");\n    @label(value = "B");\n}\n`;
-  const page = await at(1280, `import blocks;\n\n@@@\n${frame("")}\n${frame(", gap = space.XL")}\n${frame("")}`);
+  const page = await at(1280, `@@@\n${frame("")}\n${frame(", gap = space.XL")}\n${frame("")}`);
   const b = await boxes(page, ".xtmd-label");
   const gaps = [0, 2, 4].map((k) => b[k + 1].x - (b[k].x + b[k].w));
   assert.ok(Math.abs(gaps[0] - 8) <= 1 && Math.abs(gaps[1] - 32) <= 1 && Math.abs(gaps[2] - 8) <= 1, JSON.stringify(gaps));
   await page.close();
 });
 
-test("a frame gives its spare room to its first child with room.FIRST, and to none of them when it is left out", async () => {
+test("a frame gives its spare room to its first child with room.TO(1), and to none of them when it is left out", async () => {
   const frame = (room) => `@frame(direction = direction.ACROSS${room}) {\n    @label(value = "A");\n    @label(value = "B");\n}\n`;
-  const page = await at(800, `import blocks;\n\n@@@\n${frame("")}\n${frame(", room = room.FIRST")}`);
+  const page = await at(800, `@@@\n${frame("")}\n${frame(", room = room.TO(1)")}`);
   const b = await boxes(page, ".xtmd-label");
   const [paper] = await boxes(page, ".xtmd-root");
   assert.ok(b[1].x + b[1].w < paper.x + 100, JSON.stringify(b));
@@ -296,7 +306,7 @@ test("a frame gives its spare room to its first child with room.FIRST, and to no
 });
 
 test("an icon stays beside its text where the text wraps, with narrow.KEEP", async () => {
-  const page = await at(320, `import blocks;\n\n@@@\n@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {\n    @icon(name = glyph.CHECK);\n    @label(value = "A sentence that is a good deal longer than the page is wide");\n}\n`);
+  const page = await at(320, `@@@\n@frame(direction = direction.ACROSS, narrow = narrow.KEEP) {\n    @icon(name = glyph.CHECK);\n    @label(value = "A sentence that is a good deal longer than the page is wide");\n}\n`);
   const [icon] = await boxes(page, ".xtmd-icon");
   const [label] = await boxes(page, ".xtmd-label");
   assert.ok(label.x >= icon.x + icon.w && label.h > 30, JSON.stringify({ icon, label }));

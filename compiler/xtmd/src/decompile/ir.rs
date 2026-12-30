@@ -829,7 +829,16 @@ impl<'a> Converter<'a> {
         o.insert("args".into(), json!(args.into_iter().map(|(_, a)| a).collect::<Vec<_>>()));
         let slots_declared = self.slots_of(&name);
         let mut slots = Vec::new();
-        for (s, nodes) in v["slots"].as_object().into_iter().flatten() {
+        // an IR keeps them by name: in the order they were written, which the numbers of their widgets'
+        // sites say, or the order the widget declares them where one holds no widget
+        let mut filled: Vec<(&String, &Value)> = v["slots"].as_object().into_iter().flatten().collect();
+        let sites: Vec<Option<u64>> = filled.iter().map(|(_, nodes)| first_site(nodes)).collect();
+        if sites.iter().all(Option::is_some) {
+            filled.sort_by_key(|(_, nodes)| first_site(nodes));
+        } else {
+            filled.sort_by_key(|(s, _)| slots_declared.iter().position(|d| d == *s).unwrap_or(usize::MAX));
+        }
+        for (s, nodes) in filled {
             let children = slots_declared.len() == 1;
             let mut so = Map::new();
             so.insert("slot".into(), json!(format!("{}.{}", name, s)));
@@ -1216,4 +1225,16 @@ fn escape(t: &str) -> String {
         s.push(c);
     }
     s
+}
+
+/// The lowest number of a widget's site (`s12`) in a view's nodes: widgets are numbered as they are read.
+fn first_site(v: &Value) -> Option<u64> {
+    match v {
+        Value::Object(o) => {
+            let own = o.get("site").and_then(Value::as_str).and_then(|s| s.strip_prefix('s')).and_then(|n| n.parse().ok());
+            own.into_iter().chain(o.values().filter_map(first_site)).min()
+        }
+        Value::Array(a) => a.iter().filter_map(first_site).min(),
+        _ => None,
+    }
 }

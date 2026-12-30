@@ -25,7 +25,7 @@ examples/pages       shop.xtmd, used by the three below
 examples/web-plain, examples/web-react, examples/web-next    the same page in three hosts
 examples/test        the three driven through the same steps
 examples/graphs      a pack: graphs drawn on a plane
-examples/blocks      a trial pack: a page's ready-made pieces, no spacing said (FRAMES.md, stage 1)
+examples/blocks      pages made of core's blocks, no spacing said; GUIDE.md and PROMPT.md, how to write one
   pages/               five pages of them, and frames.xtmd, core's own frames;
                        renderers/dom/test/blocks.test.mjs holds their layout
   host/                shows each at any width beside its source; Dockerfile for a preview

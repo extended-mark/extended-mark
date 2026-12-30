@@ -33,12 +33,11 @@ widget basket_row(name: text, price: number) {
     event remove();
 
     view {
-        @row(gap = space.S, align = align.CENTER) {
+        @frame(direction = direction.ACROSS, align = align.CENTER, gap = space.S) {
             @label(value = "\{name}: \{price} €");
             @press(label = "Remove \{name}", click = fn() { invoke remove(); });
         }
     }
-
     markdown {
         - \{name}: \{price} €
     }
@@ -56,9 +55,9 @@ The basket holds \{$state.items.len()} items for \{total()} € of a \{$state.bu
 
 @slider(value = $state.budget, label = "Budget", range = 0..100);
 
-@press(label = "Check out", click = fn() {
-    $state.orders = $state.orders + 1;
-    shop.checkout(total(), $state.items.len());
-});
+@press(
+    label = "Check out",
+    click = fn() { $state.orders = $state.orders + 1; shop.checkout(total(), $state.items.len()); },
+);
 
 Orders placed: \{$state.orders}.

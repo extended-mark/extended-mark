@@ -1,5 +1,3 @@
-import blocks;
-
 record task {
     title: text[1...];
     mut done: bool = false;
@@ -22,7 +20,7 @@ fn done(): number {
 # Before the release
 
 @card {
-    @frame(direction = direction.ACROSS, align = align_to.CENTER, room = room.FIRST) {
+    @frame(direction = direction.ACROSS, align = align.CENTER, room = room.TO(1)) {
         @meter(value = done().clamp(0, $state.tasks.len()), max = $state.tasks.len(), label = "Done", tone = color.OK);
         @label(value = "\{done()} of \{$state.tasks.len()} done", size = text_size.SMALL, tone = color.MUTED);
     }

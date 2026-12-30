@@ -4,7 +4,7 @@
   "source": "an-id-attribute.xtmdpack",
   "expect": {
     "diagnostics": [
-      {"code": "syntax.no-attributes", "line": 5, "column": 29}
+      {"code": "syntax.no-attributes", "line": 5, "column": 31}
     ]
   }
 }

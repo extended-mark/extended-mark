@@ -57,8 +57,8 @@ widget row() {
     }
 }
 @@@
-@stack {
-    @row {
+@frame {
+    @frame(direction = direction.ACROSS) {
         @press(label = "Press", click = fn() { $state.pressed = $state.pressed + 1; });
         @field(value = $state.said, label = "Say");
     }

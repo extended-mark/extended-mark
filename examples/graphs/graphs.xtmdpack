@@ -1,7 +1,7 @@
 package graphs;
 
 pack graphs@1 {
-    uses core@2;
+    uses core@3;
     provides node, link, graph;
 }
 
@@ -66,7 +66,9 @@ fn line(nodes: list<node>, e: link): opt<link_line> {
 //@about Nodes on a plane, joined by a line for each edge. Drag to move around it.
 widget graph(label: text, mut nodes: list<node>[1...], edges: list<link>, bounds: opt<region> = opt.NONE) {
     require "every edge names two nodes" {
-        return edges.all(fn(e) { return nodes.some(fn(n) { return n.id == e.from; }) && nodes.some(fn(n) { return n.id == e.to; }); });
+        return edges.all(
+            fn(e) { return nodes.some(fn(n) { return n.id == e.from; }) && nodes.some(fn(n) { return n.id == e.to; }); },
+        );
     }
 
     view {
@@ -75,7 +77,12 @@ widget graph(label: text, mut nodes: list<node>[1...], edges: list<link>, bounds
                 @layer {
                     for (e in edges) {
                         if (let s: link_line = line(nodes, e)) {
-                            @path(points = [s.from, s.to], head = e.head, dash = e.dash, label = "\{e.from} to \{e.to}");
+                            @path(
+                                points = [s.from, s.to],
+                                head = e.head,
+                                dash = e.dash,
+                                label = "\{e.from} to \{e.to}",
+                            );
                         }
                     }
                 }
@@ -84,7 +91,7 @@ widget graph(label: text, mut nodes: list<node>[1...], edges: list<link>, bounds
                 mut for (n in nodes) {
                     if (mut x: node = n) {
                         @spot(at = x.at, box = x.box) {
-                            @column(pad = space.S, stroke = color.LINE, radius = radius.CARD) {
+                            @card(pad = space.S) {
                                 @label(value = x.label);
                             }
                         }
@@ -100,7 +107,6 @@ widget graph(label: text, mut nodes: list<node>[1...], edges: list<link>, bounds
             }
         }
     }
-
     markdown {
         \{label}
 

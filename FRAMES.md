@@ -271,6 +271,19 @@ The check holds. The trial is `tools/frames`; its README says how frames are mad
 - **Android draws some things wider** than the trial knew: a switch, and large text. The check now takes those widths.
 - **Left for stage 4**: the seven blocks in core, the room between a page's parts, and who draws a form's labels.
 
+## What stage 4 decided
+
+- **core has fifteen blocks**: `section`, `section_with_buttons`, `split`, `cards`, `tiles`, `tile`, `items`, `entry`, `bar`,
+  `badge`, `fold`, `actions`, `choices`, `form` and `empty`. They are written in Extended Mark, on frames alone.
+- **`card` and `meter` are native**, so each platform draws a surface and an amount its own way.
+- **Everything 0.4.0 laid out with is gone from core**, not kept beside frames: two ways to lay out would leave half of
+  every page unchecked. `xtmd migrate` moves it, and keeps the room an author had set.
+- **`each`, `width` and shares that stack** came into `frame`, since the blocks couldn't be written without them.
+- **The room between a page's parts is the renderer's**: two groups in a row stand `space.XL` apart.
+- **core's names give way to a file's own**, for slots and fns as well. Fifteen new names would have broken pages that
+  use `items` or `form` for something of theirs.
+- **A form's labels stay above their fields.** Beside them needs a field that doesn't draw its own label.
+
 ## Risks
 
 | Risk | What we do |

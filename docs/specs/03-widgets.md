@@ -47,12 +47,10 @@ widget ask(
     }
 
     view {
-        @column(gap = space.S) {
+        @frame {
             @label(value = prompt);
-            @row(gap = space.S) {
-                @grow {
-                    @field(value = entry, label = "your answer", submit = submit);
-                }
+            @frame(direction = direction.ACROSS, room = room.TO(1)) {
+                @field(value = entry, label = "your answer", submit = submit);
                 @press(label = "Check", click = submit);
             }
             match (result) {
@@ -154,32 +152,23 @@ frame check_line(said: text, gap: opt<space> = opt.NONE) {
 
 `frame` is a word only where a declaration starts. Anywhere else it is a name as any other, core's widget `frame` among them (page 5).
 
-### Layout wrappers
+### Layout
 
-Layout is done by ordinary widgets wrapped around an element, not by special properties on every element. `grow`, `shrink`, `basis`, `min_size`, `max_size` and `aspect` each say one thing about how big their child is, with sizes as `size` tokens, never pixels, and they nest in any order. `cell` says where a child sits in a grid, and `spot` where one sits on a `plane`, a space with coordinates of its own (page 5).
+A widget says nothing about where it stands or how wide it is: the `frame` around it does (page 5, "Frames"). A frame says what belongs together and which way it goes, and the room between its children is worked out.
 
 ```java
-@grow {
+@frame(direction = direction.ACROSS, room = room.TO(1)) {
     @field(value = entry, label = "your answer");
+    @press(label = "Check", click = submit);
 }
-@cell(span = 2, place = align.START) {
-    @label(value = "Across two columns");
-}
-@shrink(by = 0) {
-    @label(value = "Total");
-}
-@min_size(height = size.S) {
-    @aspect(ratio = 2) {
-        @image(src = "latency.png", alt = "Latency this week");
-    }
+@frame(direction = direction.ACROSS, each = size.TILE) {
+    @label(value = "As many of these on a line as fit,");
+    @label(value = "all equally wide");
 }
 ```
 
-- `grow` takes a share of the spare room: two children with `by = 1` and `by = 2` get a third and two thirds of it.
-- `shrink` says how much a child gives back when there is too little room; `by = 0` keeps its size.
-- `basis` is the size a child starts from, before the spare room is shared out or taken back.
-- `min_size` and `max_size` stop a child getting smaller or bigger than a size.
-- `aspect` ties its height to its width.
+- **What is common has a block** in core: `section`, `tiles`, `items`, `form` and the others (page 5) are made of frames, and a page that uses them says nothing about layout at all.
+- **A frame that would break on some page doesn't compile.** Nothing overlaps, is cut off or is pressed too narrow, from 320 wide on.
 
 ### Loops
 
@@ -209,14 +198,12 @@ widget todo_row(mut t: todo) {
 widget todo_list(mut todos: list<todo>) {
     view {
         let open: list<todo> = todos.filter(fn(x) { return !x.done; });
-        @column(gap = space.S) {
+        @frame {
             // t is an opt<todo>; opened with mut, its row may change the item, and its Delete button the list
             mut for (t in todos) {
                 if (mut x: todo = t) {
-                    @row(gap = space.S, align = align.CENTER) {
-                        @grow {
-                            @todo_row(t = x);
-                        }
+                    @frame(direction = direction.ACROSS, room = room.TO(1), align = align.CENTER) {
+                        @todo_row(t = x);
                         @press(label = "Delete \{x.title}", click = fn() { todos.remove(x); }) {
                             @icon(name = glyph.TRASH);
                         }
@@ -291,10 +278,10 @@ record note {
 
 widget notes(mut items: list<note>) {
     view {
-        @column(gap = space.S) {
+        @frame {
             mut for (n in items) {
                 if (mut x: note = n) {
-                    @row(gap = space.S) {
+                    @frame(direction = direction.ACROSS) {
                         if (x.editing) {
                             @field(value = x.words, label = "Note", submit = fn() { x.editing = false; });
                         } else {
@@ -342,8 +329,8 @@ widget box(title: text[1...]) {
     slot actions: opt<view>;
 
     view {
-        @column(gap = space.S) {
-            @row(justify = justify.BETWEEN) {
+        @frame {
+            @frame(direction = direction.ACROSS, room = room.BETWEEN) {
                 @label(value = title, weight = weight.BOLD);
                 if (let a: view = actions) {
                     @a;
@@ -380,9 +367,9 @@ interface scored {
 
 widget leaders<T: scored>(items: list<T>, name: fn(item: T): text) {
     view {
-        @column(gap = space.XS) {
+        @frame {
             for (it in items) {
-                @row(justify = justify.BETWEEN) {
+                @frame(direction = direction.ACROSS, room = room.BETWEEN) {
                     @label(value = name(it));
                     @label(value = it.score.fmt(1));
                 }
@@ -414,7 +401,7 @@ A widget held in a variable is a view value, and any widget's input can take one
 let users_box: label = @label(value = "Users");
 let orders_box: label = @label(value = "Orders");
 
-@row(gap = space.S) {
+@frame(direction = direction.ACROSS) {
     @jump(to = users_box, label = "Go to users");
     @jump(to = orders_box, label = "Go to orders");
 }

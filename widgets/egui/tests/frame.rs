@@ -33,6 +33,8 @@ fn a_frame_arranges_its_children_as_the_shared_cases_say() {
             to: f["to"].as_u64().map(|n| n as usize),
             shares: f["shares"].as_array().map(|s| s.iter().map(n).collect()).unwrap_or_default(),
             columns: f["columns"].as_u64().map(|n| n as usize),
+            each: f["each"].as_f64().map(|v| v as f32),
+            width: None,
             gap: n(&f["gap"]),
         };
         let kids = c["children"].as_array().unwrap();

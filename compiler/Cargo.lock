@@ -4391,7 +4391,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtmd"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "dec",
  "jsonschema",
@@ -4403,7 +4403,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-android"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4415,7 +4415,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-android-live"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
  "uniffi",
@@ -4424,7 +4424,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-egui"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "eframe",
  "egui",
@@ -4439,7 +4439,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-egui-live"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "eframe",
  "egui",
@@ -4450,7 +4450,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-egui-widgets"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chrono",
  "egui",
@@ -4462,7 +4462,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-planes"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "xtmd",
  "xtmd-runtime",
@@ -4470,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "xtmd-runtime"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4479,14 +4479,14 @@ dependencies = [
 
 [[package]]
 name = "xtmd-schemagen"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "xtmd-wasm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde_json",
  "xtmd",

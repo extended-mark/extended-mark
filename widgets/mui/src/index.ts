@@ -1,11 +1,11 @@
 "use client";
 // @extended-mark/mui: Extended Mark's documents drawn with Material UI. `material` is an adapter: a component of the
 // library's for each of core's widgets that a reader sees or uses, given to a page as its `components`. What lays a page
-// out (`frame`, `flex`, `grid`) and what is drawn by points (`canvas`, `plane`) is Extended Mark's, in every library.
+// out (`frame`, `card`) and what is drawn by points (`canvas`, `plane`) is Extended Mark's, in every library.
 
 import type { ComponentType } from "react";
 import type { ReactWidgetProps } from "@extended-mark/react";
-import { Field, Press, Slider } from "./controls.js";
+import { Field, Meter, Press, Slider } from "./controls.js";
 import { Icon } from "./icons.js";
 import { Overlay } from "./overlay.js";
 import { Anchor, Bullets, Code, Grid, Heading, Item, Label, Paragraph, Quote, Rule } from "./text.js";
@@ -15,6 +15,7 @@ export const material: Record<string, ComponentType<ReactWidgetProps>> = {
   "core/icon": Icon,
   "core/press": Press,
   "core/field": Field,
+  "core/meter": Meter,
   "core/slider": Slider,
   "core/overlay": Overlay,
   "core/paragraph": Paragraph,
