@@ -14,7 +14,7 @@ mod out;
 mod engine;
 pub(crate) use crate::migrate::step as migrate_step;
 pub mod show;
-mod surface;
+pub mod surface;
 
 use crate::syntax::{entry_for, format, parse, Diagnostic};
 

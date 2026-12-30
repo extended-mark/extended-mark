@@ -13,7 +13,7 @@ set -eu
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 crate="$repo/compiler/xtmd"
 export PATH="$HOME/.cargo/bin:$PATH"
-trap 'rm -rf "$crate/core" "$crate/checks" "$crate/examples"' EXIT
+trap 'rm -rf "$crate/core" "$crate/checks" "$crate/examples/blocks"' EXIT
 mkdir -p "$crate/core" "$crate/checks" "$crate/examples/blocks/each"
 cp "$repo"/core/*.xtmdpack "$crate/core/"
 cp "$repo/checks/rules.json" "$crate/checks/"
