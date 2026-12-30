@@ -80,6 +80,15 @@ fn every_comment_of_the_corpus_is_in_its_resolved_ir() {
     std::thread::Builder::new().stack_size(64 << 20).spawn(every_comment_of_the_corpus_is_in_its_resolved_ir_).unwrap().join().unwrap();
 }
 
+/// What a comment says, without the mark that says what it is about: those are fields of their own in the IR.
+fn said_by(line: &str) -> &str {
+    let line = line.trim_start_matches("//");
+    if let Some(of) = line.strip_prefix("@param ") {
+        return of.trim_start().split_once(' ').map_or("", |(_, said)| said.trim());
+    }
+    ["@about", "@deprecated"].iter().find_map(|m| line.strip_prefix(m)).unwrap_or(line).trim()
+}
+
 fn every_comment_of_the_corpus_is_in_its_resolved_ir_() {
     let previous = Previous::new();
     let (mut lost, mut found) = (Vec::new(), 0);
@@ -104,7 +113,7 @@ fn every_comment_of_the_corpus_is_in_its_resolved_ir_() {
                     in_markdown = 1;
                 } else if line.starts_with("//") {
                     found += 1;
-                    let said = serde_json::to_string(line.trim_start_matches("//@about").trim_start_matches("//").trim()).unwrap();
+                    let said = serde_json::to_string(said_by(line)).unwrap();
                     if !kept.contains(said.trim_matches('"')) {
                         lost.push(format!("{}: {}: {:?} isn't in it", u["id"], path, line));
                     }

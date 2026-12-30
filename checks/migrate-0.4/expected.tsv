@@ -319,9 +319,9 @@ checks/pages/pick	valid	moved
 compiler/npm/extended-mark/test/vite-broken.xtmd	invalid	refused
 compiler/npm/extended-mark/test/vite-app/sprint.xtmd	valid	moved
 compiler/xtmd/tests/comments	valid	moved
-engines/web/test/pages/everything.xtmd	valid	refused
+engines/web/test/pages/everything.xtmd	valid	moved
 examples/graphs	valid	moved
-examples/pages/shop.xtmd	valid	refused
+examples/pages/shop.xtmd	valid	moved
 renderers/compose	valid	moved
 renderers/compose/sample/pages/tour.xtmd	valid	todo
 renderers/egui/examples/demo.xtmd	valid	moved

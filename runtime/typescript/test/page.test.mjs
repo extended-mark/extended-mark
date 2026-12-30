@@ -355,9 +355,9 @@ widget chart() {
 
 test("a widget of another kind at a key keeps its own variables", () => {
   const p = page(
-    '$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = "one \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = "two \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = "swap", click = fn() { $state.which = !$state.which; });\n        @frame {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n',
+    '$state {\n    which: bool = true;\n}\n\nwidget one() {\n    mut n: int = 0;\n    view {\n        @press(label = "one \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget two() {\n    mut n: int = 0;\n    view {\n        @press(label = "two \\{n}", click = fn() { n = n + 1; });\n    }\n}\n\nwidget layers() {\n    slot children: list<view>;\n\n    view {\n        for (c in children) {\n            @c;\n        }\n    }\n}\n\nwidget pile() {\n    view {\n        @press(label = "swap", click = fn() { $state.which = !$state.which; });\n        @layers {\n            if ($state.which) {\n                @one;\n            } else {\n                @two;\n            }\n        }\n    }\n}\n@@@\n@pile;\n',
   );
-  const at = "s0/s1/s1[0]/s3/s0";
+  const at = "s0/s1/s0[0]/s1/s0";
   p.event(at, "click");
   assert.deepEqual(p.observeTree()[at].props.label, { text: "one 1" });
   p.event("s0/s0", "click");

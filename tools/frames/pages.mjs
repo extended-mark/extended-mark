@@ -48,8 +48,7 @@ function node(n, deep) {
   }
   const inner = n.each ? [`${at}    @for (x${deep} in $state.names) {`, ...node(n.kids[0], deep + 2), `${at}    }`] : n.kids.flatMap((k) => node(k, deep + 1));
   const frame = [`${at}@frame(${inputs.filter(Boolean).join(", ")}) {`, ...inner, `${at}}`];
-  // what a card draws round its frame, a flex does until there is a card
-  return n.card ? [`${at}@flex(pad = space.L, stroke = color.LINE) {`, ...frame.map((l) => `    ${l}`), `${at}}`] : frame;
+  return n.card ? [`${at}@card {`, ...frame.map((l) => `    ${l}`), `${at}}`] : frame;
 }
 
 /** One page of all the frames, and the lines each of them is on: [first, last]. */

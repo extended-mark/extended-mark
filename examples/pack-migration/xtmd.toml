@@ -1,4 +1,4 @@
-xtmd = "0.4.0"
+xtmd = "0.4.1"
 packs = ["kit"]
 
 [uses]

@@ -326,8 +326,8 @@ fun XtmdField(p: Props, ctx: WidgetContext) {
 /** How much of something there is, as a bar. */
 @Composable
 fun XtmdMeter(p: Props, ctx: WidgetContext) {
-    val most = p["max"].num() ?: 100.0
-    val part = if (most > 0) ((p["value"].num() ?: 0.0) / most).coerceIn(0.0, 1.0).toFloat() else 0f
+    val most = p.num("max") ?: 100.0
+    val part = if (most > 0) ((p.num("value") ?: 0.0) / most).coerceIn(0.0, 1.0).toFloat() else 0f
     val label = p.text("label")
     LinearProgressIndicator(
         progress = { part },
