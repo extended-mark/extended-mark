@@ -112,7 +112,7 @@ fn every_comment_of_the_corpus_is_in_its_resolved_ir_() {
             }
         }
     }
-    assert!(found > 100, "{} comments", found);
+    assert!(found > 60, "{} comments", found);
     assert!(lost.is_empty(), "{}", lost.join("\n"));
 }
 

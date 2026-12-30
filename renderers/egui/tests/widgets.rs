@@ -499,3 +499,15 @@ fn a_frame_puts_its_children_where_there_is_room_for_them() {
         assert_eq!(lines.len() > 1, width < 400.0, "{:?} at {}", press, width);
     }
 }
+
+#[test]
+fn cards_on_a_line_at_stretch_are_as_high_as_one_another() {
+    let page = std::fs::read_to_string(common::repo().join("renderers/testing/equal-heights.xtmd")).unwrap();
+    let h = common::mount(&page);
+    let mut cards: Vec<egui::Rect> = check::all(h.root()).into_iter().filter(|n| n.author_id().is_some_and(|a| a.starts_with("card@"))).map(|n| check::rect(&n).unwrap()).collect();
+    cards.sort_by(|a, b| (a.top(), a.left()).partial_cmp(&(b.top(), b.left())).unwrap());
+    assert_eq!(cards.len(), 4, "{cards:?}");
+    let high: Vec<f32> = cards.iter().map(|c| c.height()).collect();
+    assert!((high[0] - high[1]).abs() < 1.0 && cards[0].top() == cards[1].top(), "at align.STRETCH: {cards:?}");
+    assert!(high[3] > high[2] + 10.0, "left out, each is as high as what it holds: {cards:?}");
+}

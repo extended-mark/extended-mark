@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
@@ -287,5 +288,17 @@ open class XtmdPageTest {
         page.setPage(null, "DARK")
         settle()
         assertEquals("DARK", page.theme)
+    }
+
+    @Test
+    fun cardsOnALineAtStretchAreAsHighAsOneAnother() = runAndroidComposeUiTest<ComponentActivity> {
+        waitsForXtmd()
+        val page = CompiledPage.fromJson(ir(File(repo, "renderers/testing/equal-heights.xtmd")), PageOptions(zone = UtcZone))
+        setContent { XtmdPage(page, externs) }
+        settle()
+        val cards = onAllNodesWithTag("card", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedWith(compareBy({ it.top }, { it.left }))
+        assertEquals(4, cards.size)
+        assertEquals("at align.STRETCH: $cards", cards[0].height, cards[1].height, 1f)
+        assertTrue("left out, each is as high as what it holds: $cards", cards[3].height > cards[2].height + 10)
     }
 }

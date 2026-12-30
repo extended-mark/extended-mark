@@ -279,8 +279,9 @@ impl Widget for Card {
             let idx = kit::behind(ui);
             let own = arrange(ui, ctx, p, &sums, look.pad, had);
             if let Some(more) = ctx.line(own).map(|h| h - own).filter(|m| *m > 0.0) {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.allocate_space(egui::vec2(0.0, more));
+                // not a space allocated: that would stand a gap below what is there
+                let bottom = ui.min_rect().bottom() + more;
+                ui.expand_to_include_y(bottom);
             }
             let rect = ui.min_rect();
             paint_box(ui, idx, rect, &look);
