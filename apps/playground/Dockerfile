@@ -23,6 +23,8 @@ WORKDIR /src
 COPY core ./core
 # what the rules say, which the language server embeds
 COPY checks/rules.json ./checks/rules.json
+# what `xtmd guide` and `xtmd show` print
+COPY examples/blocks ./examples/blocks
 COPY compiler ./compiler
 # the other members of compiler/'s workspace, so cargo can load it
 COPY runtime ./runtime
@@ -47,6 +49,7 @@ COPY --from=compiler /src/xtmd.wasm ./compiler/npm/wasm/xtmd.wasm
 COPY apps/playground ./apps/playground
 # the docs, which are pages of the site
 COPY docs ./docs
+COPY notes ./notes
 # the pack the answer on Home is written with
 # each package installed, then built, in the order they need each other: npm copies a file:
 # package (or links it) as it is then, so what it needs is built first. The packages' tests

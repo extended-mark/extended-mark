@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { startServer } from "../server.mjs";
+import { packages, repo } from "../../../tools/release/packages.mjs";
 import { DOCS, pathOf } from "../docs.mjs";
+import { releases } from "../releases.mjs";
 import { app, quiet, skip, start } from "./site.mjs";
 
 describe("the site in Chromium", { skip }, () => {
@@ -198,6 +200,41 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
     });
   });
 
+  test("Download: what is there is published, every release has its files and its note, on a phone too", async () => {
+    const html = await (await fetch(`${server.url}/download`)).text();
+    const all = releases();
+    assert.deepEqual(all.map((r) => r.version), [...all.map((r) => r.version)].sort((a, b) => b.localeCompare(a, "en", { numeric: true })));
+    assert.equal(all[0].version, readFileSync(join(repo, "VERSION"), "utf8").trim(), "the newest is this one");
+    for (const { version, summary } of all) {
+      assert.ok(html.includes(`/releases/download/v${version}/xtmd-${version}-linux-x64.tar.gz"`), version);
+      assert.ok(html.includes(summary.replaceAll("'", "&#x27;").replaceAll('"', "&quot;")), version);
+      // whole before any script runs
+      assert.match(html, new RegExp(`data-note="${version.replaceAll(".", "[.]")}"[^>]*><[^]{200}`), version);
+    }
+    // a package named here is one of this repository's, and is published
+    const named = [...html.matchAll(/npmjs\.com\/package\/([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(named.length > 10);
+    const ours = packages().map((p) => p.pkg.name);
+    for (const name of named) assert.ok(ours.includes(name), name);
+    await opened(
+      "/download#v0.4.0",
+      async (t) => {
+        assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "wider than a phone");
+        for (const [where, typed] of [["With Node", "npm i -g"], ["macOS and Linux", "install.sh"], ["Windows, in PowerShell", "install.ps1"]]) {
+          assert.ok(await t.getByRole("heading", { name: where, exact: true }).isVisible(), where);
+          assert.ok((await t.getByRole("region", { name: `Install: ${where}` }).innerText()).includes(typed), where);
+        }
+        const old = t.locator("[id='v0.4.0']");
+        await old.getByRole("heading", { name: "New", exact: true }).waitFor();
+        const other = t.locator("[id='v0.3.2']");
+        assert.equal(await other.getByRole("list", { name: "Files of 0.3.2" }).isVisible(), false);
+        await other.locator("summary").click();
+        assert.equal(await other.getByRole("link", { name: "macOS, Apple silicon" }).getAttribute("href"), "https://github.com/extended-mark/extended-mark/releases/download/v0.3.2/xtmd-0.3.2-darwin-arm64.tar.gz");
+      },
+      { viewport: { width: 360, height: 800 } },
+    );
+  });
+
   test("Docs: whole before any script runs, and every link in them leads somewhere", async () => {
     const seen = new Map();
     for (const { slug } of DOCS) {
@@ -228,7 +265,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
       await check.getByRole("button", { name: "Copy" }).click();
       await check.getByRole("button", { name: "Copied" }).waitFor();
       assert.equal(await t.evaluate(() => navigator.clipboard.readText()), "xtmd check party.xtmd");
-      assert.equal(await t.getByRole("navigation", { name: "On this page" }).locator("a").count(), 6);
+      assert.equal(await t.getByRole("navigation", { name: "On this page" }).locator("a").count(), 7);
       await t.getByRole("navigation", { name: "Before and after" }).getByRole("link", { name: /Overview/ }).click();
       await t.waitForURL("**/docs/overview");
     });
@@ -249,7 +286,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
 
   test("the console says which xtmd it is, once on every page", async () => {
     const { version } = JSON.parse(readFileSync(join(app, "node_modules/@extended-mark/wasm/package.json"), "utf8"));
-    for (const path of ["/", "/playground", "/live", "/built", "/embedded", "/demos", "/docs"]) {
+    for (const path of ["/", "/playground", "/live", "/built", "/embedded", "/demos", "/download", "/docs"]) {
       const t = await browser.newPage();
       const said = [];
       t.on("console", (m) => said.push(m.text()));
@@ -266,7 +303,7 @@ assert.deepEqual((await nav.getByRole("link").evaluateAll((l) => l.map((a) => a.
         "/",
         async (t) => {
           const links = await t.getByRole("navigation", { name: "Pages" }).locator("a").evaluateAll((l) => l.map((a) => [a.textContent, a.querySelectorAll("svg").length, getComputedStyle(a).textDecorationLine]));
-          assert.deepEqual(links, [["Get started", 1, "none"], ["Demos", 1, "none"], ["Docs", 1, "none"], ["GitHub", 1, "underline"], ["Playground", 1, "none"]]);
+          assert.deepEqual(links, [["Get started", 1, "none"], ["Demos", 1, "none"], ["Docs", 1, "none"], ["Download", 1, "none"], ["GitHub", 1, "underline"], ["Playground", 1, "none"]]);
           assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `the bar is wider than ${width}`);
         },
         { viewport: { width, height: 700 } },

@@ -4,7 +4,8 @@ A site written in React and [Material UI](https://mui.com/material-ui/), where e
 
 | Page | What it is |
 |---|---|
-| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by shadcn/ui (`src/site/shadcn`): the reader changes which, and what they filled in stays. Under it, an answer (`pages/answer.xtmd`) drawn while it is written (`src/stream.ts`: what of an unfinished document can be drawn); the page at another width; pages that don't compile, with the compiler's own words, asked when the site is built (`pages/broken`); how a library is brought along, whose files are `src/site/steps` and draw the page at the end of the steps; and the three ways to the web. Written as HTML when the site is built. |
+| `/` | One document (`pages/home.xtmd`), drawn by Material UI or by shadcn/ui (`src/site/shadcn`): the reader changes which, and what they filled in stays. Under it, an answer (`pages/answer.xtmd`) drawn while it is written (the compiler's `streaming`); the page at another width; pages that don't compile, with the compiler's own words, asked when the site is built (`pages/broken`); how a library is brought along, whose files are `src/site/steps` and draw the page at the end of the steps; and the three ways to the web. Written as HTML when the site is built. |
+| `/download` | The command, the VS Code extension and the packages, and every release with its files and its note (`releases.mjs` reads `notes/`). Written as HTML when the site is built. |
 | `/demos` | The three ways to put a page on the web, and the editor's examples (`examples/`), each working: made components and written as HTML when the site is built. |
 | `/docs`, `/docs/…` | The docs: each `.xtmd` file of `docs/`, written as HTML when the site is built (`docs.mjs`: the menu, and where a link leads). Only a doc in which something can be pressed has a script of its own. |
 | `/playground` | The editor, below. |

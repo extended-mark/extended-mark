@@ -5,6 +5,7 @@ import { Box, Button, CssBaseline, Drawer, IconButton, Link, List, ListItemButto
 import { ThemeProvider } from "@mui/material/styles";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import WidgetsOutlinedIcon from "@mui/icons-material/WidgetsOutlined";
 import GitHubIcon from "@mui/icons-material/GitHub";
@@ -28,6 +29,7 @@ const PAGES = [
   { to: "/#start", words: "Get started", about: "Five steps, from installing it to your first page", Icon: RocketLaunchOutlinedIcon },
   { to: "/demos", words: "Demos", about: "It at work: typed live, ready made, and inside an app", Icon: PlayCircleOutlinedIcon },
   { to: "/docs", words: "Docs", about: "Getting started, guides and the whole language", Icon: MenuBookOutlinedIcon },
+  { to: "/download", words: "Download", about: "The command, the VS Code extension, and every release", Icon: FileDownloadOutlinedIcon },
   { to: SOURCE, words: "GitHub", about: "The source, and where to report a problem", Icon: GitHubIcon },
 ];
 const TRY = { to: "/playground", words: "Playground", about: "Write a page and watch it appear", Icon: EditOutlinedIcon };
@@ -106,10 +108,10 @@ export function Site({ children }: { children: ReactNode }) {
 
 const ELSEWHERE = [
   { to: "/docs", words: "Docs" },
+  { to: "/download", words: "Download" },
+  { to: "/download#releases", words: "Release notes" },
   { to: SOURCE, words: "Source on GitHub" },
   { to: `${SOURCE}/issues`, words: "Report a problem" },
-  { to: "https://www.npmjs.com/package/extended-mark", words: "The compiler on npm" },
-  { to: "https://www.npmjs.com/package/@extended-mark/react", words: "For React, on npm" },
 ];
 
 export function Footer() {

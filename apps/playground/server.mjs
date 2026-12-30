@@ -6,6 +6,7 @@
 //   GET  /built            a page built ahead (dist/built.html)
 //   GET  /embedded         a page in a React app (dist/embedded.html)
 //   GET  /live             a page compiled as its text changes (dist/live.html)
+//   GET  /download         what there is to download, and every release with its notes (dist/download.html)
 //   GET  /demos            the demos, and the examples working (dist/demos.html)
 //   GET  /docs, /docs/<x>  the docs, built ahead from docs/ (dist/docs/)
 //   GET  /api/examples     the example pages, and the packs a page may import with their files' text
@@ -41,7 +42,7 @@ const SERVICE = "xtmd-playground";
 export const PACKS = { graphs: join(repo, "examples/graphs") };
 
 /** The pages, each a file in dist/ (build.mjs), as everything they load is. */
-const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/demos": "demos.html", "/docs": "docs/index.html", "/docs/": "docs/index.html" };
+const PAGES = { "/": "home.html", "/playground": "playground.html", "/built": "built.html", "/embedded": "embedded.html", "/live": "live.html", "/demos": "demos.html", "/download": "download.html", "/docs": "docs/index.html", "/docs/": "docs/index.html" };
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",

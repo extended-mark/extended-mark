@@ -6,9 +6,11 @@ import createEmotionServer from "@emotion/server/create-instance";
 import { renderToString } from "react-dom/server";
 import type { ReactNode } from "react";
 import docs from "#docs";
+import notes from "#notes";
 import { Built } from "../site/built.js";
 import { Demos, type Example } from "../site/demos.js";
 import { Article, Docs, type DocGiven } from "../site/docs.js";
+import { Downloads, type Release } from "../site/downloads.js";
 import { Home, type Given } from "../site/home.js";
 
 function written(page: ReactNode, cache = createCache({ key: "css" })): { html: string; styles: string } {
@@ -20,6 +22,20 @@ function written(page: ReactNode, cache = createCache({ key: "css" })): { html: 
 export const home = (given: Given) => written(<Home {...given} />);
 export const built = (facts: [string, string][]) => written(<Built facts={facts} />);
 export const demos = (all: Example[]) => written(<Demos all={all} />);
+
+/** The downloads, with each release's note drawn as a document is. */
+export function download(all: Release[]) {
+  const cache = createCache({ key: "css" });
+  const drawn = all.map(({ version }) =>
+    renderToString(
+      <CacheProvider value={cache}>
+        <Article Doc={notes[version]} />
+      </CacheProvider>,
+      { identifierPrefix: `v${version}` },
+    ),
+  );
+  return written(<Downloads all={all} notes={drawn} />, cache);
+}
 
 const SIGNS: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#x27;": "'", "&amp;": "&" };
 const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&(lt|gt|quot|#x27|amp);/g, (s) => SIGNS[s]);
