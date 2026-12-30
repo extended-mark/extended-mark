@@ -19,10 +19,10 @@ const skip = !existsSync(join(app, "node_modules/@extended-mark/mui/dist/index.j
     : !existsSync(join(app, "node_modules/@extended-mark/wasm/xtmd.wasm"))
       ? "no xtmd.wasm: run compiler/wasm/build.sh"
       : false;
-const BASE = "/extended-mark";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 
-test("the site as files in a folder: every page works, and nothing leads out of the folder", { skip }, async () => {
+// at the address itself, where it stands, and in a folder of one
+for (const BASE of ["", "/extended-mark"]) test(`the site as files at ${BASE || "the address itself"}: every page works, and nothing leads out`, { skip }, async () => {
   const { writeSite } = await import("../pages.mjs");
   const { chromium } = await import("playwright-core");
   const dir = await mkdtemp(join(tmpdir(), "xtmd-pages-test-"));

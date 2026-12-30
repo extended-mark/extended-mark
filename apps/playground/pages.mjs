@@ -1,4 +1,5 @@
-// The site as plain files, for a host with no server of ours: GitHub Pages (.github/workflows/pages.yml).
+// The site as plain files, for a host with no server of ours: GitHub Pages. The repository
+// extended-mark/extended-mark.github.io builds it from main, and publishes it at https://extended-mark.github.io.
 //
 //   node pages.mjs <folder> [--base /extended-mark]
 //
