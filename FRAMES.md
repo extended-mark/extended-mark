@@ -1,7 +1,7 @@
 # Frames: the final plan
 
-**Status: stages 1 to 4 are done and released in 0.4.1 (30 December 2026).** What is left, flows and absolutes, has a plan of its
-own: [FLOWS.md](FLOWS.md). Where the two disagree, that one is newer.
+**Status: stages 1 to 4 are done and released in 0.4.1 (30 December 2026).** Flows come next and have a plan of their
+own, [FLOWS.md](FLOWS.md); absolutes are on hold. Where the two disagree, that one is newer.
 
 A UI framework inside Extended Mark where the author doesn't think about spacing. They pick a ready-made
 block and fill it in. When no block fits, they arrange things themselves and spacing is still worked out. When
@@ -223,7 +223,7 @@ an old page sets its own spacing, the migration keeps it as `gap` or `pad`, so p
 surprise. What can't be moved is listed for a person.
 *Done when* every page in the repo has moved, and old packs have a tested way across.
 
-**Stage 5. Flows, then absolutes.** Planned in [FLOWS.md](FLOWS.md). Until then, `plane` and `spot` keep working as they do
+**Stage 5. Flows.** Planned in [FLOWS.md](FLOWS.md); absolutes are on hold. Until then, `plane` and `spot` keep working as they do
 today.
 
 ## What stage 1 found
