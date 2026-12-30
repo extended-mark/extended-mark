@@ -240,6 +240,18 @@ export abstract class Ops {
     return v;
   }
 
+  /** Which lists written in the page have given rows so far, in that order. */
+  protected writtenLists = new Map<object, number>();
+
+  /** Who an item of a list is, across redraws: the one written there, for a list the page writes out, and by its
+   * number for any other. */
+  rowKey(l: V.ListValue, k: number): string {
+    if (l.written === undefined) return String(l.items[k].id);
+    let n = this.writtenLists.get(l.written);
+    if (n === undefined) this.writtenLists.set(l.written, (n = this.writtenLists.size));
+    return `w${n}.${k}`;
+  }
+
   readPlace(p: Place): Value {
     return p.path.length > 0 && p.root.kind === "outer" ? this.partOf(p) : this.valueAt(p);
   }

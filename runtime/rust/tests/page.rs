@@ -191,6 +191,36 @@ fn a_loops_rows_keep_their_widgets_variables_by_item_not_by_position() {
 }
 
 #[test]
+fn the_rows_of_a_list_the_page_writes_out_stay_whatever_is_in_them_now() {
+    let mut p = page(include_str!("../../typescript/test/cases/runtime-rows-of-a-list-the-page-writes-stay.xtmd"));
+    let who = |p: &Page| (0..2).map(|k| p.at(&format!("s0/s0[{}]/s2", k)).unwrap().id.clone()).collect::<Vec<_>>();
+    let first = who(&p);
+    click(&mut p, "s0/s0[1]/s1/s0");
+    // the press the reader is on changes the list it is in, and is still the same press: a renderer keeps its focus
+    click(&mut p, "s0/s0[1]/s2");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Large (yours): 1"));
+    assert_eq!(who(&p), first);
+    // another list written in the same loop has rows of its own, and coming back makes the first ones again
+    click(&mut p, "s1");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Two years: 0"));
+    assert!(who(&p).iter().all(|k| !first.contains(k)));
+    click(&mut p, "s1");
+    assert_eq!(p.observe_tree()["s0/s0[1]/s1/s0"].props["label"], text("Large (yours): 0"));
+    assert_eq!(who(&p), first);
+}
+
+#[test]
+fn a_list_kept_in_a_variable_has_its_items_and_not_its_places() {
+    let mut p = page("widget row(t: text) {\n    mut votes: int = 0;\n    view {\n        @press(label = \"\\{t}: \\{votes}\", click = fn() { votes = votes + 1; });\n    }\n}\n\nwidget board() {\n    mut names: list<text> = [\"a\", \"b\"];\n    view {\n        for (t in names) {\n            @row(t = t);\n        }\n        @press(label = \"Drop\", click = fn() { names.remove(\"a\"); });\n        @press(label = \"Anew\", click = fn() { names = [\"b\", \"c\"]; });\n    }\n}\n@@@\n@board;\n");
+    click(&mut p, "s0/s0[1]/s1/s0");
+    click(&mut p, "s0/s2");
+    assert_eq!(p.observe_tree()["s0/s0[0]/s1/s0"].props["label"], text("b: 1"));
+    // a list put in the variable is another, with items of its own
+    click(&mut p, "s0/s3");
+    assert_eq!(p.observe_tree()["s0/s0[0]/s1/s0"].props["label"], text("b: 0"));
+}
+
+#[test]
 fn a_widget_that_fails_while_drawing_is_a_notice_and_is_tried_again() {
     let mut p = page("$state {\n    parts: int 0... = 0;\n}\n\nwidget share() {\n    view {\n        @label(value = \"Each: \\{100 / $state.parts}\");\n    }\n}\n@@@\n@share;\n\nAfter.\n");
     assert_eq!(p.take_outcome().failures, vec![refused_code("failure.number", "s0")]);

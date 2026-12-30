@@ -1,7 +1,7 @@
 // The kinds of part a view is made of, each drawn by a fn of its own: a page holds the ones it has.
 
 import { Failure, type Place } from "@extended-mark/runtime/ops";
-import { asNum, none, num, type Value } from "@extended-mark/runtime/values";
+import { asNum, kept, none, num, type Value } from "@extended-mark/runtime/values";
 import { NONE, STOP, join, type Bound, type Contracts, type Drawn, type Env, type Handler, type Inst, type Kit, type P, type Part, type Template, type Widget, type X } from "./kit.js";
 
 type Part_<N> = (m: Kit, n: N, e: Env, out: Drawn[]) => Env | void;
@@ -85,7 +85,7 @@ export function rows(m: Kit, over: Value, at: boolean): Row[] {
     m.step();
     return { k: key, b: at ? [num(k), v] : [v] };
   };
-  if (over.kind === "list") return over.items.map((i, k) => row(k, i.id, i.value));
+  if (over.kind === "list") return over.items.map((i, k) => row(k, m.rowKey(over, k), i.value));
   if (over.kind === "range") return m.walkRange(over).map((v, k) => row(k, asNum(v)?.show() ?? String(k), v));
   throw Failure.ir("`for` over something that isn't a list or a range");
 }
@@ -169,7 +169,7 @@ interface ViewValue {
 /** A view held in a value: a call made as one, or calls. */
 export function view(m: Kit, v: Value, p: string, e: Env, k: string): Drawn[] {
   if (v.kind === "opt") return v.value ? view(m, v.value, p, e, k) : [];
-  if (v.kind === "list") return v.items.flatMap((i, n) => view(m, i.value, `${p}[${n}]`, e, `${k}[${i.id}]`));
+  if (v.kind === "list") return v.items.flatMap((i, n) => view(m, i.value, `${p}[${n}]`, e, `${k}[${m.rowKey(v, n)}]`));
   if (v.kind === "content") {
     const of = v.of as any;
     if ("parts" in of) return of.parts.flatMap((x: Value, n: number) => view(m, x, join(p, `j${n}`), e, join(k, `j${n}`)));
@@ -419,7 +419,7 @@ function enterUse(m: Kit, n: Call, e: Env, p: string, k: string): Inst {
   }
   it.ev.clear();
   for (const name in n.ev) it.ev.set(name, { h: n.ev[name], e });
-  if (fresh) for (const [name, x] of t.c ?? []) it.c.set(name, x ? x(m, [], it) : none());
+  if (fresh) for (const [name, x] of t.c ?? []) it.c.set(name, x ? kept(x(m, [], it)) : none());
   m.back(p, (name) => t.c?.find((c) => c[0] === name)?.[2], (name, v) => it.c.set(name, v));
   if (t.q) m.checkRules(t.q, it, p);
   return it;

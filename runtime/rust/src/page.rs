@@ -605,6 +605,8 @@ pub(crate) struct World {
     steps: u64,
     worked: u64,
     next_id: u64,
+    /// Which lists written in the page have given rows so far, in that order.
+    written: Vec<usize>,
     /// Each outside value's version, bumped when it is written, and the epoch, bumped when every
     /// memo must go (an undo, what the renderer supplies).
     versions: HashMap<String, u64>,
@@ -823,7 +825,7 @@ fn kept_items(v: Value, old: Option<&Value>) -> Value {
                 Some((1, same)) if now[k.as_str()] == 1 => (*same).clone(),
                 _ => i.clone(),
             });
-            Value::List(Rc::new(List { items: items.collect() }))
+            Value::List(Rc::new(List { items: items.collect(), written: None }))
         }
         (Value::Record(r), Some(Value::Record(o))) if r.ty == o.ty => Value::Record(Rc::new(Record { ty: r.ty.clone(), fields: entries(&r.fields, &o.fields) })),
         (Value::Case(c), Some(Value::Case(o))) if c.ty == o.ty && c.name == o.name => {
@@ -843,7 +845,7 @@ fn numbered(v: &Value, next: &mut u64) -> Value {
                 *next += 1;
                 Item { id: *next, value: numbered(&i.value, next) }
             };
-            Value::List(Rc::new(List { items: l.items.iter().map(item).collect() }))
+            Value::List(Rc::new(List { items: l.items.iter().map(item).collect(), written: None }))
         }
         Value::Record(r) => Value::Record(Rc::new(Record { ty: r.ty.clone(), fields: entries(&r.fields, next) })),
         Value::Case(c) => Value::Case(Rc::new(Case { ty: c.ty.clone(), name: c.name.clone(), values: entries(&c.values, next) })),
@@ -852,12 +854,39 @@ fn numbered(v: &Value, next: &mut u64) -> Value {
     }
 }
 
+/// A value as a variable keeps it: its lists' items are who they are by their numbers, and no longer by where they
+/// were written, since a write can move them.
+fn stored(v: &Value) -> Value {
+    if !has_written(v) {
+        return v.clone();
+    }
+    let entries = |of: &[(Rc<str>, Value)]| of.iter().map(|(n, x)| (n.clone(), stored(x))).collect::<Vec<_>>();
+    match v {
+        Value::List(l) => Value::List(Rc::new(List { items: l.items.iter().map(|i| Item { id: i.id, value: stored(&i.value) }).collect(), written: None })),
+        Value::Record(r) => Value::Record(Rc::new(Record { ty: r.ty.clone(), fields: entries(&r.fields) })),
+        Value::Case(c) => Value::Case(Rc::new(Case { ty: c.ty.clone(), name: c.name.clone(), values: entries(&c.values) })),
+        Value::Opt(Some(x)) => Value::Opt(Some(Rc::new(stored(x)))),
+        v => v.clone(),
+    }
+}
+
+/// Whether a list in a value is still the one the page writes out.
+fn has_written(v: &Value) -> bool {
+    match v {
+        Value::List(l) => l.written.is_some() || l.items.iter().any(|i| has_written(&i.value)),
+        Value::Record(r) => r.fields.iter().any(|(_, x)| has_written(x)),
+        Value::Case(c) => c.values.iter().any(|(_, x)| has_written(x)),
+        Value::Opt(Some(x)) => has_written(x),
+        _ => false,
+    }
+}
+
 /// A value with nothing of the page in it. An item is known by its number, whoever makes its list: all of a page's
 /// are from one count, `next`.
 fn constant(program: &Program, next: &mut u64, x: &Expr) -> R<Value> {
     let mut m = Machine::new(program, Box::new(Constants));
     m.next_id = *next;
-    let out = m.eval(x);
+    let out = m.eval(x).map(|v| stored(&v));
     *next = m.next_id;
     out
 }
@@ -953,7 +982,7 @@ impl Rt {
                     }
                 }
                 let mut w = self.w();
-                w.state_set(n, value);
+                w.state_set(n, stored(&value));
                 w.bump(format!("s:{}", n));
                 Ok(())
             }
@@ -973,7 +1002,7 @@ impl Rt {
                 if let Some(o) = owner {
                     let mut w = self.w();
                     if let Some(inst) = w.instances.get_mut(&o) {
-                        inst.cells.insert(n.to_string(), value);
+                        inst.cells.insert(n.to_string(), stored(&value));
                         w.bump(format!("c:{}:{}", o, n));
                     }
                 }
@@ -1678,7 +1707,7 @@ impl Rt {
                         items.get_or_insert_with(|| l.items.clone())[k].value = x;
                     }
                 }
-                items.map(|items| Value::List(Rc::new(List { items })))
+                items.map(|items| Value::List(Rc::new(List { items, written: l.written })))
             }
             Value::Record(r) => {
                 let mut fields = None;
@@ -1900,7 +1929,7 @@ impl Rt {
         if fresh {
             for c in &t.cells {
                 let v = match &c.default {
-                    Some(d) => self.eval_in(m, &own, d)?,
+                    Some(d) => stored(&self.eval_in(m, &own, d)?),
                     None => Value::none(),
                 };
                 self.with_instance(id, |i| i.cells.insert(c.name.clone(), v));
@@ -1968,7 +1997,8 @@ impl Rt {
             Value::List(l) => {
                 let mut out = Vec::new();
                 for (k, i) in l.items.iter().enumerate() {
-                    out.extend(self.draw_view(m, &i.value, &format!("{}[{}]", path, k), &format!("{}[{}]", key, i.id))?);
+                    let who = m.row_key(l, k);
+                    out.extend(self.draw_view(m, &i.value, &format!("{}[{}]", path, k), &format!("{}[{}]", key, who))?);
                 }
                 Ok(out)
             }
@@ -2263,12 +2293,14 @@ impl Page {
             let w = rt.w.borrow();
             m.steps = w.steps;
             m.next_id = w.next_id;
+            m.written = w.written.clone();
         }
         let out = f(&rt, &mut m);
         let mut w = rt.w.borrow_mut();
         w.steps = m.steps;
         w.worked += m.worked;
         w.next_id = w.next_id.max(m.next_id);
+        w.written = std::mem::take(&mut m.written);
         w.records_warned(std::mem::take(&mut m.warned));
         out
     }

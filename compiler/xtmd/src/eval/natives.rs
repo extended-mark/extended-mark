@@ -66,7 +66,8 @@ fn whole(n: Num, what: &str) -> R<i64> {
 }
 
 /// Writes a changed list back through `mut self`.
-fn set_list(m: &mut Machine, args: &[Binding], l: List) -> R<()> {
+fn set_list(m: &mut Machine, args: &[Binding], mut l: List) -> R<()> {
+    l.written = None;
     if l.items.len() > MAX_ITEMS {
         return Err(Failure::new(FailKind::Limit(crate::eval::interp::Limit::Items), "a list of more than 10,000 items"));
     }
@@ -237,7 +238,7 @@ fn run(m: &mut Machine, name: &str, a: &[Binding]) -> R<Value> {
                     kept.push(i.clone());
                 }
             }
-            set_list(m, a, List { items: kept })?;
+            set_list(m, a, List { items: kept, written: None })?;
             return nothing();
         }
         "list.sort" => {
@@ -251,7 +252,7 @@ fn run(m: &mut Machine, name: &str, a: &[Binding]) -> R<Value> {
                 }
                 out.insert(at, item.clone());
             }
-            set_list(m, a, List { items: out })?;
+            set_list(m, a, List { items: out, written: None })?;
             return nothing();
         }
         "text.len" => Value::Num(Num::int(text(m, a, 0)?.chars().count() as i64)),

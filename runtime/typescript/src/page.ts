@@ -8,7 +8,7 @@
 import type * as ir from "./generated/ir.js";
 import { Constants, Failure, Machine, Num, Program, type Binding, type Host, type Outer, type Place, type Step } from "./eval/index.js";
 import { ENGINE_ONLY, exists as native } from "./eval/natives.js";
-import { Value, caseOf, keptItems, none, numberedStart, toIr, type Value as V } from "./eval/value.js";
+import { Value, caseOf, kept, keptItems, none, numberedStart, toIr, type Value as V } from "./eval/value.js";
 
 /** What the host tells the page about where it is read. */
 export interface PageValues {
@@ -878,7 +878,7 @@ export class Core {
     // an item is known by its number, whoever makes its list: all of a page's are from one count
     m.nextId = this.machine.nextId;
     try {
-      return m.eval(x);
+      return kept(m.eval(x));
     } finally {
       this.machine.nextId = m.nextId;
     }
@@ -955,7 +955,7 @@ export class Core {
           case "state": {
             const f = page.stateDecl?.fields.find((f) => f.name === what.name);
             if (f && !m.fits(value, f.type)) throw new Failure("Rule", `$state.${what.name} is outside its contract`);
-            page.state.set(what.name, value);
+            page.state.set(what.name, kept(value));
             page.bump(`s:${what.name}`);
             return;
           }
@@ -964,7 +964,7 @@ export class Core {
             if (!inst) throw new Failure("Ir", `no variable ${what.name} here`);
             const c = (inst.template.cells ?? []).find((c) => c.name === what.name);
             if (c && !m.fits(value, c.type)) throw new Failure("Rule", `${what.name} is outside its contract`);
-            inst.cells.set(what.name, value);
+            inst.cells.set(what.name, kept(value));
             page.bump(`c:${inst.id}:${what.name}`);
             return;
           }
@@ -1684,7 +1684,7 @@ export class Core {
     }
     it.events.clear();
     for (const [e, h] of Object.entries(events)) it.events.set(e, { handler: h, env });
-    if (fresh) for (const c of (t.cells ?? [])) it.cells.set(c.name, c.default ? this.evalIn(own, c.default) : none());
+    if (fresh) for (const c of (t.cells ?? [])) it.cells.set(c.name, c.default ? kept(this.evalIn(own, c.default)) : none());
     this.back(path, (n) => t.cells?.find((c) => c.name === n)?.type, (n, v) => it.cells.set(n, v));
     this.checkRules(t.requires ?? [], own, path);
     return own;
@@ -1769,7 +1769,7 @@ export class Core {
   /** A view held in a value: a call made as one, or calls. */
   drawView(v: V, path: string, env: Env, key: string = path): Drawn[] {
     if (v.kind === "opt") return v.value ? this.drawView(v.value, path, env, key) : [];
-    if (v.kind === "list") return v.items.flatMap((i, k) => this.drawView(i.value, `${path}[${k}]`, env, `${key}[${i.id}]`));
+    if (v.kind === "list") return v.items.flatMap((i, k) => this.drawView(i.value, `${path}[${k}]`, env, `${key}[${this.machine.rowKey(v, k)}]`));
     if (v.kind === "content") {
       if ("parts" in v.of) return v.of.parts.flatMap((p, k) => this.drawView(p, join(path, `j${k}`), env, join(key, `j${k}`)));
       const c = v.of;
