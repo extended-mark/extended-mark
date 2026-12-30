@@ -9,6 +9,7 @@
 
 pub mod ast;
 pub mod diag;
+pub(crate) mod habits;
 pub mod lexer;
 pub mod markdown;
 pub mod names;

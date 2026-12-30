@@ -5,6 +5,9 @@
 pub(crate) const TOP: &str = "xtmd, the Extended Mark compiler.
 
 usage: xtmd <command> [arguments] [flags]
+  xtmd guide                     the language on a few pages: read it before you write one
+  xtmd show [<name>]             the blocks there are, or one with its inputs and an example
+  xtmd agents [<folder>]         tell the coding agents that work in a folder how to write its pages
   xtmd fmt <file|folder>…        rewrite each file in the canonical layout, in place (the formatter)
   xtmd check <file|folder>…      report every error and warning, then a line for each file
   xtmd parse <file>              print a file's syntax tree, as JSON
@@ -26,7 +29,7 @@ Every command takes:
   --out <file>   what it prints goes to the file, its folder made if need be (compile, export, md and
                  surface write their document there); a run that stops at a usage error leaves it alone.
   --help         its own usage.
-And check, compile, export, md, surface and migrate take:
+And check, compile, export, md, show, surface and migrate take:
   --pack a,b     the packs: folders and .xtmdpack files.
   --config f     an xtmd.toml; left out, xtmd looks for one in the file's folder and the folders above.
                  It says packs = [\"kit\", \"extra.xtmdpack\"] (as --pack does), xtmd = \"0.4.0\" (the release
@@ -92,7 +95,33 @@ const LSP: &str = "usage: xtmd lsp
   exit: 0 after the editor's shutdown and exit; 1 when the input ends first
   e.g.  xtmd lsp";
 
-const COMPILE: &str = "usage: xtmd compile <files|folders>… [--pack a,b] [--config xtmd.toml] [--rir [--core]] [--pretty] [--out out] [--format json]
+const GUIDE: &str = "usage: xtmd guide [--out file] [--format json]
+  Prints the language on a few pages: all that most pages take, for a person or an agent who writes one.
+  --format json  the same in one JSON object, { type, text }
+  exit: 0 printed; 2 a usage error
+  e.g.  xtmd guide";
+
+const SHOW: &str = "usage: xtmd show [<name>…] [--pack a,b] [--config xtmd.toml] [--out file] [--format json]
+  Without a name: the blocks and widgets there are, core's and the packs', a line each. With one: its
+  inputs, slots and events (a token's or an enum's cases), and a page that uses it.
+  --format json  a JSON line for each: { type, name, kind, about, text, example }
+  exit: 0 printed; 1 there is nothing of that name; 2 a usage error
+  e.g.  xtmd show
+        xtmd show card
+        xtmd show glyph";
+
+const AGENTS: &str = "usage: xtmd agents [<folder>] [--check | --stdout] [--format json]
+  Tells the coding agents that work in a folder that it has Extended Mark, and what to run: a part of
+  AGENTS.md, between two marks, and a skill in .agents/skills/xtmd and .claude/skills/xtmd. The rest of
+  AGENTS.md is left as it is. The language itself stays in xtmd guide, so these don't fall behind.
+  --check        writes nothing: names each file that would change, and fails
+  --stdout       writes nothing: prints the files
+  --format json  a JSON line for each file: written, same or would change
+  exit: 0 written, or nothing would change; 1 with --check, a file that would; 2 a usage error, or a
+        file that can't be written
+  e.g.  xtmd agents";
+
+const COMPILE: &str = "usage: xtmd compile <files|folders>… [--pack a,b] [--config xtmd.toml] [--rir [--core]] [--streaming] [--pretty] [--out out] [--format json]
   Writes a document's IR, what a runtime draws: the document, and only what it uses of core and
   its packs. The IR's top-level \"levels\" are what the page needs.
   --rir          the resolved IR instead: every name and type resolved, every comment kept and
@@ -100,6 +129,8 @@ const COMPILE: &str = "usage: xtmd compile <files|folders>… [--pack a,b] [--co
   --pretty       JSON over several lines, for a person to read; without it, as small as it goes
   --core         with --rir: core's own files first, resolved too, for an editor that completes
                  core's widgets and goes to their declarations
+  --streaming    the text is still arriving, as an agent writes it: its end may be unfinished, and
+                 nothing before that may be. The IR is of what can be read already
   --out f        one file: writes it to f, its folder made if need be; without it, it goes to stdout
   --out dir      several files, or a folder: each document as <dir>/<its place>/<name>.ir.json
                  (.rir.json with --rir), core compiled once; one that doesn't compile is left out
@@ -174,6 +205,9 @@ pub(crate) fn of(cmd: &str) -> Option<&'static str> {
         "fmt" => FMT,
         "check" => CHECK,
         "parse" => PARSE,
+        "guide" => GUIDE,
+        "show" => SHOW,
+        "agents" => AGENTS,
         "compile" => COMPILE,
         "decompile" => DECOMPILE,
         "export" => EXPORT,

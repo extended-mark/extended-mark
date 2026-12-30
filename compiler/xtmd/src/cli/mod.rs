@@ -6,13 +6,15 @@ mod migrate;
 mod migrate_ir;
 pub mod migrate_rir;
 mod examples;
+mod agents;
 mod batch;
 mod flags;
 mod help;
 mod out;
 mod engine;
 pub(crate) use crate::migrate::step as migrate_step;
-pub mod surface;
+pub mod show;
+mod surface;
 
 use crate::syntax::{entry_for, format, parse, Diagnostic};
 
@@ -284,6 +286,33 @@ fn build_ir(base: &crate::check::Checker, path: &str, packs: &[crate::check::Sou
     Ok(m)
 }
 
+/// The IR of what can be read already of a document that is still arriving, as [`crate::live::BuildOptions`]'s
+/// `streaming` says.
+fn build_arriving(base: &crate::check::Checker, path: &str, packs: &[crate::check::Source], json: bool) -> Result<crate::formats::ir::Module, u8> {
+    let text = read(path).map(|x| x.0).map_err(|e| {
+        eprintln!("{}", e);
+        2
+    })?;
+    let mut last = None;
+    for cut in crate::live::streaming::cuts(&text) {
+        let mut c = crate::check::compile_on(base, &[without(packs, path)], &[crate::check::Source { path: path.to_string(), text: cut.text }], "doc");
+        missing_packs(&mut c);
+        match c.module.take() {
+            Some(mut m) => {
+                report_found(&c, path, json, true);
+                crate::lower::lower(&mut m);
+                return Ok(m);
+            }
+            None => last = Some(c),
+        }
+    }
+    match last {
+        Some(c) => report_found(&c, path, json, true),
+        None => eprintln!("{}: only definitions have come so far: there is nothing to draw yet", path),
+    }
+    Err(1)
+}
+
 /// A file compiled, its errors (and its own warnings, when asked) reported.
 fn compile_file(base: &crate::check::Checker, path: &str, packs: &[crate::check::Source], json: bool, warnings: bool) -> Result<crate::formats::ir::Module, u8> {
     let text = match read(path) {
@@ -370,6 +399,11 @@ fn compile(args: &[String], engine: Option<(String, Vec<String>)>) -> ExitCode {
         eprintln!("--core adds core's files to the resolved IR: it goes with --rir");
         return ExitCode::from(2);
     }
+    let streaming = args.iter().any(|a| a == "--streaming");
+    if streaming && (rir || engine.is_some()) {
+        eprintln!("--streaming draws what has come of a text so far: it goes with neither --rir nor --engine");
+        return ExitCode::from(2);
+    }
     let json = match json_or_exit(args) {
         Ok(j) => j,
         Err(c) => return c,
@@ -378,6 +412,9 @@ fn compile(args: &[String], engine: Option<(String, Vec<String>)>) -> ExitCode {
     let base = std::cell::OnceCell::new();
     let base = || base.get_or_init(|| if with_core { crate::check::compile_core_logged(&core_sources()) } else { crate::check::compile_core(&core_sources()) });
     let one = |path: &str, packs: &[crate::check::Source]| -> Result<String, u8> {
+        if streaming && migrate::is_doc(path) {
+            return build_arriving(base(), path, packs, json).map(|m| json_text(&crate::formats::ir::File { ir: m }, pretty));
+        }
         if !rir {
             return build_ir(base(), path, packs, json).map(|m| json_text(&crate::formats::ir::File { ir: m }, pretty));
         }
@@ -928,8 +965,101 @@ fn md(args: &[String]) -> ExitCode {
     }
 }
 
+/// `xtmd guide`: the language on a few pages.
+fn guide(json: bool) -> ExitCode {
+    if json {
+        out::text(&serde_json::json!({ "type": "guide", "text": show::GUIDE }).to_string());
+    } else {
+        out::print(show::GUIDE);
+    }
+    ExitCode::SUCCESS
+}
+
+/// `xtmd show [<name>…]`: the names there are, or some with what a caller needs and an example.
+fn show_names(args: &[String], json: bool) -> ExitCode {
+    let names = positional(args);
+    let packs = match packs_for(args, "page.xtmd") {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{}", e);
+            return ExitCode::from(2);
+        }
+    };
+    if names.is_empty() {
+        let list = show::list(&packs);
+        if json {
+            out::text(&serde_json::json!({ "type": "list", "text": list }).to_string());
+        } else {
+            out::print(&list);
+        }
+        return ExitCode::SUCCESS;
+    }
+    let mut code = ExitCode::SUCCESS;
+    for (k, name) in names.iter().enumerate() {
+        match show::one(name, &packs) {
+            Ok((found, example)) => {
+                if json {
+                    for d in &found {
+                        out::text(&serde_json::json!({ "type": "shown", "name": d.name, "kind": d.kind, "about": d.about, "text": d.text, "example": example }).to_string());
+                    }
+                    continue;
+                }
+                let mut said = found.iter().map(|d| d.text.clone()).collect::<Vec<_>>().join("\n\n");
+                if let Some(e) = example {
+                    said.push_str("\n\nA page that uses it:\n\n");
+                    said.push_str(e.trim_end());
+                }
+                out::text(&if k > 0 { format!("\n{}", said) } else { said });
+            }
+            Err(e) => {
+                eprintln!("{}", e);
+                code = ExitCode::from(1);
+            }
+        }
+    }
+    code
+}
+
+/// `xtmd agents [<folder>]`: the files that tell coding agents how to write the folder's pages.
+fn agents_cmd(args: &[String], json: bool) -> ExitCode {
+    let named = positional(args);
+    if named.len() > 1 {
+        eprintln!("{}", help::of("agents").unwrap());
+        return ExitCode::from(2);
+    }
+    let root = std::path::PathBuf::from(named.first().map_or(".", |s| s.as_str()));
+    if !root.is_dir() {
+        eprintln!("{}: there is no such folder", root.display());
+        return ExitCode::from(2);
+    }
+    let has = |f: &str| args.iter().any(|a| a == f);
+    let mut would = false;
+    for (path, text) in agents::files(&root) {
+        if has("--stdout") {
+            out::text(&format!("==> {} <==\n{}", path, text));
+            continue;
+        }
+        let at = root.join(path);
+        let same = std::fs::read_to_string(&at).is_ok_and(|old| old == text);
+        let said = if same { "same" } else if has("--check") { "would change" } else { "written" };
+        if !same && !has("--check") {
+            if let Err(e) = out::write_file(&at.to_string_lossy(), text) {
+                eprintln!("{}", e);
+                return ExitCode::from(2);
+            }
+        }
+        would |= said == "would change";
+        if json {
+            out::text(&serde_json::json!({ "type": "file", "path": path, "result": said }).to_string());
+        } else {
+            out::text(&format!("{}: {}", path, said));
+        }
+    }
+    if would { ExitCode::from(1) } else { ExitCode::SUCCESS }
+}
+
 /// The commands, as `xtmd help` names them.
-const COMMANDS: &[&str] = &["fmt", "check", "parse", "compile", "decompile", "export", "md", "surface", "migrate", "lsp"];
+const COMMANDS: &[&str] = &["guide", "show", "agents", "fmt", "check", "parse", "compile", "decompile", "export", "md", "surface", "migrate", "lsp"];
 
 /// Flags written before the command (`xtmd --format json check …`), moved to after it, where each
 /// command reads them.
@@ -1034,6 +1164,9 @@ fn run(args: &[String]) -> ExitCode {
         }
     }
     match cmd {
+        "guide" => guide(json),
+        "show" => show_names(rest, json),
+        "agents" => agents_cmd(rest, json),
         "fmt" => fmt(rest),
         "parse" => parse_cmd(rest),
         "check" => check(rest),

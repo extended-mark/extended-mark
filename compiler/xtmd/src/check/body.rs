@@ -409,7 +409,10 @@ impl Checker {
                 // a slip of a local's name, or of a value in the file's scope
                 let mut known: Vec<String> = cx.scopes.iter().flatten().map(|l| l.name.clone()).collect();
                 known.extend(self.files[cx.file].scope.values.keys().cloned());
-                self.unknown(cx.file, codes::UNKNOWN_NAME, n.span, format!("there is no `{}` here", n.name), &n.name, known.iter().map(String::as_str));
+                self.unknown(cx.file, codes::UNKNOWN_NAME, n.span, match n.name.as_str() {
+                    "null" | "undefined" | "none" | "nil" => format!("there is no `{}` here: a value that may be missing has the type `opt<…>`, and is `opt.NONE` when it is; a text that isn't there yet is `\"\"`", n.name),
+                    _ => format!("there is no `{}` here", n.name),
+                }, &n.name, known.iter().map(String::as_str));
                 (ir::Expr::Num("0".into()), Ty::Err)
             }
         }
@@ -595,6 +598,52 @@ impl Checker {
 
     /// The fields a value has where it is read: a type parameter's, `self` in an interface fn
     /// included, are its bounds' interface fields.
+    /// The error for a field or a fn that a value doesn't have, with what it has, or what it takes to have it.
+    fn no_member(&mut self, cx: &Cx, t: &Ty, name: &ast::Ident, called: bool) {
+        let (file, t) = (cx.file, self.vars.resolve(t));
+        let (code, what) = if called { (codes::UNKNOWN_FN, "fn") } else { (codes::UNKNOWN_FIELD, "field") };
+        let said = format!("{} has no {} `{}`", self.show(&t), what, name.name);
+        let fields: Vec<String> = self.fields_in(cx, &t).into_iter().map(|(n, _)| n).collect();
+        let fns = self.fn_names(cx, &t);
+        let has = |n: &str, names: &[String]| names.iter().any(|x| x == n);
+        let instead = if let Ty::Opt(inner) = &t {
+            // what it would have, were it there
+            let inner = self.vars.resolve(&inner.clone());
+            let there = has(&name.name, &self.fields_in(cx, &inner).into_iter().map(|(n, _)| n).collect::<Vec<_>>()) || has(&name.name, &self.fn_names(cx, &inner));
+            let ty = self.show(&inner);
+            there.then(|| format!("it may not be there: take it out first, `if (let x: {} = …) {{ … }}`, or say what then, with `.or(…)`", ty))
+        } else if !called && has(&name.name, &fns) {
+            Some(format!("it is a fn, `{}()`", name.name))
+        } else if called && has(&name.name, &fields) {
+            Some(format!("it is a field, `{}`", name.name))
+        } else {
+            match (name.name.as_str(), &t) {
+                ("max", Ty::List(..)) => Some("the largest is `.sorted().last()`".to_string()),
+                ("min", Ty::List(..)) => Some("the smallest is `.sorted().first()`".to_string()),
+                ("reduce" | "fold", Ty::List(..)) => Some("add numbers up with `.map(…).sum()`, or go through it with `for`".to_string()),
+                ("for_each" | "each", Ty::List(..)) => Some("go through it with `for (x in …) { … }`".to_string()),
+                ("size" | "length" | "count", _) if !called && has("len", &fns) => Some("it is a fn, `len()`".to_string()),
+                _ => None,
+            }
+        };
+        match instead {
+            Some(i) => self.error(file, code, name.span, format!("{}: {}", said, i)),
+            None => {
+                let known = if called { fns } else { fields };
+                self.unknown(file, code, name.span, said, &name.name, known.iter().map(String::as_str));
+            }
+        }
+    }
+
+    /// The names of the fns a value of this type has in this file.
+    fn fn_names(&mut self, cx: &Cx, t: &Ty) -> Vec<String> {
+        let mut all: Vec<String> = self.methods.values().flat_map(|m| m.keys().cloned()).collect();
+        all.sort();
+        all.dedup();
+        all.retain(|n| !self.methods_of(cx.file, t, n, &cx.bounds).is_empty());
+        all
+    }
+
     pub(crate) fn fields_in(&mut self, cx: &Cx, t: &Ty) -> Vec<(String, Ty)> {
         let Ty::Param(p) = self.vars.resolve(t) else { return self.record_fields(t) };
         let Some(tp) = cx.bounds.iter().find(|b| b.name == p) else { return Vec::new() };
@@ -744,8 +793,7 @@ impl Checker {
             }
             None => {
                 if !t.is_err() {
-                    let s = self.show(&t);
-                    self.error(file, codes::UNKNOWN_FIELD, name.span, format!("{} has no field `{}`", s, name.name));
+                    self.no_member(cx, &t, name, false);
                 }
                 let _ = span;
                 (x, Ty::Err)
@@ -936,7 +984,8 @@ impl Checker {
                             }
                             None => {
                                 let s = self.show(&other);
-                                self.error(file, codes::MISMATCH, span, format!("`{}` works on numbers, or on a type that fits numeric or scaled; not on {}", o.text(), s));
+                                let instead = if other == Ty::Text { ": texts are put together in one, `\"\\{a} \\{b}\"`" } else { "" };
+                                self.error(file, codes::MISMATCH, span, format!("`{}` works on numbers, or on a type that fits numeric or scaled; not on {}{}", o.text(), s, instead));
                                 (a, Ty::Err)
                             }
                         }
@@ -1082,8 +1131,7 @@ impl Checker {
                     return self.apply_value(cx, fx, ft, args, span, None);
                 }
                 if !rt.is_err() {
-                    let s = self.show(&rt);
-                    self.error(file, codes::UNKNOWN_FN, name.span, format!("{} has no fn `{}`", s, name.name));
+                    self.no_member(cx, &rt, name, true);
                 }
                 (ir::Expr::Num("0".into()), Ty::Err)
             }
@@ -1587,7 +1635,7 @@ impl Checker {
                 let before = self.diags.len();
                 let Some((p, t)) = self.place(cx, place) else {
                     if self.diags.len() == before {
-                        self.error(file, codes::NOT_MUT, place.span, "only a `mut` variable, a field of one, or a `mut` input can be assigned");
+                        self.error(file, codes::NOT_MUT, place.span, "only a `mut` variable, a field of one, or a `mut` input can be assigned: one written with `let` never changes, `mut n: number = 0;` does");
                     }
                     return Vec::new();
                 };

@@ -29,6 +29,10 @@ xtmd md page.xtmd             # the page as Markdown
 xtmd export docs --out dist --engine ./web   # the files an engine makes: IR in, files out
 xtmd migrate docs/            # a tree moved from the release before (its xtmd.toml says which), and
                               # documents brought up to the packs they use
+xtmd compile page.xtmd --streaming   # a text still being written: only its unfinished end is forgiven
+xtmd guide                    # the language on one page, for an agent (or anybody) who writes it
+xtmd show card                # a block or a widget: its inputs, and a page that uses it
+xtmd agents                   # tells a folder's coding agents about xtmd: AGENTS.md and a skill
 xtmd lsp                      # the language server, for an editor
 xtmd help <command>           # each command's flags and an example
 ```

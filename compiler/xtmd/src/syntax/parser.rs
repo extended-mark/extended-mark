@@ -217,7 +217,11 @@ impl<'a> Parser<'a> {
         match self.peek() {
             Ok(t) => {
                 let t = t.clone();
-                Diagnostic::error(codes::EXPECTED, t.span, format!("expected {}, found {}", what, describe(self.src, &t)))
+                let what = match crate::syntax::habits::instead(self.src, t.span.start as usize) {
+                    Some(h) => format!("expected {}, found {}: {}", what, describe(self.src, &t), h),
+                    None => format!("expected {}, found {}", what, describe(self.src, &t)),
+                };
+                Diagnostic::error(codes::EXPECTED, t.span, what)
             }
             Err(d) => d,
         }
@@ -249,7 +253,11 @@ impl<'a> Parser<'a> {
         Diagnostic::error(
             codes::MISSING_SEMICOLON,
             Span::at(self.prev_end),
-            format!("every statement ends with `;`: expected `;` here, found {}", found),
+            if self.src[..self.prev_end as usize].rsplit('\n').next().is_some_and(|l| l.trim_start().starts_with("while")) {
+                "there is no while loop: a loop walks a list or a range, `for (i in 0..10) {`".to_string()
+            } else {
+                format!("every statement ends with `;`: expected `;` here, found {}", found)
+            },
         )
     }
 
@@ -273,7 +281,11 @@ impl<'a> Parser<'a> {
             Tok::Kw(k) => Err(Diagnostic::error(
                 codes::KEYWORD_AS_NAME,
                 t.span,
-                format!("`{}` is a keyword, so it can't be {}, after a dot included", k.word(), what),
+                match (k, crate::syntax::habits::instead_of_keyword(k.word())) {
+                    (Kw::Else, _) => "`else` goes on with the block it ends: `} else {`".to_string(),
+                    (_, Some(other)) => format!("`{}` is a keyword, so it can't be {}, after a dot included: take another word everywhere, such as `{}`", k.word(), what, other),
+                    _ => format!("`{}` is a keyword, so it can't be {}, after a dot included: take another word everywhere", k.word(), what),
+                },
             )),
             _ => Err(self.unexpected(what)),
         }
@@ -1099,6 +1111,10 @@ impl<'a> Parser<'a> {
                 ))
             }
             _ => {
+                if !external && matches!(self.kind(), Ok(Tok::P(P::At)) | Ok(Tok::Kw(Kw::For)) | Ok(Tok::Kw(Kw::If))) {
+                    let at = self.here()?;
+                    return Err(Diagnostic::error(codes::EXPECTED, at, "what a widget draws stands in its `view { … }`"));
+                }
                 return Err(self.unexpected(if external {
                     "an extern widget's body: slot, event, tokens, uses, least, require, warn or markdown"
                 } else {

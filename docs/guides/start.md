@@ -54,6 +54,16 @@ xtmd check party.xtmd
 
 Each error says its line, what is wrong and often how to put it right. `xtmd fmt party.xtmd` writes the file in the one layout everybody's has. For an editor, `xtmd lsp` is the language server, and there is a VS Code extension.
 
+To see what there is, `xtmd show` lists every block and widget, and `xtmd show card` prints one with a page that uses it.
+
+## With a coding agent
+
+```sh
+xtmd agents
+```
+
+This tells the agents that work in your folder what to run: a part of `AGENTS.md`, and a skill. They read the language from `xtmd guide`, one short page that always fits the `xtmd` you have.
+
 ## Put it in your app
 
 Compile the page to its IR, which is JSON, and give that to your framework's package. With React:

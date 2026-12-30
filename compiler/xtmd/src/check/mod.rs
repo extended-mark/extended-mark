@@ -528,11 +528,18 @@ impl Checker {
     /// the message, as the fix, and as the edit that writes it, so an editor fixes it in a click.
     pub(crate) fn unknown<'a>(&mut self, file: usize, code: &'static str, span: Span, message: String, want: &str, known: impl IntoIterator<Item = &'a str>) {
         let path = self.files[file].path.clone();
-        let d = match closest(want, known) {
+        let known: Vec<&str> = known.into_iter().collect();
+        let habit = crate::syntax::habits::other_names(want).iter().find(|n| known.contains(n)).copied();
+        let d = match habit.or_else(|| closest(want, known.iter().copied())) {
             Some(m) => {
                 let m = m.to_string();
                 Diagnostic::error(code, span, format!("{}: did you mean `{}`?", message, m)).with_fix(m.clone()).with_edit(span, m)
             }
+            // few enough to read: all there is
+            None if matches!(code, codes::UNKNOWN_CASE | codes::UNKNOWN_INPUT | codes::UNKNOWN_FIELD | codes::UNKNOWN_FN) && (1..=40).contains(&known.len()) => {
+                Diagnostic::error(code, span, format!("{}: it has {}", message, listed(&known)))
+            }
+            None if code == codes::UNKNOWN_CASE && !known.is_empty() => Diagnostic::error(code, span, format!("{}: `xtmd show` prints them all", message)),
             None => Diagnostic::error(code, span, message),
         };
         self.report(Found { file: path, diagnostic: d });
@@ -1495,6 +1502,15 @@ pub(crate) fn closest<'a>(want: &str, names: impl IntoIterator<Item = &'a str>) 
         None
     } else {
         best.map(|(n, _)| n)
+    }
+}
+
+/// Names in a sentence: `a`, `b` and `c`.
+pub(crate) fn listed(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => format!("`{}`", one),
+        [most @ .., last] => format!("{} and `{}`", most.iter().map(|n| format!("`{}`", n)).collect::<Vec<_>>().join(", "), last),
     }
 }
 

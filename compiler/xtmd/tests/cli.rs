@@ -623,7 +623,7 @@ fn every_command_has_its_own_help_and_xtmd_says_its_version() {
     assert!(out.contains("usage: xtmd <command>") && out.contains("Exit codes: 0 done"), "{}", out);
     let (code, out, _) = xtmd(&["--version"]);
     assert_eq!((code, out.trim().to_string()), (0, format!("xtmd {} (Extended Mark 0.4; IR 4, resolved IR {})", env!("CARGO_PKG_VERSION"), xtmd::check::RIR_VERSION)));
-    for cmd in ["fmt", "check", "parse", "compile", "decompile", "export", "md", "surface", "migrate"] {
+    for cmd in ["guide", "show", "agents", "fmt", "check", "parse", "compile", "decompile", "export", "md", "surface", "migrate"] {
         let args: Vec<&str> = cmd.split(' ').chain(["--help"]).collect();
         let (code, out, err) = xtmd(&args);
         assert_eq!(code, 0, "{}: {}", cmd, err);
@@ -639,7 +639,7 @@ fn every_command_has_its_own_help_and_xtmd_says_its_version() {
     assert!(!dir.join("shelf/surfaces").exists());
     let (code, _, err) = xtmd(&["frobnicate"]);
     assert_eq!(code, 2);
-    assert!(err.contains("xtmd has no command frobnicate: the commands are fmt, check"), "{}", err);
+    assert!(err.contains("xtmd has no command frobnicate: the commands are guide, show, agents, fmt, check"), "{}", err);
 }
 
 #[test]

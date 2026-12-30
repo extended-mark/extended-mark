@@ -1,0 +1,5 @@
+@@@
+@frame(direction = direction.ACROSS, align = align.CENTER) {
+    @icon(name = glyph.CLOCK, tone = color.WARN);
+    @label(value = "Two days left");
+}

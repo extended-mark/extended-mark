@@ -24,6 +24,7 @@ compiler/xtmd/src/syntax/     text to a lossless syntax tree, and back
   markdown.rs         Markdown's blocks (CommonMark, GitHub's tables, tasks, footnotes)
   ast.rs              the tree
   printer.rs          xtmd fmt
+  habits.rs           what people write from other languages, and what it is here
   names.rs            the names an expression reads, replaced, bracketed where they need it
   diag.rs             diagnostics, and the codes the reader reports
   span.rs             byte spans, lines and columns
@@ -56,6 +57,7 @@ compiler/xtmd/src/check/      names, types, rules; gives whole IR
 compiler/xtmd/src/decompile/  a resolved IR printed back as source, in fmt's layout (xtmd decompile)
   ir.rs               an IR read as a resolved IR's file, with what it doesn't keep
 compiler/xtmd/src/live/       the compiler embedded, core compiled once; `Live` follows a text
+  streaming.rs        a text still arriving: where it can be cut to be a page
 compiler/xtmd/src/migrate/    text and IR brought up to a version
   packs/              a pack's migration applied to a file's resolved IR, then printed in fmt's layout:
                       mod.rs (the walk, each statement), values.rs (values worked out, or the code
@@ -76,6 +78,7 @@ compiler/xtmd/src/cli/        the command
   engine.rs           xtmd export --engine
   migrate.rs          xtmd migrate; migrate_ir.rs (*.ir.json); examples.rs (a pack's examples)
   surface.rs          xtmd surface
+  show.rs, agents.rs  xtmd guide and xtmd show; xtmd agents. What they print is examples/blocks
 
 compiler/schemagen/ xtmd-schemagen: schemas/ to Rust and TypeScript types
 compiler/wasm/      xtmd-wasm: the compiler for the browser; build.sh, zig/ (C compiler for wasm)
