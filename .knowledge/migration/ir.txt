@@ -5,4 +5,4 @@ holds no comment, so what a person must look at is said beside it (ir::migrate_s
 <page>.todo.txt) and the run exits 3: such as a pack's own extern widgets, whose renderer a step can't move.
 Saved page data isn't migrated: `$state` put back with a field renamed or retyped is refused whole,
 naming it (runtime/rust/tests/host.rs, runtime/typescript/test/host.test.mjs).
-A step is written when a version has shipped. IR 4 hasn't: change it, and the step from 3 with it.
+A step is written when a version has shipped. IR 4 has, in 0.4.0: a change to it is IR 5, with a step.
