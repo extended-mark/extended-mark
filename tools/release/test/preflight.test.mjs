@@ -112,6 +112,8 @@ test("a release whose files mean the same as the one before's keeps that one's s
   assert.deepEqual(migrationFindings("0.4.2", all, { ...tree, same: ["0.4.1"] }).errors, []);
   assert.match(migrationFindings("0.4.2", all, { ...tree, same: ["0.4.1"] }).ok, /0\.4\.0 moves.*0\.4\.1 means the same/);
   assert.match(migrationFindings("0.4.2", all, tree).errors[0], /is v0\.4\.0's front end, not v0\.4\.1's/);
+  // a clone without tags, as CI's checkout is, knows of no release before
+  assert.deepEqual(migrationFindings("0.4.2", [], { ...tree, same: ["0.4.1"] }).errors, []);
   // one left there after its step went is found
   assert.match(migrationFindings("0.4.3", [...all, "v0.4.2"], { ...tree, copied: "v0.4.2", reads: "0.4.2", same: ["0.4.1"] }).errors[0], /SAME names 0\.4\.1, which isn't a release right before 0\.4\.3/);
 });

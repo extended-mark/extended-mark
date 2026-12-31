@@ -83,9 +83,9 @@ export function migrationFindings(version, tags, { copied, reads, step, ready, c
     plainly.push(before.slice(1));
     before = releaseBefore(before.slice(1), tags);
   }
+  if (!before) return { errors, ok: `${version} is the first release: there is nothing to migrate from` };
   const stray = same.filter((r) => !plainly.includes(r));
   if (stray.length) errors.push(`readers::SAME names ${stray.join(", ")}, which ${stray.length === 1 ? "isn't a release" : "aren't releases"} right before ${version}`);
-  if (!before) return { errors, ok: `${version} is the first release: there is nothing to migrate from` };
   const plain = before.slice(1);
   if (copied !== before) errors.push(`compiler/xtmd/previous/ ${copied ? `is ${copied}'s front end` : "holds no front end"}, not ${before}'s: run node tools/release/previous.mjs ${before}`);
   if (reads !== plain) errors.push(`readers::PREVIOUS (compiler/xtmd/src/migrate/readers/mod.rs) is "${reads}", not "${plain}"`);
