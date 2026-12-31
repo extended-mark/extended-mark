@@ -1,7 +1,8 @@
 # Moving a tree to a new release
 
 A release of Extended Mark may change the language. A release moves what was written for the release
-right before it, and nothing older: a tree further back is moved by each release in between, in turn,
+right before it, and nothing older (a release that changes nothing in the files goes on moving what the one
+before it moved, as 0.4.2 does): a tree further back is moved by each release in between, in turn,
 patch releases too. It moves it by what each release understands of it, never by searching its text,
 and every file of the tree moves or none does. Spec page 6 ("A release moves what was written for the
 release right before it") says what it means; this guide says how to run it, and how a release that
@@ -63,9 +64,20 @@ in prose). The file is written even when it doesn't compile yet, and what it doe
 said beside its TODOs; the TODO is yours to finish. A run that writes one exits with 3, so a script
 can't miss it.
 
-## From 0.4.0 to 0.4.1
+**What doesn't compile afterwards.** A file with an error and no TODO stops the run, and nothing is written. Each
+error is said once, with its line in the file as it would be written, which `--diff` shows. `--allow-todos` writes the
+tree with a TODO above each place that doesn't compile, and `--allow-errors` writes it as it is; both exit with 3.
 
-`xtmd = "0.4.0"` in the tree's `xtmd.toml`, then 0.4.1's `xtmd migrate`. A page is laid out with frames now
+**Uncommitted changes.** A file with edits that git doesn't hold isn't written over, and then nothing is written:
+commit them first, or give `--allow-dirty`.
+
+**One page, or a report.** `xtmd migrate page.xtmd --stdout` prints the page and writes nothing. `--report run.md` (or
+`run.json`) keeps what the run said.
+
+## From 0.4.0 to 0.4.2
+
+`xtmd = "0.4.0"` in the tree's `xtmd.toml`, then 0.4.2's `xtmd migrate`. (0.4.1's stopped on some trees, so go past
+it. A tree already written for 0.4.1 means the same in 0.4.2: only its `xtmd.toml` changes.) A page is laid out with frames now
 (page 5, "Frames"), so `row`, `column`, `flex`, `grid`, `cell`, `stack`, `pane`, the wrappers (`grow`, `min_size` and
 the others) and the `frame` with a title are gone. A tree of 0.4.0:
 
@@ -126,16 +138,20 @@ What it moves:
 - `grow` around one child is `room.TO`, and around each of them `shares`. A `grid` of equal columns is `columns`.
 - The `frame` with a title is a `section` in a `card`, with its actions beside the title where it had any.
 - A pack's `uses core@2` is `uses core@3`.
+- A name of core's that your files have for something else is imported under another: with a record `card` of yours,
+  core's is `import core.card as core_card;` and `@core_card`.
+- A row with `wrap = false` is `narrow = narrow.KEEP`, and a `label` with it stays as it was, where a phone has the
+  room. Where it hasn't, that text or that row may wrap now, and the run says which file has one.
 
 What it leaves for you, with a TODO saying why: a cell that stood over several columns or in a place it named,
 children that stood on one another, columns of widths of their own, and a direction or a count that was worked out as
 the page ran.
 
-A page may not compile afterwards where it never fitted a phone: 0.4.1 refuses a frame that would break on a page 320
+A page may not compile afterwards where it never fitted a phone: 0.4.2 refuses a frame that would break on a page 320
 wide, and says which. It is written all the same when there is a TODO in it; otherwise nothing is, until the page is
 changed.
 
-A pack the tree only uses (given with `--pack`) that 0.4.1 doesn't take as it is stops the run: migrate the pack
+A pack the tree only uses (given with `--pack`) that 0.4.2 doesn't take as it is stops the run: migrate the pack
 first, then what uses it.
 
 A widget of your own may now have the name of one of core's blocks (`section`, `items`, `form`): yours is the one the
@@ -167,6 +183,10 @@ Each release carries the front end of the release before it, and one step from i
 6. **On.** `rir::READY` says the step is whole. The release check (`tools/release/preflight.mjs`, in the
    release dry run and the pre-commit checks) refuses a release without the release before's front
    end, its step on, and its corpus.
+
+A release that changes nothing in the files keeps the front end and the step it finds, and names the release before it
+in `readers::SAME` (`compiler/xtmd/src/migrate/readers/mod.rs`): a tree written for that one needs no step, and one the
+release before couldn't move still can be. The next release that takes a step of its own empties the list.
 
 A change to a command or a flag works the same way, one release at a time: the release that moves it
 keeps the old name only to say where it went, and the next one removes it. The table in

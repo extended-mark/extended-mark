@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use xtmd::check::{compile_core, compile_on, compile_rir, Checker, Source};
-use xtmd::migrate::pipeline::{plan, Checked, Plan};
+use xtmd::migrate::pipeline::{plan, Allow, Checked, Failed, Plan};
 use xtmd::migrate::readers::{Read, Reader};
 use xtmd::migrate::rir::{self, Asked, Step};
 
@@ -157,8 +157,8 @@ fn step(run: fn(&mut Value, &mut Asked) -> Result<(), Vec<String>>) -> Step {
 fn run(run: fn(&mut Value, &mut Asked) -> Result<(), Vec<String>>, answers: &[(&str, &str)], sources: Vec<Source>) -> Plan {
     let base = base();
     let read = MadeUp { base: base.clone() }.read(&sources, &[]).unwrap();
-    let check = |printed: &[Source]| -> BTreeMap<String, Result<Checked, Vec<String>>> { xtmd::cli::migrate_rir::compile_all(&base, &[], printed) };
-    plan(read, Some(&step(run)), answers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), &check)
+    let check = |printed: &[Source]| -> BTreeMap<String, Result<Checked, Failed>> { xtmd::cli::migrate_rir::compile_all(&base, &[], printed) };
+    plan(read, Some(&step(run)), answers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), Allow::default(), &check)
 }
 
 fn text<'a>(p: &'a Plan, path: &str) -> &'a str {
@@ -213,7 +213,7 @@ fn a_step_is_held_to_the_schema_on_both_sides() {
     // and without the step from the release before, a resolved IR of it can't be moved
     let base = base();
     let read = MadeUp { base: base.clone() }.read(&tree()[2..], &[]).unwrap();
-    let p = plan(read, None, BTreeMap::new(), &|_| BTreeMap::new());
+    let p = plan(read, None, BTreeMap::new(), Allow::default(), &|_| BTreeMap::new());
     assert_eq!(p.refused, ["the resolved IR 0.3.9 read: it is rir 1, and this xtmd reads rir 2"]);
 }
 
@@ -253,7 +253,7 @@ fn a_document_that_doesnt_compile_after_is_refused() {
     }
     let p = run(renames_the_pack, &[], tree());
     assert!(!p.ready());
-    assert!(p.refused.iter().any(|r| r.starts_with("books.xtmd: what was printed doesn't compile")), "{:?}", p.refused);
+    assert!(p.refused.iter().any(|r| r.starts_with("books.xtmd:") && r.contains(": what was printed doesn't compile")), "{:?}", p.refused);
 }
 
 #[test]
@@ -349,7 +349,7 @@ fn xtmd_migrate_plans_then_writes_every_file_or_none_and_says_what_is_left() {
 fn a_tree_of_any_release_but_the_one_before_or_this_one_is_refused_by_name() {
     let previous = xtmd::migrate::readers::PREVIOUS;
     for (release, code, says) in [
-        ("0.3.1", 1, format!("the tree is written for xtmd 0.3.1, and this xtmd ({}) moves only a tree written for {}, the release before it", env!("CARGO_PKG_VERSION"), previous)),
+        ("0.3.1", 1, format!("the tree is written for xtmd 0.3.1, and this xtmd ({}) moves only a tree written for {}", env!("CARGO_PKG_VERSION"), previous)),
         ("0.3.0", 1, "tools/migrate/chain.py".to_string()),
         ("9.0.0", 2, "which is newer than this xtmd".to_string()),
         ("three", 2, "isn't a release of xtmd".to_string()),

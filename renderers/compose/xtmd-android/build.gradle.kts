@@ -50,7 +50,7 @@ afterEvaluate {
                 from(components["release"])
                 groupId = "xtmd"
                 artifactId = "xtmd-android"
-                version = "0.4.1"
+                version = "0.4.2"
             }
         }
         repositories { maven { url = uri(rootProject.layout.buildDirectory.dir("repo")) } }

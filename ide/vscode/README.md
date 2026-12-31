@@ -49,7 +49,7 @@ renderer's behaviour (events, keyboard, roles).
 npm install
 npm test              # builds dist/ (types checked first), then the grammar and language tests
 npm run vscode        # VS Code itself (downloaded into .vscode-test), driven and photographed into test/out
-npm run package       # xtmd-0.4.1.vsix
+npm run package       # xtmd-0.4.2.vsix
 ```
 
 `npm run vscode` needs a screen; on a box without one, run it under Xvfb:

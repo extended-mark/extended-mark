@@ -73,11 +73,19 @@ export function releaseBefore(version, tags) {
 
 /** Whether `version` can move a tree written for the release before it, from what the tree holds: the
  * tag compiler/xtmd/previous/ was copied from (`copied`), the release the readers read (`reads`), whether
- * there is a step and it is on (`step`, `ready`), and the corpus folders of checks/ (`corpora`). */
-export function migrationFindings(version, tags, { copied, reads, step, ready, corpora }) {
+ * there is a step and it is on (`step`, `ready`), the corpus folders of checks/ (`corpora`), and the releases whose
+ * files mean the same to this one (`same`): their trees need no step, so the one before them is moved. */
+export function migrationFindings(version, tags, { copied, reads, step, ready, corpora, same = [] }) {
   const errors = [];
-  const before = releaseBefore(version, tags);
+  let before = releaseBefore(version, tags);
+  const plainly = [];
+  while (before && same.includes(before.slice(1))) {
+    plainly.push(before.slice(1));
+    before = releaseBefore(before.slice(1), tags);
+  }
   if (!before) return { errors, ok: `${version} is the first release: there is nothing to migrate from` };
+  const stray = same.filter((r) => !plainly.includes(r));
+  if (stray.length) errors.push(`readers::SAME names ${stray.join(", ")}, which ${stray.length === 1 ? "isn't a release" : "aren't releases"} right before ${version}`);
   const plain = before.slice(1);
   if (copied !== before) errors.push(`compiler/xtmd/previous/ ${copied ? `is ${copied}'s front end` : "holds no front end"}, not ${before}'s: run node tools/release/previous.mjs ${before}`);
   if (reads !== plain) errors.push(`readers::PREVIOUS (compiler/xtmd/src/migrate/readers/mod.rs) is "${reads}", not "${plain}"`);
@@ -85,7 +93,7 @@ export function migrationFindings(version, tags, { copied, reads, step, ready, c
   else if (!ready) errors.push(`the step from ${plain} isn't on (rir::READY): xtmd migrate wouldn't take it`);
   const corpus = `migrate-${plain.split(".").slice(0, 2).join(".")}`;
   if (!corpora.includes(corpus)) errors.push(`checks/${corpus}/ has no corpus of ${plain}'s files: the step is tested on none`);
-  return { errors, ok: errors.length ? null : `a tree written for ${plain} moves: its front end, its step, on, and checks/${corpus}/` };
+  return { errors, ok: errors.length ? null : `a tree written for ${plain} moves: its front end, its step, on, and checks/${corpus}/${plainly.length ? `; one written for ${plainly.join(" or ")} means the same` : ""}` };
 }
 
 /** What migrationFindings reads, from this repository. */
@@ -95,6 +103,7 @@ export function migrationTree(root = repo) {
   return {
     copied: read("compiler/xtmd/previous/mod.rs").match(/pub const TAG: &str = "([^"]+)"/)?.[1] ?? null,
     reads: read("compiler/xtmd/src/migrate/readers/mod.rs").match(/pub const PREVIOUS: &str = "([^"]+)"/)?.[1] ?? null,
+    same: [...(read("compiler/xtmd/src/migrate/readers/mod.rs").match(/pub const SAME: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]),
     step: /pub static STEP: Option<Step> = Some\(/.test(rir),
     ready: /pub const READY: bool = true;/.test(rir),
     corpora: existsSync(join(root, "checks")) ? readdirSync(join(root, "checks")).filter((d) => existsSync(join(root, "checks", d, "expected.tsv"))) : [],

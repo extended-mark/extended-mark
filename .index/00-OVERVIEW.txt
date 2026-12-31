@@ -40,6 +40,7 @@ THE TREE
   VERSION                 the release's version; tools/release/bump.mjs raises it everywhere
   README.md, CLAUDE.md    for people, for agents
   FRAMES.md               a plan, not the spec: UI blocks, frames, and a check that a layout holds
+  FLOWS.md                the plan for what comes next: flows, drawn by the host. Start there to continue
   install.sh, install.ps1 one-line installers of the xtmd binary
 
 THE SHORTEST WAY THROUGH THE CODE

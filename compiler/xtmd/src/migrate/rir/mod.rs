@@ -14,6 +14,7 @@ use crate::migrate::ir::schema;
 
 pub mod core;
 mod layout;
+mod names;
 pub(crate) mod walk;
 
 /// The resolved IR's version this xtmd prints.

@@ -10,8 +10,8 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-xtmd-runtime = { path = "../rust", version = "0.4.1" }
-xtmd = { path = "../../compiler/xtmd", version = "0.4.1", default-features = false }
+xtmd-runtime = { path = "../rust", version = "0.4.2" }
+xtmd = { path = "../../compiler/xtmd", version = "0.4.2", default-features = false }
 
 [dev-dependencies]
 xtmd = { path = "../../compiler/xtmd", default-features = false, features = ["compiler"] }

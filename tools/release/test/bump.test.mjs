@@ -29,6 +29,7 @@ const tree = {
   "ide/vscode/package.json": json({ name: "xtmd", publisher: "extended-mark", version: "0.3.1" }),
   "ide/vscode/README.md": "npm run package       # xtmd-0.3.1.vsix\n",
   "schemas/examples/counter.ir.json": json({ ir: 3, meta: { xtmd: "0.3.1" } }),
+  "schemas/examples/counter.rir.json": '{"rir":2,"xtmd":"0.3.1"}\n',
   "tools/release/README.md": "Every package and crate carries the release's version (0.3.1); …\n",
   "compiler/xtmd/src/migrate/mod.rs": 'pub const FIRST: &str = "0.3.0";\n',
 };
@@ -51,6 +52,7 @@ test("bump raises every place it owns, and nothing else", () => {
   assert.match(read("compiler/xtmd/Cargo.toml"), /anyhow = \{ version = "0\.3\.1" \}/, "a crates.io dependency of the same number");
   assert.match(read("compiler/Cargo.lock"), /name = "xtmd-ir"\nversion = "0\.4\.0"/);
   assert.match(read("compiler/Cargo.lock"), /name = "anyhow"\nversion = "0\.3\.1"\nsource/, "crates.io's entry in the lock");
+  assert.equal(read("schemas/examples/counter.rir.json"), '{"rir":2,"xtmd":"0.4.0"}\n', "written on one line, without spaces");
   const pkg = JSON.parse(read("compiler/npm/extended-mark/package.json"));
   assert.equal(pkg.version, "0.4.0");
   assert.equal(pkg.optionalDependencies["@extended-mark/cli-linux-x64"], "0.4.0");

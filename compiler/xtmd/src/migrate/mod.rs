@@ -13,6 +13,7 @@ use crate::syntax::{parse, Entry, Lines};
 
 mod externs;
 pub mod ir;
+mod fit;
 pub mod pipeline;
 pub mod readers;
 pub mod rir;

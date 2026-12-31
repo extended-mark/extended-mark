@@ -27,21 +27,23 @@ pub(crate) const USAGE: &str = "usage: xtmd migrate [<file|folder>…] [--pack a
   --check        the same, and fails (exit 1) if anything would change: for CI
   --diff         the change as a unified diff on stdout (xtmd.toml's too), the summary on stderr
   --stdout       one document's result on stdout, written nowhere (what it says goes to stderr)
-  --yes          writes, without a terminal; --allow-dirty writes files with uncommitted changes too
+  --yes          writes, without a terminal; a file with uncommitted changes isn't written over
+                 unless --allow-dirty is given too
   --allow-todos  what a migration can't do is left as it was, with a TODO above it, and written
                  (even where that code doesn't compile); the run exits 3, for a person to look
   --allow-errors writes a file that doesn't compile afterwards, and exits 3 too
   --report f     the whole run, as Markdown (f.md) or JSON (f.json)
   --from kit@1   the version the files are written for, where nothing says (xtmd.toml's [uses] does)
   xtmd.toml's xtmd = \"…\" says the release the tree is written for, and [uses] each pack's
-  version; a run that moves the tree writes both. This xtmd moves only a tree written for the release
-  right before it (one that says none is taken as that one, and told so); a tree further back is
+  version; a run that moves the tree writes both. This xtmd moves a tree written for 0.4.0 (one that
+  says none is taken as that one, and told so), and one for 0.4.1 needs no change; a tree further back is
   moved by each release in between, in turn (tools/migrate/chain.py), and one of any other release is
-  refused. The release before reads it with its own front end, built into this command; its resolved
+  refused. 0.4.0 reads it with its own front end, built into this command; its resolved
   IR is moved one step, every file printed again, and compiled back to what the step made. A document
   whose Markdown changed is a warning. A step's question is answered in --answers as
   [steps] \"id\" = \"answer\"; what no step can move is written with a TODO above it, listed, and the
-  run exits 3. Then every file is written, or none.
+  run exits 3. Then every file is written, or none; each
+  error is said once, at its line in the file as it would be written (--diff shows it).
   An IR file (xtmd migrate page.ir.json) is brought to the version this xtmd's runtimes read, one way,
   in place; one that can't be keeps its file, and is told what is missing.
   --format json prints a JSON line for each file, note and question, then the summary, and asks
@@ -732,7 +734,7 @@ fn bump_config(path: &Path, to: &BTreeMap<String, u32>) -> std::io::Result<()> {
 }
 
 /// The files among these with uncommitted changes, or `None` outside git.
-fn git_dirty(paths: &[&Path]) -> Option<Vec<PathBuf>> {
+pub(crate) fn git_dirty(paths: &[&Path]) -> Option<Vec<PathBuf>> {
     let dir = paths.first()?.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let inside = std::process::Command::new("git").arg("-C").arg(dir).args(["rev-parse", "--is-inside-work-tree"]).output().ok()?;
     if !inside.status.success() {
