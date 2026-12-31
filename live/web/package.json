@@ -1,6 +1,6 @@
 {
   "name": "@extended-mark/live",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "What every live Extended Mark document on the web shares: a document's text compiled in the browser by @extended-mark/wasm into the IR a renderer draws, the last page that compiled kept while a draft has errors",
   "license": "MIT",
   "homepage": "https://github.com/extended-mark/extended-mark",

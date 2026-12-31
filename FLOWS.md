@@ -1,6 +1,7 @@
-# Flows: the plan for 0.4.2
+# Flows: the plan
 
-**Status, 30 December 2026: a plan, nothing built.** Absolutes are on hold, by Mujtaba's word; what was planned for them is at
+**Status, 31 December 2026: a plan, on hold by Mujtaba's word; nothing built.** 0.4.2 went to the migration's fixes, so flows
+go into a later release. Absolutes are on hold, by Mujtaba's word; what was planned for them is at
 the end. This file is all you need besides the repository. `docs/specs` says what the language can do today.
 
 ## The idea
@@ -171,24 +172,25 @@ Networks with groups, zooming, a worker and kept places, as in the reference. Un
 
 | | Recommended | Else |
 |---|---|---|
-| Does 0.4.2 draw large maps itself? | No, steps only. Hosts can bring their own from the start | Yes: 0.4.2 waits for the largest piece of work here |
+| Does the first release with flows draw large maps itself? | No, steps only. Hosts can bring their own from the start | Yes: it waits for the largest piece of work here |
 
 **Decided by Mujtaba, 30 December 2026:** a node holds any widget or frame, not only text; nodes and arrows are written in the
 flow's block, not as lists of records. Settled before and still so: on a narrow page our layout runs downwards; arrows may go
 back; `flow` is no reserved word.
 
-## Releasing 0.4.2
+## Releasing them
 
 `tools/release/README.md` has the whole list. What to know beforehand:
 
-- **The step from 0.4.0 makes way for one from 0.4.1.** The repository holds one older front end. `node tools/release/previous.mjs
-  v0.4.1` replaces 0.4.0's, `readers::PREVIOUS` becomes 0.4.1, and 0.4.0's step goes, with `compiler/xtmd/tests/migrate_040.rs` and what
-  `migrate_previous.rs` expects of it. Trees from 0.4.0 go through 0.4.1's xtmd first (`tools/migrate/chain.py`).
-- **The files to test the step on go into `checks/migrate-0.4`, in place of 0.4.0's.** The release check looks for that name, made
+- **Trees from 0.4.0 or not.** 0.4.2 moves 0.4.0's trees itself, and takes 0.4.1's as they are (`readers::SAME`). If flows change
+  nothing in the files there are, name 0.4.2 there too and keep the step. If they need a step of their own, `node
+  tools/release/previous.mjs v0.4.2` replaces 0.4.0's front end, `readers::PREVIOUS` becomes 0.4.2, `SAME` is empty, and 0.4.0's step
+  goes, with `compiler/xtmd/tests/migrate_040.rs`; trees from 0.4.0 then go through 0.4.2 (`tools/migrate/chain.py`).
+- **The files a new step is tested on go into `checks/migrate-0.4`, in place of 0.4.0's.** The release check looks for that name, made
   of the first two numbers, and can't tell whose files are in it: it passes with 0.4.0's still there.
 - **`main` takes a merge request only from `staging` itself**, and merging it publishes. Only with Mujtaba's word.
 - **After a failed publish**, use "Re-run failed jobs", never "Re-run all jobs".
-- **The site** raises itself to a new release within about an hour. 0.4.2 is the first time for real: watch it.
+- **The site** raises itself to a new release within about an hour. Watch it the first times.
 
 ## On hold: absolutes
 
@@ -198,6 +200,6 @@ picking it up, ask whether it should go the way of flows, as a widget the host d
 
 ## Smaller things left over
 
-- **A form's labels beside their fields** on wide pages, and **a block of tabs**: meant for 0.4.2 if there is room.
+- **A form's labels beside their fields** on wide pages, and **a block of tabs**: if there is room.
 - **A server that lets AI tools call xtmd** (MCP). `llms.txt` was considered and turned down.
 - **Text at 200% on a phone**: the frames' check holds from 640 wide, not from 320.

@@ -39,6 +39,8 @@ impl Reader for Previous {
     fn read(&self, files: &[Source], packs: &[Source]) -> Result<Read, Vec<String>> {
         let own: Vec<&Source> = files.iter().filter(|f| !crate::migrate::is_doc(&f.path)).collect();
         let (mut all, mut markdown, mut errors, mut top) = (Vec::new(), BTreeMap::new(), Vec::new(), None);
+        // every file's packs: each is compiled with those it uses
+        let mut packs_read: Vec<Value> = Vec::new();
         for f in files {
             let doc = crate::migrate::is_doc(&f.path);
             let mut world: Vec<old::Source> = packs.iter().map(old_source).collect();
@@ -66,6 +68,11 @@ impl Reader for Previous {
                     }
                 }
             }
+            for p in r["packs"].as_array().into_iter().flatten() {
+                if !packs_read.contains(p) {
+                    packs_read.push(p.clone());
+                }
+            }
             top.get_or_insert(r);
         }
         if !errors.is_empty() {
@@ -73,6 +80,7 @@ impl Reader for Previous {
         }
         let mut rir = top.unwrap_or_else(|| json!({ "rir": 2, "xtmd": self.release(), "packs": [] }));
         rir.as_object_mut().map(|o| o.remove("levels"));
+        rir["packs"] = Value::Array(packs_read);
         rir["files"] = Value::Array(all);
         Ok(Read { release: self.release(), rir, markdown })
     }

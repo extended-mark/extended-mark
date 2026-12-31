@@ -1,6 +1,6 @@
 {
   "name": "@extended-mark/web",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Extended Mark's web engine: pages built ahead into HTML, CSS and scripts, with no runtime and no IR in them",
   "license": "MIT",
   "homepage": "https://github.com/extended-mark/extended-mark",

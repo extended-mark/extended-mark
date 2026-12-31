@@ -15,6 +15,11 @@ use crate::check::{compile_rir, Checker, Source};
 /// The release whose front end this xtmd carries: a tree written for it is the only one moved by a step.
 pub const PREVIOUS: &str = "0.4.0";
 
+/// The releases after `PREVIOUS` whose files mean the same to this xtmd: a tree written for one needs no step, and only
+/// its xtmd.toml changes. A release that changes nothing a file says adds the one before it here, and keeps that one's
+/// front end and step, so that a tree the one before couldn't move still can be (tools/release/preflight.mjs).
+pub const SAME: &[&str] = &["0.4.1"];
+
 /// What a release read of a tree: its resolved IR, every file in it, and each document's Markdown, by
 /// its path, as that release writes it.
 pub struct Read {

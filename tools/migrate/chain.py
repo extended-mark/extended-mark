@@ -22,6 +22,9 @@ REPO = "extended-mark/extended-mark"
 INDEX = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 ASSETS = f"https://github.com/{REPO}/releases/download"
 FOR_A_PERSON = 3
+# A release whose own migration was wrong, and whose files mean the same to the next one, which moves the trees of the
+# release before it itself (readers::SAME, compiler/xtmd/src/migrate/readers/mod.rs): passed over when the next is run.
+PASSED_OVER = {(0, 4, 1)}
 
 
 def version(v):
@@ -102,6 +105,15 @@ def command_of(release, assets, plat, cache):
     return exe
 
 
+def clean(tree):
+    """Whether git holds the tree as it is, so that what the runs write is all there is to undo."""
+    try:
+        r = subprocess.run(["git", "-C", tree, "status", "--porcelain", "--", "."], capture_output=True, text=True)
+    except OSError:
+        return False
+    return r.returncode == 0 and not r.stdout.strip()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("tree", help="the tree to move: the folder with its xtmd.toml")
@@ -128,11 +140,15 @@ def main(argv=None):
         print(f"the tree says it is written for {show(start)}, which isn't a release", file=sys.stderr)
         return 2
     steps = [r for r in all_releases if start < r <= to]
+    steps = [r for r in steps if r not in PASSED_OVER or r == steps[-1]]
     if not steps:
         print(f"the tree is written for {show(start)}: nothing to move to {show(to)}")
         return 0
     print(f"{show(start)} to {show(to)}: " + ", ".join(show(r) for r in steps))
     plat = a.platform or this_platform()
+    # after the first run the tree has that run's own changes, which the next writes over; edits that were there before
+    # it are a person's, and xtmd migrate doesn't write over those
+    was_clean = clean(a.tree)
     for r in steps:
         try:
             exe = command_of(r, a.assets, plat, a.cache)
@@ -140,7 +156,8 @@ def main(argv=None):
             print(f"stopped before {show(r)}: {e}", file=sys.stderr)
             return 1
         print(f"== xtmd {show(r)} migrate {a.tree}", flush=True)
-        code = subprocess.run([exe, "migrate", a.tree, "--yes", *rest]).returncode
+        own = ["--allow-dirty"] if was_clean and r != steps[0] and "--allow-dirty" not in rest else []
+        code = subprocess.run([exe, "migrate", a.tree, "--yes", *own, *rest]).returncode
         if code == FOR_A_PERSON:
             print(f"stopped at {show(r)}: its run left something for a person (TODOs written, or a question to answer). Settle it in {show(r)}'s terms, then run this again: it goes on from there.")
             return FOR_A_PERSON

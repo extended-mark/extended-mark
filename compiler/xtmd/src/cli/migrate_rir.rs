@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::check::Source;
-use crate::migrate::pipeline::{self, Checked, Plan};
-use crate::migrate::readers::{self, Reader, PREVIOUS};
+use crate::migrate::pipeline::{self, Allow, Checked, Failed, Fault, Plan};
+use crate::migrate::readers::{self, Reader, PREVIOUS, SAME};
 use crate::migrate::{is_doc, release_in, release_of, with_release, RELEASE};
 
 /// The exit code of a run that writes, or would write, what a person must look at, or that waits on a
@@ -29,10 +29,30 @@ fn answers_in(text: &str) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
+/// The arguments that name files and what builds them: what another flag was given is none of these.
+fn named(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = args.iter().peekable();
+    while let Some(a) = rest.next() {
+        match a.as_str() {
+            "--pack" | "--config" => out.extend([Some(a), rest.next()].into_iter().flatten().cloned()),
+            f if super::flags::VALUED.contains(&f) => {
+                rest.next();
+            }
+            "--yes" => {
+                rest.next_if(|v| *v == "all" && !Path::new("all").exists());
+            }
+            f if super::flags::is_flag(f) && !f.starts_with("--pack=") && !f.starts_with("--config=") => {}
+            _ => out.push(a.clone()),
+        }
+    }
+    out
+}
+
 /// The release a tree is written for, by its xtmd.toml, and whether it was taken to be the previous
 /// one because the file says none.
 fn tree_release(args: &[String]) -> Result<(String, bool), String> {
-    let (files, _, config, _) = super::given(args)?;
+    let (files, _, config, _) = super::given(&named(args))?;
     let path = config.map(PathBuf::from).or_else(|| super::find_config(files.first().map(String::as_str)));
     match path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| release_in(&t)) {
         Some(r) => Ok((r, false)),
@@ -44,7 +64,7 @@ fn tree_release(args: &[String]) -> Result<(String, bool), String> {
 /// one; nowhere, with why, for one written for any other but this; or, for a tree written for this
 /// release and an IR, the pack migrations and IR steps of cli/migrate.rs (none).
 pub fn route(args: &[String]) -> Option<ExitCode> {
-    if args.iter().any(|a| a.ends_with(".json")) {
+    if named(args).iter().any(|a| a.ends_with(".json")) {
         return None;
     }
     let (release, assumed) = match tree_release(args) {
@@ -54,7 +74,8 @@ pub fn route(args: &[String]) -> Option<ExitCode> {
             return Some(ExitCode::from(2));
         }
     };
-    if release == RELEASE {
+    // one of a release that means the same: nothing to move but what xtmd.toml says, which cli/migrate.rs writes
+    if release == RELEASE || SAME.contains(&release.as_str()) {
         return None;
     }
     let (Some(r), Some(now), Some(before)) = (release_of(&release), release_of(RELEASE), release_of(PREVIOUS)) else {
@@ -66,7 +87,7 @@ pub fn route(args: &[String]) -> Option<ExitCode> {
         return Some(ExitCode::from(2));
     }
     if r != before {
-        eprintln!("nothing written: the tree is written for xtmd {}, and this xtmd ({}) moves only a tree written for {}, the release before it. Migrate it with the xtmd of each release from {}'s next to {} first, in turn (tools/migrate/chain.py does).", release, RELEASE, PREVIOUS, release, PREVIOUS);
+        eprintln!("nothing written: the tree is written for xtmd {}, and this xtmd ({}) moves only a tree written for {}. Migrate it with the xtmd of each release from {}'s next to {} first, in turn (tools/migrate/chain.py does).", release, RELEASE, [&[PREVIOUS], SAME].concat().join(" or "), release, PREVIOUS);
         return Some(ExitCode::from(1));
     }
     // until the step from the release before is whole, its trees still go the way they went
@@ -74,23 +95,101 @@ pub fn route(args: &[String]) -> Option<ExitCode> {
         return None;
     }
     if assumed {
-        eprintln!("xtmd.toml says no release (xtmd = \"…\"): the tree is read as written for {}, the release before this one", PREVIOUS);
+        eprintln!("xtmd.toml says no release (xtmd = \"…\"): the tree is read as written for {}{}", PREVIOUS, if SAME.is_empty() { String::new() } else { format!("; one written for {} says so there", SAME.join(" or ")) });
     }
     Some(run(args, readers::previous(), crate::migrate::rir::STEP.as_ref()))
+}
+
+/// What a run was asked, each flag read as the help writes it: one it can't take stops the run, and none is
+/// passed over or taken for a file.
+#[derive(Default)]
+struct Asks {
+    dry: bool,
+    check: bool,
+    diff: bool,
+    stdout: bool,
+    yes: bool,
+    dirty: bool,
+    json: bool,
+    allow: Allow,
+    answers: Option<String>,
+    report: Option<String>,
+    targets: Vec<String>,
+    /// `--pack` and `--config`, as given.
+    build: Vec<String>,
+}
+
+fn asks(args: &[String]) -> Result<Asks, String> {
+    let mut a = Asks::default();
+    let numbers = |v: &str| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == ',');
+    let by_id = "this migration's questions are answered by their ids, in --answers answers.toml, and --yes alone writes";
+    let mut rest = args.iter().peekable();
+    while let Some(arg) = rest.next() {
+        let (name, given) = match arg.split_once('=').filter(|_| arg.starts_with("--")) {
+            Some((n, v)) => (n, Some(v.to_string())),
+            None => (arg.as_str(), None),
+        };
+        if super::flags::VALUED.contains(&name) {
+            let Some(v) = given.or_else(|| rest.next().cloned()) else { return Err(format!("{} needs a value", name)) };
+            match name {
+                "--pack" | "--config" => a.build.extend([name.to_string(), v]),
+                "--answers" => a.answers = Some(v),
+                "--format" if v == "json" || v == "text" => a.json = v == "json",
+                "--format" => return Err("--format takes json or text".into()),
+                "--report" if v.ends_with(".md") || v.ends_with(".json") => a.report = Some(v),
+                "--report" => return Err("--report takes a file to write the report to: report.md, or report.json".into()),
+                "--from" => return Err(format!("--from {}: a tree written for {} says its packs' versions itself, in xtmd.toml's [uses]: leave --from out", v, PREVIOUS)),
+                // --out: what the run prints goes there (cli/mod.rs)
+                _ => {}
+            }
+            continue;
+        }
+        match (name, given.as_deref()) {
+            ("--yes", None) => {
+                a.yes = true;
+                // `--yes all`: nothing here is asked with a yes or a no, so it is --yes
+                if rest.peek().is_some_and(|v| *v == "all" && !Path::new("all").exists()) {
+                    rest.next();
+                } else if let Some(v) = rest.next_if(|v| numbers(v) && !Path::new(v.as_str()).exists()) {
+                    return Err(format!("--yes {}: {}", v, by_id));
+                }
+            }
+            ("--yes", Some("all")) => a.yes = true,
+            ("--yes", Some(v)) if numbers(v) => return Err(format!("--yes={}: {}", v, by_id)),
+            ("--yes", Some(v)) => return Err(format!("--yes={}: --yes takes all, or nothing", v)),
+            (n, Some(_)) if super::flags::is_flag(arg) => return Err(format!("{} takes no value", n)),
+            ("--dry-run", _) => a.dry = true,
+            ("--check", _) => a.check = true,
+            ("--diff", _) => a.diff = true,
+            ("--stdout", _) => a.stdout = true,
+            ("--allow-dirty", _) => a.dirty = true,
+            ("--allow-errors", _) => a.allow.errors = true,
+            ("--allow-todos", _) => a.allow.todos = true,
+            _ if super::flags::is_flag(arg) => return Err(format!("{}: a tree written for {} is moved without it", arg, PREVIOUS)),
+            _ => a.targets.push(arg.clone()),
+        }
+    }
+    if a.stdout && (a.json || a.targets.len() != 1 || !is_doc(&a.targets[0])) {
+        return Err(format!("--stdout prints one document's result: name one .xtmd file{}", if a.json { ", and leave out --format json" } else { "" }));
+    }
+    Ok(a)
 }
 
 /// The tree the arguments name, read by `reader` and moved by `step` when it was written for the
 /// release before.
 pub fn run(args: &[String], reader: Option<Box<dyn Reader>>, step: Option<&crate::migrate::rir::Step>) -> ExitCode {
-    let flag = |f: &str| args.iter().any(|a| a == f);
-    let (dry, check, diff, yes) = (flag("--dry-run"), flag("--check"), flag("--diff"), flag("--yes"));
-    let json = args.windows(2).any(|w| w[0] == "--format" && w[1] == "json");
-    let value = |f: &str| args.windows(2).find(|w| w[0] == f).map(|w| w[1].clone()).or_else(|| args.iter().find_map(|a| a.strip_prefix(&format!("{}=", f)).map(String::from)));
+    let Asks { dry, check, diff, stdout, yes, dirty: dirty_ok, json, allow, answers, report, mut targets, build } = match asks(args) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("{}", e);
+            return ExitCode::from(2);
+        }
+    };
     let Some(reader) = reader else {
         eprintln!("nothing written: this xtmd isn't built with {}'s front end (compiler/xtmd/previous/), so it can't read a tree written for it", PREVIOUS);
         return ExitCode::from(1);
     };
-    let answers = match value("--answers") {
+    let answers = match answers {
         None => BTreeMap::new(),
         Some(f) => match std::fs::read_to_string(&f).map_err(|e| e.to_string()).and_then(|t| answers_in(&t)) {
             Ok(a) => a,
@@ -100,29 +199,6 @@ pub fn run(args: &[String], reader: Option<Box<dyn Reader>>, step: Option<&crate
             }
         },
     };
-    // the files, and what builds them, which the old release is given as they are
-    let mut targets = Vec::new();
-    let mut build = Vec::new();
-    let mut k = 0;
-    while k < args.len() {
-        let a = &args[k];
-        match a.as_str() {
-            "--pack" | "--config" => {
-                build.extend(args[k..(k + 2).min(args.len())].iter().cloned());
-                k += 2;
-            }
-            "--answers" | "--format" => k += 2,
-            _ if a.starts_with("--pack=") || a.starts_with("--config=") => {
-                build.push(a.clone());
-                k += 1;
-            }
-            _ if a.starts_with("--") => k += 1,
-            _ => {
-                targets.push(a.clone());
-                k += 1;
-            }
-        }
-    }
     if targets.is_empty() {
         targets.push(".".into());
     }
@@ -175,7 +251,7 @@ pub fn run(args: &[String], reader: Option<Box<dyn Reader>>, step: Option<&crate
     let base = crate::check::compile_core(&super::core_sources());
     let compiles = |printed: &[Source]| compile_all(&base, &others, printed);
     let step = if read.release == RELEASE { None } else { step };
-    let plan = pipeline::plan(read, step, answers, &compiles);
+    let plan = pipeline::plan(read, step, answers, allow, &compiles);
 
     // what is written: the files that change, and xtmd.toml's release, which says the tree is moved
     let mut writes: Vec<(String, Option<String>, String)> = Vec::new();
@@ -193,52 +269,134 @@ pub fn run(args: &[String], reader: Option<Box<dyn Reader>>, step: Option<&crate
             }
         }
     }
-    say(&plan, &writes, json, diff);
-    // a question open, and nothing refused: a person answers it, and the run goes on
-    if plan.refused.is_empty() && !plan.open.is_empty() {
-        return ExitCode::from(FOR_A_PERSON);
-    }
-    if !plan.ready() {
-        return ExitCode::from(1);
-    }
-    let done = ExitCode::from(if plan.for_a_person() { FOR_A_PERSON } else { 0 });
-    if dry || diff || check {
-        return if check && !writes.is_empty() && !plan.for_a_person() { ExitCode::from(1) } else { done };
-    }
-    if writes.is_empty() {
-        return done;
-    }
-    if !yes {
-        if !std::io::stdin().is_terminal() || json {
-            eprintln!("nothing written: --yes writes it");
-            return ExitCode::from(1);
+    if stdout {
+        // the document alone on stdout, and what is said of it on stderr
+        say(&plan, &[], false, false);
+        if let Some(p) = plan.files.first().filter(|_| plan.ready()) {
+            super::out::print(&p.text);
         }
-        eprint!("Write {} file{}? [y/N] ", writes.len(), if writes.len() == 1 { "" } else { "s" });
-        let _ = std::io::stderr().flush();
-        let mut line = String::new();
-        let _ = std::io::stdin().read_line(&mut line);
-        if !matches!(line.trim(), "y" | "Y" | "yes") {
-            eprintln!("nothing written");
-            return ExitCode::from(1);
-        }
+    } else {
+        say(&plan, &writes, json, diff);
     }
-    match write_all(&writes) {
-        Ok(()) => {
-            if !json {
-                eprintln!("written: {} file{}{}", writes.len(), if writes.len() == 1 { "" } else { "s" }, if plan.for_a_person() { format!(", with {} TODO{} for a person: look at each before relying on the files", plan.todos.len(), if plan.todos.len() == 1 { "" } else { "s" }) } else { String::new() });
+    let mut wrote = false;
+    let code = 'run: {
+        // a question open, and nothing refused: a person answers it, and the run goes on
+        if plan.refused.is_empty() && !plan.open.is_empty() {
+            break 'run FOR_A_PERSON;
+        }
+        if !plan.ready() {
+            break 'run 1;
+        }
+        let done = if plan.for_a_person() { FOR_A_PERSON } else { 0 };
+        if stdout {
+            break 'run done;
+        }
+        // what has edits no commit holds: a run that wrote over them couldn't be undone
+        let paths: Vec<&Path> = writes.iter().map(|(p, _, _)| Path::new(p.as_str())).collect();
+        let dirty = super::migrate::git_dirty(&paths);
+        let edits: Vec<String> = dirty.iter().flatten().map(|p| p.display().to_string()).collect();
+        let edits = (!edits.is_empty() && !dirty_ok).then(|| format!("{} {} uncommitted changes, which the migration's would mix with", edits.join(", "), if edits.len() == 1 { "has" } else { "have" }));
+        if dry || diff || check {
+            if let Some(e) = edits {
+                eprintln!("git: {}: commit them first, or give --allow-dirty", e);
             }
-            done
+            break 'run if check && !writes.is_empty() && !plan.for_a_person() { 1 } else { done };
         }
-        Err(e) => {
-            eprintln!("error: {}; nothing written", e);
-            ExitCode::from(1)
+        if writes.is_empty() {
+            break 'run done;
+        }
+        if dirty.is_none() {
+            eprintln!("not in git: nothing can undo these changes, so keep a copy first");
+        }
+        if !yes {
+            if !std::io::stdin().is_terminal() || json {
+                eprintln!("nothing written: --yes writes it");
+                break 'run 1;
+            }
+            if let Some(e) = edits {
+                eprintln!("git: {}", e);
+            }
+            eprint!("Write {}? [y/N] ", files_of(writes.len()));
+            let _ = std::io::stderr().flush();
+            let mut line = String::new();
+            let _ = std::io::stdin().read_line(&mut line);
+            if !matches!(line.trim(), "y" | "Y" | "yes") {
+                eprintln!("nothing written");
+                break 'run 1;
+            }
+        } else if let Some(e) = edits {
+            eprintln!("nothing written: {}: commit them first, or give --allow-dirty (every file is written, or none)", e);
+            break 'run 1;
+        }
+        match write_all(&writes) {
+            Ok(()) => {
+                wrote = true;
+                if !json {
+                    let mut left = Vec::new();
+                    if !plan.todos.is_empty() {
+                        left.push(format!("{} TODO{}", plan.todos.len(), if plan.todos.len() == 1 { "" } else { "s" }));
+                    }
+                    if !plan.errors.is_empty() {
+                        left.push(format!("{} error{}", plan.errors.len(), if plan.errors.len() == 1 { "" } else { "s" }));
+                    }
+                    eprintln!("written: {}{}", files_of(writes.len()), if left.is_empty() { String::new() } else { format!(", with {} for a person: look at each before relying on the files", left.join(" and ")) });
+                }
+                done
+            }
+            Err(e) => {
+                eprintln!("error: {}; nothing written", e);
+                1
+            }
+        }
+    };
+    if let Some(f) = report {
+        if let Err(e) = super::out::write_file(&f, report_of(&plan, &writes, wrote, code, f.ends_with(".json"))) {
+            eprintln!("--report {}", e);
+            return ExitCode::from(2);
         }
     }
+    ExitCode::from(code)
+}
+
+fn files_of(n: usize) -> String {
+    format!("{} file{}", n, if n == 1 { "" } else { "s" })
+}
+
+/// `--report`: the whole run, as Markdown or JSON.
+fn report_of(plan: &Plan, writes: &[(String, Option<String>, String)], wrote: bool, code: u8, json: bool) -> String {
+    let files: Vec<(&str, &str)> = {
+        let changes = |p: &str| writes.iter().any(|(w, _, _)| w == p);
+        let result = |p: &str| if !changes(p) { "up to date" } else if wrote { "migrated" } else { "to migrate" };
+        let toml = writes.iter().map(|(p, _, _)| p.as_str()).filter(|p| !plan.files.iter().any(|f| f.path == *p));
+        plan.files.iter().map(|f| f.path.as_str()).chain(toml).map(|p| (p, result(p))).collect()
+    };
+    let questions: Vec<String> = plan.open.iter().map(|q| format!("{}: {}{}", q.id, q.question, if q.options.is_empty() { String::new() } else { format!(" ({})", q.options.join(" | ")) })).collect();
+    if json {
+        let v = serde_json::json!({
+            "xtmd": RELEASE, "from": plan.from_release, "written": wrote, "exit": code,
+            "files": files.iter().map(|(p, r)| serde_json::json!({ "file": p, "result": r })).collect::<Vec<_>>(),
+            "refused": plan.refused, "errors": plan.errors, "todos": plan.todos, "questions": questions, "warnings": plan.warnings,
+        });
+        return serde_json::to_string_pretty(&v).unwrap() + "\n";
+    }
+    let mut out = format!("# xtmd migrate\n\nFrom xtmd {} to {}: {}, {}.\n\n", plan.from_release, RELEASE, files_of(files.len()), if wrote { "written" } else { "nothing written" });
+    for (p, r) in files {
+        out.push_str(&format!("- `{}`: {}\n", p, r));
+    }
+    for (title, xs) in [("Refused", &plan.refused), ("Errors", &plan.errors), ("TODO", &plan.todos), ("Questions", &questions), ("To know", &plan.warnings)] {
+        if !xs.is_empty() {
+            out.push_str(&format!("\n## {}\n\n", title));
+            for x in xs {
+                out.push_str(&format!("- {}\n", x));
+            }
+        }
+    }
+    out
 }
 
 /// Each file printed, compiled by this xtmd with the packs printed beside it in place of their old
 /// files: its resolved IR and a document's Markdown, or its errors.
-pub fn compile_all(base: &crate::check::Checker, packs: &[Source], printed: &[Source]) -> BTreeMap<String, Result<Checked, Vec<String>>> {
+pub fn compile_all(base: &crate::check::Checker, packs: &[Source], printed: &[Source]) -> BTreeMap<String, Result<Checked, Failed>> {
     let new_packs: Vec<Source> = printed.iter().filter(|s| !is_doc(&s.path)).cloned().collect();
     let mut world: Vec<Source> = packs.iter().filter(|p| !new_packs.iter().any(|n| same(&n.path, &p.path))).cloned().collect();
     world.extend(new_packs);
@@ -246,15 +404,20 @@ pub fn compile_all(base: &crate::check::Checker, packs: &[Source], printed: &[So
     for file in printed {
         let doc = is_doc(&file.path);
         let others: Vec<Source> = world.iter().filter(|p| p.path != file.path).cloned().collect();
-        let (c, rir) = crate::check::compile_rir(base, &[others], &[file.clone()], if doc { "doc" } else { "main" });
-        // an error in a pack it uses is said as that pack's: one given with --pack and still written for
-        // the release before is migrated first
-        let errors: Vec<String> = c
+        let options = crate::check::RirOptions { partial: true, ..Default::default() };
+        let (c, rir) = crate::check::compile_rir_with(base, &[others], &[file.clone()], if doc { "doc" } else { "main" }, options);
+        let text = |path: &str| printed.iter().chain(packs).find(|s| s.path == path).map_or("", |s| s.text.as_str());
+        let errors: Vec<Fault> = c
             .diagnostics
             .iter()
             .filter(|d| d.diagnostic.is_error())
-            .map(|d| if d.file == file.path { d.diagnostic.message.to_string() } else { format!("in {}, which it uses (migrate a pack before what uses it): {}", d.file, d.diagnostic.message) })
+            .map(|d| {
+                let start = d.diagnostic.span.start as usize;
+                let at = crate::syntax::Lines::new(text(&d.file)).place(d.diagnostic.span.start);
+                Fault { file: d.file.clone(), start: Some(start), line: at.line as usize, column: at.column as usize, code: d.diagnostic.code, message: d.diagnostic.message.to_string() }
+            })
             .collect();
+        let whole = |message: String| Fault { file: file.path.clone(), start: None, line: 0, column: 0, code: "", message };
         let entry = rir.as_ref().and_then(|r| r["files"].as_array()?.iter().find(|f| f["path"] == file.path.as_str()).cloned());
         let result = match (c.module, entry) {
             (Some(mut m), Some(rir)) if errors.is_empty() => {
@@ -263,7 +426,7 @@ pub fn compile_all(base: &crate::check::Checker, packs: &[Source], printed: &[So
                     match crate::markdown::page(&m) {
                         Ok(b) => Some(crate::markdown::write_page(m.front_matter.as_deref(), &b)),
                         Err(e) => {
-                            out.insert(file.path.clone(), Err(vec![format!("its Markdown can't be written: {}", e.0)]));
+                            out.insert(file.path.clone(), Err(Failed { faults: vec![whole(format!("its Markdown can't be written: {}", e.0))], rir: Some(rir) }));
                             continue;
                         }
                     }
@@ -272,7 +435,7 @@ pub fn compile_all(base: &crate::check::Checker, packs: &[Source], printed: &[So
                 };
                 Ok(Checked { rir, markdown })
             }
-            _ => Err(if errors.is_empty() { vec!["it gave no resolved IR".into()] } else { errors }),
+            (_, rir) => Err(Failed { faults: if errors.is_empty() { vec![whole("it gave no resolved IR".into())] } else { errors }, rir }),
         };
         out.insert(file.path.clone(), result);
     }
@@ -312,7 +475,7 @@ fn write_all(writes: &[(String, Option<String>, String)]) -> Result<(), String> 
 
 fn say(plan: &Plan, writes: &[(String, Option<String>, String)], json: bool, diff: bool) {
     if json {
-        let line = |v: serde_json::Value| println!("{}", v);
+        let line = super::out::line;
         for (path, _, _) in writes {
             line(serde_json::json!({ "type": "file", "path": path, "change": "changed" }));
         }
@@ -325,16 +488,19 @@ fn say(plan: &Plan, writes: &[(String, Option<String>, String)], json: bool, dif
         for w in &plan.warnings {
             line(serde_json::json!({ "type": "warning", "message": w }));
         }
+        for e in &plan.errors {
+            line(serde_json::json!({ "type": "error", "message": e }));
+        }
         for r in &plan.refused {
             line(serde_json::json!({ "type": "refused", "message": r }));
         }
-        line(serde_json::json!({ "type": "summary", "from": plan.from_release, "from_rir": plan.from_rir, "to": RELEASE, "to_rir": crate::migrate::rir::VERSION, "files": writes.len(), "ready": plan.ready(), "todos": plan.todos.len(), "warnings": plan.warnings.len() }));
+        line(serde_json::json!({ "type": "summary", "from": plan.from_release, "from_rir": plan.from_rir, "to": RELEASE, "to_rir": crate::migrate::rir::VERSION, "files": writes.len(), "ready": plan.ready(), "todos": plan.todos.len(), "errors": plan.errors.len(), "warnings": plan.warnings.len() }));
         return;
     }
     eprintln!("read as written for {} (rir {}), moved to {} (rir {})", plan.from_release, plan.from_rir, RELEASE, crate::migrate::rir::VERSION);
     for (path, old, new) in writes {
         if diff {
-            print!("{}", crate::migrate::unified(path, old.as_deref().unwrap_or(""), new));
+            super::out::print(&crate::migrate::unified(path, old.as_deref().unwrap_or(""), new));
         } else {
             eprintln!("  {}: changes", path);
         }
@@ -353,10 +519,16 @@ fn say(plan: &Plan, writes: &[(String, Option<String>, String)], json: bool, dif
     for w in &plan.warnings {
         eprintln!("  warning: {}", w);
     }
+    for e in &plan.errors {
+        eprintln!("  error: {}", e);
+    }
     for r in &plan.refused {
         eprintln!("  refused: {}", r);
     }
-    if plan.ready() && plan.for_a_person() {
+    if plan.refused.iter().any(|r| r.contains("what was printed doesn't compile")) {
+        eprintln!("(each place is in the file as it would be written, which --diff shows; --allow-todos writes it with a TODO above each, and --allow-errors as it is)");
+    }
+    if plan.ready() && !plan.todos.is_empty() {
         eprintln!("{} TODO{} left for a person: migrating moves what is plain, and these it couldn't", plan.todos.len(), if plan.todos.len() == 1 { "" } else { "s" });
     }
     if !plan.ready() {

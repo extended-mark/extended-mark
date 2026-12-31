@@ -115,12 +115,34 @@ struct Writer<'a> {
     /// Inside the `$state` block, where its fields are read by their names alone.
     in_state: bool,
     errors: Vec<String>,
+    /// The declarations written by a name of the file's, for `names_of`.
+    named: std::cell::RefCell<std::collections::BTreeSet<String>>,
+}
+
+/// Each part of a file, a declaration or its prose, with the ids of the declarations written in it by their own name.
+pub fn names_of(f: &Value) -> Vec<(&Value, std::collections::BTreeSet<String>)> {
+    let mut out = Vec::new();
+    let mut part = |v, write: &dyn Fn(&mut Writer)| {
+        let mut w = Writer::new(f);
+        write(&mut w);
+        out.push((v, w.named.take()));
+    };
+    for d in f["declarations"].as_array().into_iter().flatten() {
+        part(d, &|w| w.decl(d));
+    }
+    if !f["state"].is_null() {
+        part(&f["state"], &|w| w.state(&f["state"]));
+    }
+    if let Some(p) = f["prose"].as_array() {
+        part(&f["prose"], &|w| w.prose(p));
+    }
+    out
 }
 
 impl<'a> Writer<'a> {
     fn new(f: &'a Value) -> Writer<'a> {
         let imports = f["imports"].as_array().into_iter().flatten().filter(|i| i["comment"].is_null()).map(|i| (i["pack"].as_str().unwrap_or(""), i["name"].as_str(), i["as"].as_str())).collect();
-        Writer { out: String::new(), imports, nodes: Vec::new(), indent: String::new(), in_state: false, flat: 0, depth: 0, errors: Vec::new() }
+        Writer { out: String::new(), imports, nodes: Vec::new(), indent: String::new(), in_state: false, flat: 0, depth: 0, errors: Vec::new(), named: Default::default() }
     }
 
     fn w(&mut self, s: &str) {
@@ -142,6 +164,9 @@ impl<'a> Writer<'a> {
         let (pack, rest) = id.split_once('/').unwrap_or(("", id));
         let pack = pack.split('@').next().unwrap_or(pack);
         let decl = rest.split('.').next().unwrap_or(rest);
+        if id.contains('/') {
+            self.named.borrow_mut().insert(format!("{pack}/{decl}"));
+        }
         for (p, name, alias) in &self.imports {
             if *p == pack && *name == Some(decl) {
                 if let Some(a) = alias {

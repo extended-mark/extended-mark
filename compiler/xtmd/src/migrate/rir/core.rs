@@ -46,6 +46,8 @@ pub fn step(v: &mut Value, asked: &mut Asked) -> Result<(), Vec<String>> {
         }
     }
     crate::migrate::step::TODO.store(todo, std::sync::atomic::Ordering::Relaxed);
+    // a name brought in that the tree has for something of its own
+    super::names::imported(v);
     if refused.is_empty() {
         Ok(())
     } else {
