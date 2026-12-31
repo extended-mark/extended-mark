@@ -41,7 +41,7 @@ understands of it, and documents to the versions of the packs they use
 - `engines/`: turn a page into files ahead of time. The web's is here; a framework's is in its renderer's package.
 - `live/`: the compiler, a runtime and a renderer in one, for a document that is compiled where it is read.
 - `ide/`: `xtmd lsp`, the language server, and the VS Code extension.
-- `apps/playground`: the playground. `apps/example-host`: a host written from the spec alone. `brand/`: the logo and icons.
+- `apps/example-host`: a host written from the spec alone. `brand/`: the logo and icons.
 
 ## Docs
 

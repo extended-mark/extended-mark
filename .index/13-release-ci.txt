@@ -26,7 +26,7 @@ tools/cli-usability/  harness.py, the command tried as a person would
 .github/actions/packages/       what a part of the npm tests starts with
 .github/workflows/notes.yml     on merge requests into main: from staging, release notes and versions
 .github/workflows/release.yml   binaries, wasm, tests, publishing, on main
-.github/workflows/pages.yml     the site on GitHub Pages, on main (apps/playground/pages.mjs)
+extended-mark/extended-mark.github.io   the site on GitHub Pages, raised to each release by itself
 .github/rulesets/               what main requires
 .github/pre-commit/             before a commit; test/
   ".github/pre-commit/Pre Commit checks.md"  what to check, what each release removes that one moved

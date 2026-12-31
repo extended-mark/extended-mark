@@ -14,14 +14,13 @@ const parts = Object.keys(PARTS);
 const of = (file) => parts.filter((p) => depends(p, file));
 
 test("a change reaches the parts it can break, and no other", () => {
-  assert.deepEqual(of("apps/playground/src/site/home.tsx"), ["site"]);
-  assert.deepEqual(of("docs/guides/start.xtmd"), ["site"]);
-  assert.deepEqual(of("apps/playground/examples/loan.xtmd"), ["rust", "npm", "site"], "tests of both go through every page of the apps");
+  assert.deepEqual(of("docs/guides/start.md"), [], "the docs are checked with the repository");
+  assert.deepEqual(of("apps/example-host/page.xtmd"), ["rust", "npm"], "tests of both go through every page of the apps");
   assert.deepEqual(of("compiler/xtmd/src/lib.rs"), parts);
   assert.deepEqual(of("core/layout.xtmdpack"), parts);
   assert.deepEqual(of("compiler/xtmd/tests/cli.rs"), ["rust"]);
   assert.deepEqual(of("widgets/compose/src/main/kotlin/xtmd/android/FrameWriter.kt"), ["android"]);
-  assert.deepEqual(of("widgets/web/src/index.ts"), ["npm", "site"]);
+  assert.deepEqual(of("widgets/web/src/index.ts"), ["npm"]);
   assert.deepEqual(of("FRAMES.md"), []);
   for (const f of [".github/workflows/ci.yml", ".github/actions/packages/action.yml", "tools/ci/parts.mjs"]) assert.deepEqual(of(f), parts, f);
 });
@@ -43,23 +42,23 @@ test("a hash is a part's files', and `leave` leaves nothing else", () => {
   try {
     git("init", "-q");
     write("core/a.xtmdpack", "a");
-    write("apps/playground/a.ts", "a");
+    write("widgets/web/a.ts", "a");
     write("docs/specs/a.md", "a");
     write("README.md", "a");
     const first = commit();
     write("README.md", "b");
     assert.deepEqual(commit(), first, "nothing depends on it");
-    write("apps/playground/a.ts", "b");
+    write("widgets/web/a.ts", "b");
     const second = commit();
-    assert.deepEqual(parts.filter((p) => second[p] !== first[p]), ["site"]);
-    write("apps/playground/a.ts", "a");
+    assert.deepEqual(parts.filter((p) => second[p] !== first[p]), ["npm"]);
+    write("widgets/web/a.ts", "a");
     assert.deepEqual(commit(), first, "the same files again are the same hash");
     const leave = (env, ...more) => execFileSync(process.execPath, [join(repo, "tools/ci/parts.mjs"), "leave", "rust", ...more], { cwd: dir, env: { ...process.env, CI: env }, stdio: "pipe" });
     assert.throws(() => leave(""), /say --yes/);
     assert.ok(existsSync(join(dir, "README.md")));
     leave("true");
-    assert.deepEqual(["core/a.xtmdpack", "docs/specs/a.md", "README.md", "apps/playground/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
-    assert.ok(!existsSync(join(dir, "apps")), "nor a folder with nothing in it");
+    assert.deepEqual(["core/a.xtmdpack", "docs/specs/a.md", "README.md", "widgets/web/a.ts"].map((f) => existsSync(join(dir, f))), [true, true, false, false]);
+    assert.ok(!existsSync(join(dir, "widgets")), "nor a folder with nothing in it");
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -85,13 +84,12 @@ test("Android's tests run whenever its part does: Gradle, which keeps what it bu
   assert.match(build, /allprojects \{\s*tasks\.withType<Test>\(\)\.configureEach \{\s*outputs\.upToDateWhen \{ false \}\s*outputs\.cacheIf\([^)]*\) \{ false \}/);
 });
 
-test("a guide is the site's alone; the spec is Rust's too, whose tests compile its examples", () => {
-  const parts = (file) => ["rust", "npm", "site", "android"].filter((p) => depends(p, file));
-  assert.deepEqual(parts("docs/guides/start.xtmd"), ["site"]);
-  assert.deepEqual(parts("docs/README.md"), parts("docs/guides/host.md"));
-  assert.ok(!parts("docs/README.md").includes("rust"));
-  assert.deepEqual(parts("docs/specs/03-widgets.md").filter((p) => p !== "site"), ["rust"]);
-  assert.ok(parts("docs/guides/migration.md").includes("rust"));
+test("a guide is no part's; the spec is Rust's, whose tests compile its examples", () => {
+  const parts = (file) => ["rust", "npm", "android"].filter((p) => depends(p, file));
+  assert.deepEqual(parts("docs/guides/host.md"), []);
+  assert.deepEqual(parts("docs/README.md"), []);
+  assert.deepEqual(parts("docs/specs/03-widgets.md"), ["rust"]);
+  assert.deepEqual(parts("docs/guides/migration.md"), ["rust"]);
 });
 
 test("no name in the workflows has a colon that would make it a mapping: GitHub starts no job of a file it can't read", () => {

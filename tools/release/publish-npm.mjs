@@ -12,12 +12,13 @@
 // --stage stages each package instead (`npm stage publish`, npm 11.15.0 or later), for a release
 // with no trusted publishing yet, such as a package's first: a token can stage without 2FA, and each
 // version waits on npmjs.com until a maintainer approves it. Either way, a version already staged or
-// published is passed over, so the run can be repeated.
+// published is passed over, so the run can be repeated. A package that needs one which failed is left for that next run:
+// published without it, it would be the version everybody installs, and no install of it would work.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { packages, repo } from "./packages.mjs";
+import { needsMissing, packages, repo } from "./packages.mjs";
 
 const arg = (name) => {
   const at = process.argv.indexOf(name);
@@ -55,6 +56,8 @@ function onRegistry(name) {
 }
 
 let failed = 0;
+/** What isn't on the registry in this version, since it failed or needs one that did. */
+const missing = new Set();
 const staged = [];
 let passed = 0;
 for (const p of order) {
@@ -62,6 +65,7 @@ for (const p of order) {
   if (p.pkg.version !== version) {
     console.error(`${p.pkg.name} (${where}) is ${p.pkg.version}, not ${version}: raise it first`);
     failed++;
+    missing.add(p.pkg.name);
     continue;
   }
   if (p.pkg.os && !existsSync(join(p.dir, "bin"))) {
@@ -74,6 +78,13 @@ for (const p of order) {
   if (already) {
     console.log(`${p.pkg.name}@${version} is already ${already}: passed over`);
     passed++;
+    continue;
+  }
+  const needs = needsMissing(p.pkg, missing);
+  if (needs) {
+    console.error(`${p.pkg.name}: not published, as it needs ${needs}, which isn't out`);
+    failed++;
+    missing.add(p.pkg.name);
     continue;
   }
   // the neighbours it names by folder are named by the release's version
@@ -100,6 +111,7 @@ for (const p of order) {
       } else {
         console.error(`${p.pkg.name}: npm stage publish failed`);
         failed++;
+        missing.add(p.pkg.name);
       }
     } else {
       execFileSync("npm", ["publish", "--access", "public", ...(dry ? ["--dry-run"] : [])], { cwd: p.dir, stdio: ["ignore", "inherit", "inherit"] });
@@ -108,6 +120,7 @@ for (const p of order) {
   } catch {
     console.error(`${p.pkg.name}: npm publish failed`);
     failed++;
+    missing.add(p.pkg.name);
   } finally {
     writeFileSync(p.file, p.text);
   }

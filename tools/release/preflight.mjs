@@ -29,9 +29,10 @@ import { packages, repo } from "./packages.mjs";
 
 /** What npm's answers say about the packages: an unscoped name npm has never seen can't be released
  * (npm may refuse it, and says so only at its first publish), a new scoped one is staged by the token,
- * and under trusted publishing (set up per package) none may be new. `seen` maps each name to npm's
- * status for it and the versions it has. */
-export function npmFindings(names, seen, { version, trusted }) {
+ * and under trusted publishing (set up per package) none may be new. A package that was only ever published by hand may
+ * have no Trusted Publisher, which npm tells nobody and refuses at the publish: it is a problem until `confirmed` names
+ * it. `seen` maps each name to npm's status for it and the versions it has. */
+export function npmFindings(names, seen, { version, trusted, confirmed = [] }) {
   const errors = [], notes = [], fresh = [];
   for (const name of names) {
     const { status, versions } = seen[name];
@@ -41,6 +42,8 @@ export function npmFindings(names, seen, { version, trusted }) {
       else fresh.push(name);
     } else if (status !== 200) errors.push(`${name}: npm answered ${status}`);
     else if (versions?.[version]) notes.push(`${name}@${version} is on npm already: passed over`);
+    else if (trusted && !confirmed.includes(name) && !Object.values(versions ?? {}).some((v) => v._npmUser?.trustedPublisher))
+      errors.push(`${name} was never published by trusted publishing: give it its Trusted Publisher on npmjs.com (https://www.npmjs.com/package/${name}/access: this repository, release.yml), then name it in the repository variable NPM_TRUSTED_CONFIRMED`);
   }
   return { errors, notes, fresh };
 }
@@ -70,11 +73,19 @@ export function releaseBefore(version, tags) {
 
 /** Whether `version` can move a tree written for the release before it, from what the tree holds: the
  * tag compiler/xtmd/previous/ was copied from (`copied`), the release the readers read (`reads`), whether
- * there is a step and it is on (`step`, `ready`), and the corpus folders of checks/ (`corpora`). */
-export function migrationFindings(version, tags, { copied, reads, step, ready, corpora }) {
+ * there is a step and it is on (`step`, `ready`), the corpus folders of checks/ (`corpora`), and the releases whose
+ * files mean the same to this one (`same`): their trees need no step, so the one before them is moved. */
+export function migrationFindings(version, tags, { copied, reads, step, ready, corpora, same = [] }) {
   const errors = [];
-  const before = releaseBefore(version, tags);
+  let before = releaseBefore(version, tags);
+  const plainly = [];
+  while (before && same.includes(before.slice(1))) {
+    plainly.push(before.slice(1));
+    before = releaseBefore(before.slice(1), tags);
+  }
   if (!before) return { errors, ok: `${version} is the first release: there is nothing to migrate from` };
+  const stray = same.filter((r) => !plainly.includes(r));
+  if (stray.length) errors.push(`readers::SAME names ${stray.join(", ")}, which ${stray.length === 1 ? "isn't a release" : "aren't releases"} right before ${version}`);
   const plain = before.slice(1);
   if (copied !== before) errors.push(`compiler/xtmd/previous/ ${copied ? `is ${copied}'s front end` : "holds no front end"}, not ${before}'s: run node tools/release/previous.mjs ${before}`);
   if (reads !== plain) errors.push(`readers::PREVIOUS (compiler/xtmd/src/migrate/readers/mod.rs) is "${reads}", not "${plain}"`);
@@ -82,7 +93,7 @@ export function migrationFindings(version, tags, { copied, reads, step, ready, c
   else if (!ready) errors.push(`the step from ${plain} isn't on (rir::READY): xtmd migrate wouldn't take it`);
   const corpus = `migrate-${plain.split(".").slice(0, 2).join(".")}`;
   if (!corpora.includes(corpus)) errors.push(`checks/${corpus}/ has no corpus of ${plain}'s files: the step is tested on none`);
-  return { errors, ok: errors.length ? null : `a tree written for ${plain} moves: its front end, its step, on, and checks/${corpus}/` };
+  return { errors, ok: errors.length ? null : `a tree written for ${plain} moves: its front end, its step, on, and checks/${corpus}/${plainly.length ? `; one written for ${plainly.join(" or ")} means the same` : ""}` };
 }
 
 /** What migrationFindings reads, from this repository. */
@@ -92,6 +103,7 @@ export function migrationTree(root = repo) {
   return {
     copied: read("compiler/xtmd/previous/mod.rs").match(/pub const TAG: &str = "([^"]+)"/)?.[1] ?? null,
     reads: read("compiler/xtmd/src/migrate/readers/mod.rs").match(/pub const PREVIOUS: &str = "([^"]+)"/)?.[1] ?? null,
+    same: [...(read("compiler/xtmd/src/migrate/readers/mod.rs").match(/pub const SAME: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]),
     step: /pub static STEP: Option<Step> = Some\(/.test(rir),
     ready: /pub const READY: bool = true;/.test(rir),
     corpora: existsSync(join(root, "checks")) ? readdirSync(join(root, "checks")).filter((d) => existsSync(join(root, "checks", d, "expected.tsv"))) : [],
@@ -161,12 +173,13 @@ async function main() {
     const { status, json } = await get(`https://registry.npmjs.org/${name.replace("/", "%2f")}`);
     seen[name] = { status, versions: json?.versions };
   }
-  const found = npmFindings(pkgs, seen, { version, trusted: npmTrusted });
+  const found = npmFindings(pkgs, seen, { version, trusted: npmTrusted, confirmed: (env.NPM_TRUSTED_CONFIRMED ?? "").split(/[\s,]+/) });
   found.errors.forEach(fail);
   found.notes.forEach(note);
   const fresh = found.fresh;
   if (fresh.length) note(`new on npm, staged by the token: ${fresh.join(", ")}`);
-  if (npmTrusted) ok(`trusted publishing publishes the ${pkgs.length} packages`);
+  if (npmTrusted && found.errors.length) note("npm would refuse some of the packages: see above");
+  else if (npmTrusted) ok(`trusted publishing publishes the ${pkgs.length} packages`);
   else if (!npmToken) note("no trusted publishing and no NPM_TOKEN: npm is skipped");
   else {
     const userconfig = join(env.RUNNER_TEMP ?? "/tmp", "preflight.npmrc");

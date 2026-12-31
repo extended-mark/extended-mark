@@ -25,7 +25,7 @@ const CRATES = ["compiler/", "!compiler/npm/", "core/", "checks/rules.json", "ex
 const PAGES = ["**.xtmd", "**.xtmdpack"];
 
 /** What every npm package is installed and built with, and the pages their tests share. */
-const NPM = ["VERSION", "compiler/npm/", "engines/", "runtime/typescript/", "widgets/web/", "widgets/mui/", "renderers/", "!renderers/compose/", "!renderers/egui/", "live/", "!live/compose/", "!live/egui/", "tools/release/"];
+const NPM = ["VERSION", "compiler/npm/", "engines/", "runtime/typescript/", "widgets/web/", "renderers/", "!renderers/compose/", "!renderers/egui/", "live/", "!live/compose/", "!live/egui/", "tools/release/"];
 
 /**
  * Each part's files, as a path, a folder (with its `/`), or an ending anywhere under a folder (`apps/**.xtmd`). A `!`
@@ -37,8 +37,7 @@ export const PARTS = {
   // its tests compile the spec's examples and read the migration guide's, the cases both runtimes run, and what the example host draws
   rust: [...CRATES, ...PAGES, "!docs/", "docs/specs/", "docs/guides/migration.md", "checks/", "schemas/", "examples/", "apps/example-host/", "runtime/typescript/src/generated/", "runtime/typescript/test/cases/", "renderers/testing/", "tools/frames/texts.json", ...CI],
   npm: [...CRATES, "!compiler/xtmd/tests/", ...NPM, ...PAGES, "!docs/", "apps/example-host/", "checks/", "core/", "schemas/", "examples/", "tools/frames/", ...CI],
-  site: [...CRATES, "!compiler/xtmd/tests/", ...NPM, "apps/playground/", "docs/", "notes/", "examples/", ...CI],
-  android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "apps/playground/test/pages/", "tools/frames/texts.json", "tools/release/android-failures.py", "VERSION", ...CI],
+  android: [...CRATES, "!compiler/xtmd/tests/", "runtime/kotlin/", "widgets/compose/", "renderers/compose/", "live/compose/", "renderers/testing/", "checks/packs/", "checks/frames/", "examples/", "tools/frames/texts.json", "tools/release/android-failures.py", "VERSION", ...CI],
 };
 
 /** Whether a pattern of PARTS, without its `!`, fits a file. */

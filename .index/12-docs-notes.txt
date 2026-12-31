@@ -1,7 +1,8 @@
 DOCS AND NOTES
 
 Each doc is docs/**/*.xtmd; the .md beside it is made from it by tools/docs/md.mjs: never edit the .md.
-The site draws the same .xtmd files at /docs (apps/playground/docs.mjs: its menu, and where links lead).
+The site (extended-mark.github.io) draws the same .xtmd files at /docs, as the newest release has them.
+A new doc goes in its menu too, which is in that repository.
 
 docs/README.xtmd                  the docs' first page
 docs/guides/start.xtmd            install, a first page, that page in an app
@@ -24,3 +25,4 @@ docs/guides/migration.md          moving a tree to a new release; making a relea
 notes/<version>.md                what a release changed; notes/README.md has the form
 README.md                         install, what is where
 FRAMES.md                         a plan, not the spec: UI blocks, frames, and a layout check
+FLOWS.md                          the plan for what comes next: flows, drawn by the host

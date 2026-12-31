@@ -16,6 +16,6 @@ name = "xtmd_android_live"
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
-xtmd = { path = "../../../compiler/xtmd", version = "0.4.1", default-features = false, features = ["compiler"] }
+xtmd = { path = "../../../compiler/xtmd", version = "0.4.2", default-features = false, features = ["compiler"] }
 serde_json.workspace = true
 uniffi = "=0.29.5"

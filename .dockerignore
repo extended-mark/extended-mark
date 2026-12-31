@@ -1,4 +1,4 @@
-# The repository root is the build context (docker build -f apps/playground/Dockerfile .):
+# The repository root is the build context of an image made here:
 # builds, installs and history stay out of it; each image builds its own.
 .git
 **/node_modules

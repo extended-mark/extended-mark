@@ -3,7 +3,7 @@ and moves xtmd.toml to its own release, or ends with the exit code the test give
 
     python3 -m unittest discover tools/migrate/test
 """
-import hashlib, io, json, os, shutil, sys, tarfile, tempfile, unittest
+import hashlib, io, json, os, shutil, subprocess, sys, tarfile, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -27,6 +27,10 @@ class Chain(unittest.TestCase):
         self.assets = os.path.join(self.dir, "assets")
         self.tree = os.path.join(self.dir, "tree")
         os.makedirs(self.tree)
+        # the stand-ins are releases like any other; the ones passed over have a test of their own
+        passed, chain.PASSED_OVER = chain.PASSED_OVER, set()
+        self.addCleanup(setattr, chain, "PASSED_OVER", passed)
+        self.passed = passed
         self.release("0.3.2", "0.4.0", "0.4.1", "0.4.2", "0.5.0")
         with open(os.path.join(self.tree, "xtmd.toml"), "w") as f:
             f.write('xtmd = "0.3.2"\n')
@@ -64,6 +68,31 @@ class Chain(unittest.TestCase):
 
     def written_for(self):
         return chain.tree_release(self.tree)
+
+    def test_0_4_1_is_passed_over_for_the_release_that_moves_its_trees_right(self):
+        chain.PASSED_OVER = self.passed
+        code, said = self.run_chain()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.runs(), ["0.4.0", "0.4.2", "0.5.0"])
+
+    def test_0_4_1_is_run_when_it_is_where_the_tree_goes(self):
+        chain.PASSED_OVER = self.passed
+        code, said = self.run_chain("--to", "0.4.1")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.runs(), ["0.4.0", "0.4.1"])
+
+    def test_a_clean_tree_takes_every_run_and_one_with_edits_is_left_to_xtmd(self):
+        git = lambda *a: subprocess.run(["git", "-C", self.tree, "-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-qm", "x")
+        self.assertEqual(self.run_chain("--to", "0.4.1")[0], 0)
+        lines = open(os.path.join(self.tree, "chain.log")).read().splitlines()
+        self.assertEqual([("--allow-dirty" in l) for l in lines], [False, True])
+        # what is there now is no run's: nothing is said for it
+        self.assertEqual(self.run_chain("--to", "0.5.0")[0], 0)
+        lines = open(os.path.join(self.tree, "chain.log")).read().splitlines()[2:]
+        self.assertFalse(any("--allow-dirty" in l for l in lines), lines)
 
     def test_each_release_in_between_runs_in_order_patch_releases_too(self):
         code, said = self.run_chain()

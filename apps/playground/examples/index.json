@@ -1,7 +1,0 @@
-[
-  { "id": "plans", "title": "Choose a plan", "description": "Prices side by side, and a switch that changes them all.", "file": "plans.xtmd" },
-  { "id": "costs", "title": "A weekend away", "description": "A list to add to and take from, and what each person owes.", "file": "costs.xtmd" },
-  { "id": "launch", "title": "Ready to launch?", "description": "A checklist that opens its button once everything is ticked.", "file": "launch.xtmd" },
-  { "id": "loan", "title": "What would the flat cost?", "description": "Sliders, numbers that follow, and a rule that refuses what can’t be.", "file": "loan.xtmd" },
-  { "id": "status", "title": "Is it up?", "description": "States in words and colours, a table, and an answer that opens.", "file": "status.xtmd" }
-]

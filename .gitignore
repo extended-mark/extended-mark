@@ -11,3 +11,5 @@ compiler/npm/wasm/xtmd.wasm
 
 # Python
 __pycache__/
+
+.tmp/

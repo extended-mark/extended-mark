@@ -25,9 +25,9 @@ required-features = ["bindgen"]
 bindgen = ["uniffi/cli"]
 
 [dependencies]
-xtmd-planes = { path = "../../planes", version = "0.4.1" }
-xtmd-runtime = { path = "../../rust", version = "0.4.1" }
-xtmd = { path = "../../../compiler/xtmd", version = "0.4.1", default-features = false }
+xtmd-planes = { path = "../../planes", version = "0.4.2" }
+xtmd-runtime = { path = "../../rust", version = "0.4.2" }
+xtmd = { path = "../../../compiler/xtmd", version = "0.4.2", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 uniffi = "=0.29.5"

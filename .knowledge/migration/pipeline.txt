@@ -1,5 +1,6 @@
 A TREE MOVED BY WHAT EACH RELEASE UNDERSTANDS  compiler/xtmd/src/migrate/pipeline.rs
-`xtmd migrate <tree>`, for a tree written for the release right before this one
+`xtmd migrate <tree>`, for a tree written for readers::PREVIOUS, 0.4.0; one written for a release in
+readers::SAME (0.4.1: its files mean the same here) needs no step, only its xtmd.toml raised
 (compiler/xtmd/src/cli/migrate_rir.rs route(): any other release is refused by name; xtmd.toml saying
 none is taken as that one, out loud).
 1. readers/: the release before's front end, built into the command (previous(), never the wasm build),
@@ -9,12 +10,17 @@ none is taken as that one, out loud).
    src/migrate/rir), output NOW's. It asks (Asked::ask, answered in --answers as [steps] "id" = "x")
    and leaves a TODO above what no answer can move (Asked::todo).
 3. decompile prints every file; compile_all compiles each back to its resolved IR (and Markdown).
+   fit.rs, between 3 and 4: what doesn't fit a phone once compiled (frames.too-narrow) is loosened and
+   printed again: a text of any length that didn't wrap, then a row the step kept on one line.
 4. Round trip: pipeline::written(the step's) must equal written(the printed file's): spans, sha256 and
    expression types aside, every name's target kept. Markdown changed: a warning, never a refusal.
 5. Refused or a question open: nothing written. Else every file, beside then renamed; TODOs: exit 3.
+   --allow-errors writes what doesn't compile, --allow-todos a TODO above each place; every fault is
+   said once. asks() in compiler/xtmd/src/cli/migrate_rir.rs reads each flag, or stops the run.
 0.4.0's step, compiler/xtmd/src/migrate/rir/: layout.rs makes frames, cards and sections of what 0.4.0 laid
 out with, the use of a layout and what wraps its children read together (a `grow` is the row's `room`); then
-core.rs applies core@3's migration, whose `drop`s say why for what still names an old one.
+core.rs applies core@3's migration, whose `drop`s say why for what still names an old one; last,
+names.rs imports a name of core's that the file or its package has for something else as core_<name>.
 A file with a TODO is written even if it doesn't compile.
 rir::READY (on from 0.4.0) says the step is whole; tools/release/preflight.mjs won't release without it.
 compiler/xtmd/tests/migrate_pipeline.rs runs a made-up release before, rir 1 with `words` for `prose`;
